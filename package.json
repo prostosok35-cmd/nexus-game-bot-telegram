@@ -1,0 +1,12 @@
+{
+  "name": "noyume",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "description": "NoYume — Ночной альбом. Telegram Mini App.",
+  "scripts": {
+    "dev": "bun --watch server/index.ts",
+    "start": "bun server/index.ts",
+    "art": "powershell.exe -NoProfile -ExecutionPolicy Bypass -File tools/build-art.ps1"
+  }
+}

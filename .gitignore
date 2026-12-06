@@ -1,0 +1,10 @@
+node_modules/
+data/
+.preview-tmp/
+.cloud-attachments/
+*.log
+.DS_Store
+
+# Исходные кадры — большие PNG, в git не кладём. Арт игры лежит в public/art.
+Genshin Impact/
+Обои/

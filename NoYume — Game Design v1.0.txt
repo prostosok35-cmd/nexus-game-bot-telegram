@@ -1,0 +1,2107 @@
+ChatGPT
+
+Ну всё. Теперь у NoYume появляется конкретное игровое направление. И мне нравится выбранное сочетание: **гибридная игра, в которой коллекционирование — главная мотивация, а мини-игры, события и прогрессия помогают эту коллекцию развивать.**
+
+Я предлагаю проектировать NoYume не как бота с прикрученными мини-играми, а как полноценную Telegram-игру со своей экономикой, контентом и долгосрочным развитием аккаунта.
+
+И сразу важное решение: мы проектируем полную систему, а не пытаемся впихнуть все функции в первый релиз.
+
+# **NoYume — Game Design v1.0**
+
+[永暮幻想](https://images.openai.com/static-rsc-4/CN5kXzAQM6KjxyZkXyNVjvjydGyA0iPbZST20hBJGfYk3XStUR5t1xlXWeZNiWoR97PPCKhWrM8gnmk5nwQm_jcsvC7pX_2Mm8FK9j_HSmPH3pbDQS4nN1nLDb5jzRN2BfDdrIkjoalGJieMQ4rD_bXopdGgKsXluLhNmxp9kfM?purpose=inline)
+
+[landing.acingame.com](https://landing.acingame.com/ymhx/?utm_source=chatgpt.com)
+
+Collection-first
+
+Hybrid gameplay
+
+Telegram Mini App
+
+# **NoYume**
+
+*A world worth collecting.*
+
+Рабочая концепция: коллекционная игра с мини-играми, событиями, развитием аккаунта и собственной экономикой.
+
+## **1. Фундаментальная концепция**
+
+Игрок приходит в NoYume ради персонажей, но остаётся ради развития собственной коллекции.
+
+Основной игровой цикл:
+
+**Играть**
+
+Мини-игры, задания, события
+
+**Получать награды**
+
+Искры, карточки, достижения
+
+**Развивать коллекцию**
+
+Новые персонажи, образы, альбомы
+
+**Демонстрировать достижения**
+
+Профиль, витрина, рейтинги
+
+Новые коллекции и события создают следующий цикл
+
+Главный принцип: игрок должен чувствовать, что каждый игровой сеанс приближает его к чему-то интересному.
+
+## **2. Основные игровые разделы**
+
+Я вижу шесть основных разделов Mini App.
+
+[魔法使いの約束【公式】さんの人気ツイート（新しい順） - ついふぁん！](https://images.openai.com/static-rsc-4/jnjkIXvT_JcRuECfbY70jrsEn094r1awyy3yHrCRfd6ZNOXezPQojdM1XFYMPks6oX46rCgBii6GFBciDlqk162_xxLyqwQdU1eg1uK4S-PAzFxGqfabmti6PG5i_tn2Tt7wfaap9ieVaMhmZhpieKQ0M7x4T045GJbVFjNe8zQ?purpose=inline)
+
+**Главная**
+
+Центральный экран игры. Баланс искр, профиль, текущие события, ежедневные награды и быстрый доступ к активности.
+
+[SSR完凸「ナメないでよね」西宮桃・SSR4凸「虚式「茈」」五条悟など所持｜ファンパレ｜ゲームクラブ](https://images.openai.com/static-rsc-4/gdC1eB9qLfOTysYf8yNrcPvwqDa0X7-5JOC9AZAV6H_R267_zX1rSSgEmiI2DL44wC5nU7vgD65_XoGX6CLQpHdGOt5WzbRAuhLxbZntPxfy7jyLQ4XS_FJ8h8cJJwQde6Suh7ckSwuo5QEIrp2hye97HfPX0sOQlxuRRud8RnA?purpose=inline)
+
+**Коллекция**
+
+Все карточки, персонажи, образы, альбомы, фильтры, прогресс и информация о недостающих предметах.
+
+[トレカ好きなら一度は気になる「オンラインオリパ」｜allties](https://images.openai.com/static-rsc-4/5kgIvwvR1-oHeAbd6BHD7JzBD0AwDlMGFx6esoFjmqSozS4yAA6qmkV2Zq0yf0HlbSh29XRezmOz2NkF04A1FNgVa1iWiI1CjUuLMXW1WyaR4CPdG90vdtdqJxk3USY3pAwqvxM9VfdtRU6iIMyzcGMPCwIAcjchTRok7t0jQ7Y?purpose=inline)
+
+**Каталог**
+
+Кейсы, тематические наборы, доступные карточки и магазин.
+
+[Cosmic Game Hub | StudyFetch Apps](https://images.openai.com/static-rsc-4/BVuLkBQiAymC14vhxTDJbEXCGyQJR337LE_yr_ckiQARfaIPZpsxRKMVKbPDnXhpq6FaZB4XzGpw1S064uKOnUAQslhPBLuLu-NPU5-IR3GBPx_YZ81P_oTgwKxfwSl56zKGgoaVdJD6lgDKWmgbYJumkkQglNhigzuBFOEDgBw?purpose=inline)
+
+**Игры**
+
+Все мини-игры, рекорды, попытки, награды и ежедневные испытания.
+
+[『ドラベル\~Dragon Travel\~』配信開始！ドラゴンになって可憐なお姫様とドタバタ大冒険ファンタジーRPG！超美麗なアニメーションに大注目！お色気もあるよ！ - ゲームウィズ](https://images.openai.com/static-rsc-4/vcEoGOpZyC3T8bIJmOIb83s_S4oEl5H5jG9RaZVyNd_yZOOJUwmXTs15u5lScuPoh8Zr8JB6NVG8BSIFTRLODNxeKek3U1aGYQGoAqXEEN1N0ov_9fd3YcougIdGjtgiI5K0gqxI3S-9oHJwiLUHcfhef9QI3ljK4BIwoE5k7UM?purpose=inline)
+
+**Активности**
+
+Ежедневные задания, достижения, сезонные события и специальные миссии.
+
+[SOLD - Mid 24ssr anessa awk+card kay awk merlin+card lisa+card galahad+card,14ssr pet - EpicNPC](https://images.openai.com/static-rsc-4/U5s5IcGni6BamoBtd2_kXFtdNkA-VCNDhZI7baoU9s3LNVkjmzbFtjdvZHbdx_vQnZV2H0TtRrTiLGcPkMk-8ALd5a84bn9cQadlG0JDW_tJXGL17e5HZGEOFq5FFVRg_9DUUULiNwjob4sRu2gF_N-01ZGfLEi6_qgfIY0CHO0?purpose=inline)
+
+**Профиль**
+
+Уровень, статистика, витрина карточек, достижения и публичная коллекция.
+
+Навигацию я бы сделал нижней, на пять основных вкладок: Главная, Коллекция, Каталог, Игры, Профиль. Активности можно показывать отдельным блоком на главной.
+
+## **3. Система коллекционирования**
+
+Это сердце игры. Здесь нельзя ограничиваться инвентарём с карточками.
+
+Я предлагаю следующую структуру:
+
+**Персонаж → Образы → Карточки → Коллекции**
+
+Например:
+
+**Персонаж: NoYuma**
+
+[Try Novel AI Free: AI Anime Generator & Storytelling Platform](https://images.openai.com/static-rsc-4/nPI1EyF4qneTTiL3UofTvjBa622xF6y2Tw0NFQkmMRIiRsGiebz41Youkwid3px-Ib6w60WEoBL9XlkrXRvumARtsP-5X7Uibs822x0aU_zL8PZiSuyp-JqvOwwWEVqOO6_5hqV1QYmr4njCIOCy5BSqKuzQhe0-hxmQUDDuRi0?purpose=inline)
+
+[goenhance.ai](https://www.goenhance.ai/video-models/novelai?utm_source=chatgpt.com)
+
+[Felicia (Dragalia Lost) Image by Nintendo #2514423 - Zerochan Anime Image Board](https://images.openai.com/static-rsc-4/r3Qxdhdr9z4imlT3b78B9Dhi6Tx4gn7aPF-_xJiEwvjIUtC8fjPdLNOmu7MR_Yx135hFhY4o7SJjHpPuWQsfFUpNz0FxR93DeT-Znpu_NMuKuIlNyvgNKtCq73bZo7_9byO_o69qBhlxnA1f4XzivUFrav0bEmoWliSpJUWwxro?purpose=inline)
+
+**Тихий сад**
+
+Обычная
+
+[Mannen Sakura no Uwasa  - Magia Record: Mahou Shoujo Madoka☆Magica Gaiden - Mobile Wallpaper by Fuji Choko #2899151 - Zerochan Anime Image Board](https://images.openai.com/static-rsc-4/pFmwd4eAog-llTcU00fj3sIw53Z1AwDq2p977WhOcCQ_XixgghFjPSMqCqK_SRplMlqeWSZ39305cdGjw8ImxkGqovrwe6kMd1orfsbzlF8SCYwrFCFE1qncVgtMoTeUiJFfqIx_xXRqciuRciqCEK3gqErPLZfPo91i_WJEWRE?purpose=inline)
+
+**Лунная пыль**
+
+Обычная
+
+[azur lane  – Page 8 – ANIHK 香港動漫資訊及模型專門店](https://images.openai.com/static-rsc-4/XIGSRWh404oTAp-4JmrFIXyfjkZUZMYfpPRX92KsgNIyMW8Eu9xpn85yXTUe3U3hSdfd5Y6zt2UzbSwBxiqjTlimED5fNLav_4X1DZFIgZNDvnL_tTEroLA9NrV5uTLmBrgXo-eGE5YzctWWsyvMVLsRayJaq3G9JPQPpn4Yc-A?purpose=inline)
+
+**Ночная форма**
+
+Редкая
+
+[UMA MUSUME by @domyhehehe | Suno](https://images.openai.com/static-rsc-4/bT1ycO0f7zCaMaCQymkEQroWwZSbEeSZYUEKaKiNT4_n8X8HKwDiSiXe_fFpD36b61Mz9w98ccVp0RIMpAdEX-EDGq9tOKgVkm-yHSrRiIo1kSUjpw_5pMY2SGs64fVboFmaELKj_w_pXMHq1v0oXu8c03fViGS1WiEX5Eo6POw?purpose=inline)
+
+**Затмение**
+
+Мифическая
+
+Иллюстративные примеры оформления, не финальные арты персонажей.
+
+У каждой карточки должны быть:
+
+- Уникальный ID.
+- Персонаж и название образа.
+- Иллюстрация.
+- Редкость.
+- Описание и история.
+- Принадлежность к коллекции.
+- Дата получения.
+- Источник получения.
+
+Важный момент: я бы разделил **владение карточкой и регистрацию в альбоме**.
+
+Получил карточку впервые — она навсегда регистрируется в альбоме. Получил повторно — появляется дополнительная копия в инвентаре.
+
+Так прогресс коллекции не исчезает из-за продажи или расходования дубликатов.
+
+### **Дополнительные механики коллекции**
+
+1. Полные наборы персонажей.
+2. Тематические коллекции: времена года, ночные образы, фестивали.
+3. Награды за завершение альбомов.
+4. Витрина избранных карточек.
+5. Архив прошедших событий.
+6. История получения карточек.
+
+Я бы также сделал карточки с несколькими уровнями оформления: рамки, фоны, визуальные эффекты. Но это косметика, не повышение боевой силы или случайного шанса выпадения.
+
+## **4. Экономика искр**
+
+Здесь нужно принять одно важное архитектурное решение.
+
+Ты хочешь одну валюту, и я не вижу необходимости плодить пять разных жетонов.
+
+Но есть разница между визуально единой валютой и источниками её получения.
+
+| Источник           | Награда |
+| ------------------ | ------- |
+| Мини-игры          | Искры   |
+| Ежедневные задания | Искры   |
+| Достижения         | Искры   |
+| События            | Искры   |
+| Покупки            | Искры   |
+
+В интерфейсе везде отображаются искры.
+
+Однако сервер должен учитывать происхождение средств. Это позволит отделить случайные игровые награды от покупок.
+
+**Моё предложение:** случайные кейсы открываются за заработанные в игре искры. За купленные искры доступны конкретные карточки, косметика и наборы с известным содержимым. Это сохраняет одну валюту, но не превращает реальные деньги в ставку на случайное выпадение.
+
+### **Денежный баланс игры**
+
+Нужно контролировать два потока:
+
+- Источники: сколько искр появляется в экономике.
+- Стоки: сколько искр выводится через покупки и игровые расходы.
+
+Если источников слишком много, искры обесцениваются. Если слишком мало — игроку становится скучно и прогресс превращается в гринд.
+
+Я бы сделал в админке отдельный экономический мониторинг с графиками.
+
+## **5. Мини-игры**
+
+Я бы не делал десять одинаковых кликеров. Игры должны отличаться механиками.
+
+Предварительный набор:
+
+| Режим           | Механика                       |
+| --------------- | ------------------------------ |
+| Memory          | Поиск пар карточек             |
+| Reflex          | Проверка реакции               |
+| Puzzle          | Сборка изображения             |
+| Sequence        | Запоминание последовательности |
+| Daily Challenge | Ежедневное испытание           |
+| Endless         | Бесконечный режим с рекордами  |
+
+Каждая игра должна иметь:
+
+- Собственные правила.
+- Систему очков.
+- Ограничение наград.
+- Таблицу рекордов.
+- Серверную проверку результата.
+- Историю лучших попыток.
+
+При этом мини-игры не должны конкурировать с коллекцией за внимание. Их задача — давать игроку альтернативный способ получать прогресс.
+
+## **6. Прогрессия аккаунта**
+
+Предлагаю ввести отдельный опыт аккаунта — XP.
+
+Игрок получает его за:
+
+- Первое получение карточки.
+- Завершение коллекции.
+- Выполнение заданий.
+- Игровые достижения.
+- Участие в событиях.
+- Результаты мини-игр.
+
+Уровень аккаунта открывает косметические возможности, новые оформления профиля, дополнительные достижения и доступ к некоторым активностям.
+
+Не стоит делать так, чтобы высокий уровень давал настолько сильное преимущество, что новичок не мог догнать старых игроков.
+
+## **7. События и временный контент**
+
+Это одна из важнейших систем для долгосрочного развития.
+
+Я бы предусмотрел четыре типа событий.
+
+[お花見の天邪鬼と小間邪鬼 - 陰陽師～平安妖絵巻～ Wiki\*](https://images.openai.com/static-rsc-4/DwxjHpvJlWp40GRacSzb2pd2-Z45NvrqP5aXzmE0luo16Kkhp90wKyfKOziT_sUeXR26v9p4dNOpUotB22WwoR-KDwe56NALsXRHcoGBBtRsS3GD_LaLXA9NFYg8lj8dtZKhoXrn3OfOYKd-3lRtcM1sZ9uk5wZ7BtX5m9soMR0?purpose=inline)
+
+**Сезонные события**
+
+Весна, лето, осень, зима. Отдельная коллекция, задания и тематическое оформление.
+
+[符玄「Fu Xuan \_ #スターレイル #HonkaiStarRail #FuXua」|STALUS 🌊 スタルスのイラスト](https://images.openai.com/static-rsc-4/2OV0v9zqr8sw8EEIm8lSB-jmg58Okf71DhLLOLpEHodiRB8JK5qT586iy0eZe7vvdMJ8vYOMd0N1aOX4iSqMKK7zidq_iIAEduujCbMUfKSEr2Gw0mjxA9_-LWcHVotmgox04LqWGTXkdZCDPUd6CpP-q3N8OQ_K_6SU3hqkUE0?purpose=inline)
+
+**Тематические события**
+
+Лунная ночь, фестиваль, путешествие, праздник. Уникальные карточки и активности.
+
+[【黒猫のウィズ】リルム(GA2021前半)の評価 - ゲームウィズ](https://images.openai.com/static-rsc-4/0FPDwsvf1nmBKm_bgM8n8r4Xwn-HBiixXXRGUvMF0xJcgdNCEu5HXaLCJxSjvpirXWXq5v0R-cMNtID7TmG_Mfg3T3nKj6ecSEu3c5OFiSq85VPZqCVxR3141gbSE-paCKvMk_8-mMcTPFYeGM6nazNWuLo8JirwUVLgQNdwWSE?purpose=inline)
+
+**Специальные коллекции**
+
+Небольшие тематические выпуски, которые после завершения переходят в архив.
+
+[Elsword Online Graphic Projects :: Photos, videos, logos, illustrations and branding :: Behance](https://images.openai.com/static-rsc-4/NcG4EYQotQqcEsBQT2l7qME6RKhTnS0Em_ETii4brE1LRzkLk-OVc8x3ad8FuDgLKeB8FHqtnUHKtD7n2TTicplvddh2VcifAyZyEmbLLpJOLxiWn3QXM4-IvFeREeAi-3ugJ2-AoTpxA5z_VJ2cAFyGCHFjoXnOPynkI5ipahA?purpose=inline)
+
+**Недельные испытания**
+
+Новые цели, рекорды, задания и награды каждую неделю.
+
+Временные события должны иметь расписание, прогресс и понятные условия получения наград. Не нужно заставлять игрока заходить каждый день из страха потерять купленное.
+
+## **8. Магазин и монетизация**
+
+Я бы разделил магазин на несколько категорий.
+
+| Категория   | Содержимое                           |
+| ----------- | ------------------------------------ |
+| Карточки    | Прямая покупка конкретных образов    |
+| Наборы      | Комплекты с известным содержимым     |
+| Косметика   | Рамки, фоны, оформление профиля      |
+| Предложения | Тематические фиксированные комплекты |
+| Пополнение  | Пакеты искр за Stars                 |
+
+Отдельно можно сделать витрину недели с ограниченным ассортиментом.
+
+Но я бы избегал искусственных таймеров, давления на покупателя и постоянных всплывающих предложений.
+
+Монетизация должна опираться на желание поддержать игру или получить конкретный контент, а не на страх упустить случайный выигрыш.
+
+## **9. Административная панель**
+
+Вот здесь я бы действительно не экономил на архитектуре.
+
+Тебе понадобится не просто CRUD для карточек, а полноценная панель управления игрой.
+
+## **NoYume Control Center**
+
+**Игроки**
+
+Профили, активность, история
+
+**Карточки**
+
+Персонажи, образы, редкости
+
+**Каталог**
+
+Кейсы, наборы, магазин
+
+**Экономика**
+
+Баланс, источники, расходы
+
+**Игры**
+
+Режимы, награды, настройки
+
+**События**
+
+Расписание, задания, награды
+
+**Аналитика**
+
+Удержание, покупки, активность
+
+**Настройки**
+
+Конфигурация и управление
+
+Обязательно предусматриваем:
+
+- Редактор коллекций.
+- Редактор карточек и персонажей.
+- Редактор игровых наград.
+- Планировщик событий.
+- Настраиваемые ежедневные задания.
+- Управление ценами.
+- Просмотр транзакций.
+- Журнал действий администраторов.
+- Экспорт и резервное копирование.
+
+Особенно важно: любое изменение экономики должно записываться в журнал.
+
+## **10. Техническая архитектура**
+
+Предлагаю разделить проект на четыре слоя.
+
+\#chatgpt-mermaid-\_r_2iu\_{font-family:-apple-system-body,ui-sans-serif,-apple-system,system-ui,"Segoe UI",Helvetica,"Apple Color Emoji",Arial,sans-serif,"Segoe UI Emoji","Segoe UI Symbol";font-size:16px;fill:rgb(13, 13, 13);}@keyframes edge-animation-frame{from{stroke-dashoffset:0;}}@keyframes dash{to{stroke-dashoffset:0;}}#chatgpt-mermaid-\_r_2iu\_ .edge-animation-slow{stroke-dasharray:9,5!important;stroke-dashoffset:900;animation:dash 50s linear infinite;stroke-linecap:round;}#chatgpt-mermaid-\_r_2iu\_ .edge-animation-fast{stroke-dasharray:9,5!important;stroke-dashoffset:900;animation:dash 20s linear infinite;stroke-linecap:round;}#chatgpt-mermaid-\_r_2iu\_ .error-icon{fill:rgb(243, 243, 243);}#chatgpt-mermaid-\_r_2iu\_ .error-text{fill:rgb(13, 13, 13);stroke:rgb(13, 13, 13);}#chatgpt-mermaid-\_r_2iu\_ .edge-thickness-normal{stroke-width:1px;}#chatgpt-mermaid-\_r_2iu\_ .edge-thickness-thick{stroke-width:3.5px;}#chatgpt-mermaid-\_r_2iu\_ .edge-pattern-solid{stroke-dasharray:0;}#chatgpt-mermaid-\_r_2iu\_ .edge-thickness-invisible{stroke-width:0;fill:none;}#chatgpt-mermaid-\_r_2iu\_ .edge-pattern-dashed{stroke-dasharray:3;}#chatgpt-mermaid-\_r_2iu\_ .edge-pattern-dotted{stroke-dasharray:2;}#chatgpt-mermaid-\_r_2iu\_ .marker{fill:rgb(143, 143, 143);stroke:rgb(143, 143, 143);}#chatgpt-mermaid-\_r_2iu\_ .marker.cross{stroke:rgb(143, 143, 143);}#chatgpt-mermaid-\_r_2iu\_ svg{font-family:-apple-system-body,ui-sans-serif,-apple-system,system-ui,"Segoe UI",Helvetica,"Apple Color Emoji",Arial,sans-serif,"Segoe UI Emoji","Segoe UI Symbol";font-size:16px;}#chatgpt-mermaid-\_r_2iu\_ p{margin:0;}#chatgpt-mermaid-\_r_2iu\_ .label{font-family:-apple-system-body,ui-sans-serif,-apple-system,system-ui,"Segoe UI",Helvetica,"Apple Color Emoji",Arial,sans-serif,"Segoe UI Emoji","Segoe UI Symbol";color:rgb(13, 13, 13);}#chatgpt-mermaid-\_r_2iu\_ .cluster-label text{fill:rgb(13, 13, 13);}#chatgpt-mermaid-\_r_2iu\_ .cluster-label span{color:rgb(13, 13, 13);}#chatgpt-mermaid-\_r_2iu\_ .cluster-label span p{background-color:transparent;}#chatgpt-mermaid-\_r_2iu\_ .label text,#chatgpt-mermaid-\_r_2iu\_ span{fill:rgb(13, 13, 13);color:rgb(13, 13, 13);}#chatgpt-mermaid-\_r_2iu\_ .node rect,#chatgpt-mermaid-\_r_2iu\_ .node circle,#chatgpt-mermaid-\_r_2iu\_ .node ellipse,#chatgpt-mermaid-\_r_2iu\_ .node polygon,#chatgpt-mermaid-\_r_2iu\_ .node path{fill:rgb(222, 234, 251);stroke:rgb(83, 154, 248);stroke-width:1px;}#chatgpt-mermaid-\_r_2iu\_ .rough-node .label text,#chatgpt-mermaid-\_r_2iu\_ .node .label text,#chatgpt-mermaid-\_r_2iu\_ .image-shape .label,#chatgpt-mermaid-\_r_2iu\_ .icon-shape .label{text-anchor:middle;}#chatgpt-mermaid-\_r_2iu\_ .node .katex path{fill:#000;stroke:#000;stroke-width:1px;}#chatgpt-mermaid-\_r_2iu\_ .rough-node .label,#chatgpt-mermaid-\_r_2iu\_ .node .label,#chatgpt-mermaid-\_r_2iu\_ .image-shape .label,#chatgpt-mermaid-\_r_2iu\_ .icon-shape .label{text-align:center;}#chatgpt-mermaid-\_r_2iu\_ .node.clickable{cursor:pointer;}#chatgpt-mermaid-\_r_2iu\_ .root .anchor path{fill:rgb(143, 143, 143)!important;stroke-width:0;stroke:rgb(143, 143, 143);}#chatgpt-mermaid-\_r_2iu\_ .arrowheadPath{fill:rgb(143, 143, 143);}#chatgpt-mermaid-\_r_2iu\_ .edgePath .path{stroke:rgb(143, 143, 143);stroke-width:1px;}#chatgpt-mermaid-\_r_2iu\_ .flowchart-link{stroke:rgb(143, 143, 143);fill:none;}#chatgpt-mermaid-\_r_2iu\_ .edgeLabel{background-color:rgb(252, 252, 252);text-align:center;}#chatgpt-mermaid-\_r_2iu\_ .edgeLabel p{background-color:rgb(252, 252, 252);}#chatgpt-mermaid-\_r_2iu\_ .edgeLabel rect{opacity:0.5;background-color:rgb(252, 252, 252);fill:rgb(252, 252, 252);}#chatgpt-mermaid-\_r_2iu\_ .labelBkg{background-color:rgba(252, 252, 252, 0.5);}#chatgpt-mermaid-\_r_2iu\_ .cluster rect{fill:rgb(243, 243, 243);stroke:rgba(0, 0, 0, 0.1);stroke-width:1px;}#chatgpt-mermaid-\_r_2iu\_ .cluster text{fill:rgb(13, 13, 13);}#chatgpt-mermaid-\_r_2iu\_ .cluster span{color:rgb(13, 13, 13);}#chatgpt-mermaid-\_r_2iu\_ div.mermaidTooltip{position:absolute;text-align:center;max-width:200px;padding:2px;font-family:-apple-system-body,ui-sans-serif,-apple-system,system-ui,"Segoe UI",Helvetica,"Apple Color Emoji",Arial,sans-serif,"Segoe UI Emoji","Segoe UI Symbol";font-size:12px;background:rgb(243, 243, 243);border:1px solid rgba(0, 0, 0, 0.1);border-radius:2px;pointer-events:none;z-index:100;}#chatgpt-mermaid-\_r_2iu\_ .flowchartTitleText{text-anchor:middle;font-size:18px;fill:rgb(13, 13, 13);}#chatgpt-mermaid-\_r_2iu\_ rect.text{fill:none;stroke-width:0;}#chatgpt-mermaid-\_r_2iu\_ .icon-shape,#chatgpt-mermaid-\_r_2iu\_ .image-shape{background-color:rgb(252, 252, 252);text-align:center;}#chatgpt-mermaid-\_r_2iu\_ .icon-shape p,#chatgpt-mermaid-\_r_2iu\_ .image-shape p{background-color:rgb(252, 252, 252);padding:2px;}#chatgpt-mermaid-\_r_2iu\_ .icon-shape .label rect,#chatgpt-mermaid-\_r_2iu\_ .image-shape .label rect{opacity:0.5;background-color:rgb(252, 252, 252);fill:rgb(252, 252, 252);}#chatgpt-mermaid-\_r_2iu\_ .label-icon{display:inline-block;height:1em;overflow:visible;vertical-align:-0.125em;}#chatgpt-mermaid-\_r_2iu\_ .node .label-icon path{fill:currentColor;stroke:revert;stroke-width:revert;}#chatgpt-mermaid-\_r_2iu\_ .node .neo-node{stroke:rgb(83, 154, 248);}#chatgpt-mermaid-\_r_2iu\_ [data-look="neo"].node rect,#chatgpt-mermaid-\_r_2iu\_ [data-look="neo"].cluster rect,#chatgpt-mermaid-\_r_2iu\_ [data-look="neo"].node polygon{stroke:url(#chatgpt-mermaid-\_r_2iu\_-gradient);filter:drop-shadow( 1px 2px 2px rgba(185,185,185,1));}#chatgpt-mermaid-\_r_2iu\_ [data-look="neo"].swimlane.cluster rect{filter:none;}#chatgpt-mermaid-\_r_2iu\_ [data-look="neo"].node path{stroke:url(#chatgpt-mermaid-\_r_2iu\_-gradient);stroke-width:1px;}#chatgpt-mermaid-\_r_2iu\_ [data-look="neo"].node .outer-path{filter:drop-shadow( 1px 2px 2px rgba(185,185,185,1));}#chatgpt-mermaid-\_r_2iu\_ [data-look="neo"].node .neo-line path{stroke:rgb(83, 154, 248);filter:none;}#chatgpt-mermaid-\_r_2iu\_ [data-look="neo"].node circle{stroke:url(#chatgpt-mermaid-\_r_2iu\_-gradient);filter:drop-shadow( 1px 2px 2px rgba(185,185,185,1));}#chatgpt-mermaid-\_r_2iu\_ [data-look="neo"].node circle .state-start{fill:#000000;}#chatgpt-mermaid-\_r_2iu\_ [data-look="neo"].icon-shape .icon{fill:url(#chatgpt-mermaid-\_r_2iu\_-gradient);filter:drop-shadow( 1px 2px 2px rgba(185,185,185,1));}#chatgpt-mermaid-\_r_2iu\_ [data-look="neo"].icon-shape .icon-neo path{stroke:url(#chatgpt-mermaid-\_r_2iu\_-gradient);filter:drop-shadow( 1px 2px 2px rgba(185,185,185,1));}#chatgpt-mermaid-\_r_2iu\_ .node text{font-size:14px;font-weight:600;letter-spacing:normal;fill:rgb(0, 79, 153);}#chatgpt-mermaid-\_r_2iu\_ .edgeLabels text{font-size:13px;font-weight:600;letter-spacing:-0.08px;fill:rgb(0, 79, 153);}#chatgpt-mermaid-\_r_2iu\_ .node tspan[font-weight="normal"],#chatgpt-mermaid-\_r_2iu\_ .edgeLabels tspan[font-weight="normal"]{font-weight:600;}#chatgpt-mermaid-\_r_2iu\_ .edgeLabel .label rect{opacity:1;rx:13px;ry:13px;fill:rgb(245, 250, 255);stroke:rgb(206, 219, 229);stroke-width:1px;}#chatgpt-mermaid-\_r_2iu\_ .node rect,#chatgpt-mermaid-\_r_2iu\_ .node circle,#chatgpt-mermaid-\_r_2iu\_ .node ellipse,#chatgpt-mermaid-\_r_2iu\_ .node polygon,#chatgpt-mermaid-\_r_2iu\_ .node path{fill:rgb(229, 243, 255);stroke:rgba(0, 0, 0, 0.1);stroke-width:1px;}#chatgpt-mermaid-\_r_2iu\_ .node rect{rx:16px;ry:16px;}#chatgpt-mermaid-\_r_2iu\_ .mermaid-decision .label-container{fill:rgb(245, 250, 255);stroke:rgb(206, 219, 229);stroke-dasharray:2,2;}#chatgpt-mermaid-\_r_2iu\_ .edgePaths .flowchart-link{stroke:rgb(143, 143, 143);stroke-width:1px;stroke-linecap:round;stroke-linejoin:round;}#chatgpt-mermaid-\_r_2iu\_ .marker{fill:rgb(143, 143, 143);stroke:rgb(143, 143, 143);}#chatgpt-mermaid-\_r_2iu\_ :root{--mermaid-font-family:-apple-system-body,ui-sans-serif,-apple-system,system-ui,"Segoe UI",Helvetica,"Apple Color Emoji",Arial,sans-serif,"Segoe UI Emoji","Segoe UI Symbol";}Telegram BotTelegram Mini AppGame APIGame ServicesPostgreSQL / SupabaseEconomy LedgerGame EngineEvent SchedulerAdmin PanelCloudflare Storage
+
+Предварительный стек:
+
+| Компонент   | Технология                                 |
+| ----------- | ------------------------------------------ |
+| Интерфейс   | React + TypeScript                         |
+| Mini App    | Telegram Web Apps                          |
+| Backend     | Cloudflare Workers или существующий сервер |
+| База        | Supabase PostgreSQL                        |
+| Изображения | Cloudflare R2                              |
+| Кэширование | По необходимости                           |
+| Админка     | Отдельный защищённый интерфейс             |
+
+Я бы не стал переносить весь проект на новую инфраструктуру, если текущая уже справляется.
+
+### **Основные серверные модули**
+
+- `player_service`
+- `collection_service`
+- `inventory_service`
+- `economy_service`
+- `case_service`
+- `minigame_service`
+- `quest_service`
+- `achievement_service`
+- `event_service`
+- `shop_service`
+- `payment_service`
+- `leaderboard_service`
+
+Все операции с валютой, карточками и покупками должны выполняться на сервере. Обязательно нужны транзакции, идемпотентность и защита от повторного начисления наград.
+
+# **11. План полноценной разработки**
+
+Я бы разделил разработку на восемь больших этапов.
+
+| Этап                  | Результат                             |
+| --------------------- | ------------------------------------- |
+| 0. Проектирование     | Полный GDD, экономика, архитектура    |
+| 1. Основа             | Авторизация, профиль, база, инвентарь |
+| 2. Коллекции          | Персонажи, карточки, альбомы          |
+| 3. Экономика          | Искры, магазин, кейсы, транзакции     |
+| 4. Игровой процесс    | Мини-игры, задания, достижения        |
+| 5. Социальная система | Профили, витрины, рейтинги            |
+| 6. Контент            | События, временные коллекции          |
+| 7. Полировка          | Анимации, аналитика, тестирование     |
+
+Не буду обещать, что всё это займёт две недели. Это уже полноценный продукт, а не очередная демка.
+
+# **12. Что нужно зафиксировать до разработки**
+
+Я хочу, чтобы мы не начали кодить, пока не определим фундаментальные правила.
+
+Есть несколько решений, которые повлияют на всю игру.
+
+**Решения Game Design**
+
+5 решений
+
+**1. Дубликаты карточек**
+
+Что происходит с повторно полученной карточкой?
+
+Хранятся в инвентаре
+
+Автоматически превращаются в искры
+
+Игрок выбирает: оставить или разобрать
+
+**2. Обмен между игроками**
+
+Можно ли будет передавать карточки?
+
+Нет, только личные коллекции
+
+Да, свободный обмен
+
+Да, с ограничениями
+
+**3. Редкости**
+
+Какую систему использовать?
+
+5 уровней: обычная → мифическая
+
+6 уровней с отдельной уникальной редкостью
+
+Динамическая редкость для каждого выпуска
+
+**4. Развитие персонажей**
+
+Нужны ли персонажам отдельные уровни?
+
+Нет, только коллекционирование образов
+
+Да, уровни и косметические награды
+
+Да, отдельные характеристики и развитие
+
+**5. Соревновательная система**
+
+Насколько важны соревнования?
+
+Второстепенная функция
+
+Полноценные рейтинги и сезоны
+
+Пока без соревнований
+
+Зафиксировать решения
+
+**И ещё одно:** я предлагаю сделать NoYume самостоятельной игрой со своим визуальным стилем, а не просто расширением твоего аниме-канала. Канал будет приводить людей, но сама игра должна быть интересна даже человеку, который впервые услышал о NoYume.
+
+Вот это уже проект, вокруг которого действительно можно строить экосистему.
+
+Отлично. Пять решений зафиксировали. И теперь у нас появляется достаточно определённая структура, чтобы перестать обсуждать игру абстрактно и перейти к полноценному проектированию.
+
+Особенно мне нравится сочетание обмена с ограничениями, развития персонажей и сезонных рейтингов. Это даёт коллекции дополнительную ценность: карточки становятся не просто картинками в инвентаре, а частью долгосрочного игрового прогресса.
+
+Продолжаю GDD. Ниже — следующая редакция, в которой определяем правила систем, взаимодействие между ними и требования к реализации.
+
+# **NoYume — Game Design Document**
+
+GDD v1.1
+
+Design specification
+
+Telegram Mini App
+
+## **13. Зафиксированные решения**
+
+| Система            | Принятое решение                       |
+| ------------------ | -------------------------------------- |
+| Дубликаты          | Игрок выбирает: оставить или разобрать |
+| Обмен              | Разрешён с ограничениями               |
+| Редкости           | 5 уровней                              |
+| Персонажи          | Уровни и косметические награды         |
+| Соревнования       | Полноценные рейтинги и сезоны          |
+| Основная мотивация | Коллекционирование                     |
+| Игровая модель     | Гибридная                              |
+
+Эти решения считаются базовыми. Изменять их будем только при обнаружении конкретной проблемы в дизайне или экономике.
+
+# **14. Инвентарь и владение карточками**
+
+Здесь нужно чётко разделить три понятия:
+
+1. Карточка — определённый образ персонажа.
+2. Экземпляр карточки — конкретная копия, которой владеет игрок.
+3. Запись в альбоме — факт первого получения карточки.
+
+Это позволит независимо управлять коллекцией и физическими копиями.
+
+### **Жизненный цикл карточки**
+
+\#chatgpt-mermaid-\_r_2vl\_{font-family:-apple-system-body,ui-sans-serif,-apple-system,system-ui,"Segoe UI",Helvetica,"Apple Color Emoji",Arial,sans-serif,"Segoe UI Emoji","Segoe UI Symbol";font-size:16px;fill:rgb(13, 13, 13);}@keyframes edge-animation-frame{from{stroke-dashoffset:0;}}@keyframes dash{to{stroke-dashoffset:0;}}#chatgpt-mermaid-\_r_2vl\_ .edge-animation-slow{stroke-dasharray:9,5!important;stroke-dashoffset:900;animation:dash 50s linear infinite;stroke-linecap:round;}#chatgpt-mermaid-\_r_2vl\_ .edge-animation-fast{stroke-dasharray:9,5!important;stroke-dashoffset:900;animation:dash 20s linear infinite;stroke-linecap:round;}#chatgpt-mermaid-\_r_2vl\_ .error-icon{fill:rgb(243, 243, 243);}#chatgpt-mermaid-\_r_2vl\_ .error-text{fill:rgb(13, 13, 13);stroke:rgb(13, 13, 13);}#chatgpt-mermaid-\_r_2vl\_ .edge-thickness-normal{stroke-width:1px;}#chatgpt-mermaid-\_r_2vl\_ .edge-thickness-thick{stroke-width:3.5px;}#chatgpt-mermaid-\_r_2vl\_ .edge-pattern-solid{stroke-dasharray:0;}#chatgpt-mermaid-\_r_2vl\_ .edge-thickness-invisible{stroke-width:0;fill:none;}#chatgpt-mermaid-\_r_2vl\_ .edge-pattern-dashed{stroke-dasharray:3;}#chatgpt-mermaid-\_r_2vl\_ .edge-pattern-dotted{stroke-dasharray:2;}#chatgpt-mermaid-\_r_2vl\_ .marker{fill:rgb(143, 143, 143);stroke:rgb(143, 143, 143);}#chatgpt-mermaid-\_r_2vl\_ .marker.cross{stroke:rgb(143, 143, 143);}#chatgpt-mermaid-\_r_2vl\_ svg{font-family:-apple-system-body,ui-sans-serif,-apple-system,system-ui,"Segoe UI",Helvetica,"Apple Color Emoji",Arial,sans-serif,"Segoe UI Emoji","Segoe UI Symbol";font-size:16px;}#chatgpt-mermaid-\_r_2vl\_ p{margin:0;}#chatgpt-mermaid-\_r_2vl\_ .label{font-family:-apple-system-body,ui-sans-serif,-apple-system,system-ui,"Segoe UI",Helvetica,"Apple Color Emoji",Arial,sans-serif,"Segoe UI Emoji","Segoe UI Symbol";color:rgb(13, 13, 13);}#chatgpt-mermaid-\_r_2vl\_ .cluster-label text{fill:rgb(13, 13, 13);}#chatgpt-mermaid-\_r_2vl\_ .cluster-label span{color:rgb(13, 13, 13);}#chatgpt-mermaid-\_r_2vl\_ .cluster-label span p{background-color:transparent;}#chatgpt-mermaid-\_r_2vl\_ .label text,#chatgpt-mermaid-\_r_2vl\_ span{fill:rgb(13, 13, 13);color:rgb(13, 13, 13);}#chatgpt-mermaid-\_r_2vl\_ .node rect,#chatgpt-mermaid-\_r_2vl\_ .node circle,#chatgpt-mermaid-\_r_2vl\_ .node ellipse,#chatgpt-mermaid-\_r_2vl\_ .node polygon,#chatgpt-mermaid-\_r_2vl\_ .node path{fill:rgb(222, 234, 251);stroke:rgb(83, 154, 248);stroke-width:1px;}#chatgpt-mermaid-\_r_2vl\_ .rough-node .label text,#chatgpt-mermaid-\_r_2vl\_ .node .label text,#chatgpt-mermaid-\_r_2vl\_ .image-shape .label,#chatgpt-mermaid-\_r_2vl\_ .icon-shape .label{text-anchor:middle;}#chatgpt-mermaid-\_r_2vl\_ .node .katex path{fill:#000;stroke:#000;stroke-width:1px;}#chatgpt-mermaid-\_r_2vl\_ .rough-node .label,#chatgpt-mermaid-\_r_2vl\_ .node .label,#chatgpt-mermaid-\_r_2vl\_ .image-shape .label,#chatgpt-mermaid-\_r_2vl\_ .icon-shape .label{text-align:center;}#chatgpt-mermaid-\_r_2vl\_ .node.clickable{cursor:pointer;}#chatgpt-mermaid-\_r_2vl\_ .root .anchor path{fill:rgb(143, 143, 143)!important;stroke-width:0;stroke:rgb(143, 143, 143);}#chatgpt-mermaid-\_r_2vl\_ .arrowheadPath{fill:rgb(143, 143, 143);}#chatgpt-mermaid-\_r_2vl\_ .edgePath .path{stroke:rgb(143, 143, 143);stroke-width:1px;}#chatgpt-mermaid-\_r_2vl\_ .flowchart-link{stroke:rgb(143, 143, 143);fill:none;}#chatgpt-mermaid-\_r_2vl\_ .edgeLabel{background-color:rgb(252, 252, 252);text-align:center;}#chatgpt-mermaid-\_r_2vl\_ .edgeLabel p{background-color:rgb(252, 252, 252);}#chatgpt-mermaid-\_r_2vl\_ .edgeLabel rect{opacity:0.5;background-color:rgb(252, 252, 252);fill:rgb(252, 252, 252);}#chatgpt-mermaid-\_r_2vl\_ .labelBkg{background-color:rgba(252, 252, 252, 0.5);}#chatgpt-mermaid-\_r_2vl\_ .cluster rect{fill:rgb(243, 243, 243);stroke:rgba(0, 0, 0, 0.1);stroke-width:1px;}#chatgpt-mermaid-\_r_2vl\_ .cluster text{fill:rgb(13, 13, 13);}#chatgpt-mermaid-\_r_2vl\_ .cluster span{color:rgb(13, 13, 13);}#chatgpt-mermaid-\_r_2vl\_ div.mermaidTooltip{position:absolute;text-align:center;max-width:200px;padding:2px;font-family:-apple-system-body,ui-sans-serif,-apple-system,system-ui,"Segoe UI",Helvetica,"Apple Color Emoji",Arial,sans-serif,"Segoe UI Emoji","Segoe UI Symbol";font-size:12px;background:rgb(243, 243, 243);border:1px solid rgba(0, 0, 0, 0.1);border-radius:2px;pointer-events:none;z-index:100;}#chatgpt-mermaid-\_r_2vl\_ .flowchartTitleText{text-anchor:middle;font-size:18px;fill:rgb(13, 13, 13);}#chatgpt-mermaid-\_r_2vl\_ rect.text{fill:none;stroke-width:0;}#chatgpt-mermaid-\_r_2vl\_ .icon-shape,#chatgpt-mermaid-\_r_2vl\_ .image-shape{background-color:rgb(252, 252, 252);text-align:center;}#chatgpt-mermaid-\_r_2vl\_ .icon-shape p,#chatgpt-mermaid-\_r_2vl\_ .image-shape p{background-color:rgb(252, 252, 252);padding:2px;}#chatgpt-mermaid-\_r_2vl\_ .icon-shape .label rect,#chatgpt-mermaid-\_r_2vl\_ .image-shape .label rect{opacity:0.5;background-color:rgb(252, 252, 252);fill:rgb(252, 252, 252);}#chatgpt-mermaid-\_r_2vl\_ .label-icon{display:inline-block;height:1em;overflow:visible;vertical-align:-0.125em;}#chatgpt-mermaid-\_r_2vl\_ .node .label-icon path{fill:currentColor;stroke:revert;stroke-width:revert;}#chatgpt-mermaid-\_r_2vl\_ .node .neo-node{stroke:rgb(83, 154, 248);}#chatgpt-mermaid-\_r_2vl\_ [data-look="neo"].node rect,#chatgpt-mermaid-\_r_2vl\_ [data-look="neo"].cluster rect,#chatgpt-mermaid-\_r_2vl\_ [data-look="neo"].node polygon{stroke:url(#chatgpt-mermaid-\_r_2vl\_-gradient);filter:drop-shadow( 1px 2px 2px rgba(185,185,185,1));}#chatgpt-mermaid-\_r_2vl\_ [data-look="neo"].swimlane.cluster rect{filter:none;}#chatgpt-mermaid-\_r_2vl\_ [data-look="neo"].node path{stroke:url(#chatgpt-mermaid-\_r_2vl\_-gradient);stroke-width:1px;}#chatgpt-mermaid-\_r_2vl\_ [data-look="neo"].node .outer-path{filter:drop-shadow( 1px 2px 2px rgba(185,185,185,1));}#chatgpt-mermaid-\_r_2vl\_ [data-look="neo"].node .neo-line path{stroke:rgb(83, 154, 248);filter:none;}#chatgpt-mermaid-\_r_2vl\_ [data-look="neo"].node circle{stroke:url(#chatgpt-mermaid-\_r_2vl\_-gradient);filter:drop-shadow( 1px 2px 2px rgba(185,185,185,1));}#chatgpt-mermaid-\_r_2vl\_ [data-look="neo"].node circle .state-start{fill:#000000;}#chatgpt-mermaid-\_r_2vl\_ [data-look="neo"].icon-shape .icon{fill:url(#chatgpt-mermaid-\_r_2vl\_-gradient);filter:drop-shadow( 1px 2px 2px rgba(185,185,185,1));}#chatgpt-mermaid-\_r_2vl\_ [data-look="neo"].icon-shape .icon-neo path{stroke:url(#chatgpt-mermaid-\_r_2vl\_-gradient);filter:drop-shadow( 1px 2px 2px rgba(185,185,185,1));}#chatgpt-mermaid-\_r_2vl\_ .node text{font-size:14px;font-weight:600;letter-spacing:normal;fill:rgb(0, 79, 153);}#chatgpt-mermaid-\_r_2vl\_ .edgeLabels text{font-size:13px;font-weight:600;letter-spacing:-0.08px;fill:rgb(0, 79, 153);}#chatgpt-mermaid-\_r_2vl\_ .node tspan[font-weight="normal"],#chatgpt-mermaid-\_r_2vl\_ .edgeLabels tspan[font-weight="normal"]{font-weight:600;}#chatgpt-mermaid-\_r_2vl\_ .edgeLabel .label rect{opacity:1;rx:13px;ry:13px;fill:rgb(245, 250, 255);stroke:rgb(206, 219, 229);stroke-width:1px;}#chatgpt-mermaid-\_r_2vl\_ .node rect,#chatgpt-mermaid-\_r_2vl\_ .node circle,#chatgpt-mermaid-\_r_2vl\_ .node ellipse,#chatgpt-mermaid-\_r_2vl\_ .node polygon,#chatgpt-mermaid-\_r_2vl\_ .node path{fill:rgb(229, 243, 255);stroke:rgba(0, 0, 0, 0.1);stroke-width:1px;}#chatgpt-mermaid-\_r_2vl\_ .node rect{rx:16px;ry:16px;}#chatgpt-mermaid-\_r_2vl\_ .mermaid-decision .label-container{fill:rgb(245, 250, 255);stroke:rgb(206, 219, 229);stroke-dasharray:2,2;}#chatgpt-mermaid-\_r_2vl\_ .edgePaths .flowchart-link{stroke:rgb(143, 143, 143);stroke-width:1px;stroke-linecap:round;stroke-linejoin:round;}#chatgpt-mermaid-\_r_2vl\_ .marker{fill:rgb(143, 143, 143);stroke:rgb(143, 143, 143);}#chatgpt-mermaid-\_r_2vl\_ :root{--mermaid-font-family:-apple-system-body,ui-sans-serif,-apple-system,system-ui,"Segoe UI",Helvetica,"Apple Color Emoji",Arial,sans-serif,"Segoe UI Emoji","Segoe UI Symbol";}Получение карточкиЕсть в альбоме?Регистрация в альбомеПовторное получениеЭкземпляр в инвентареРешение игрокаХранить экземплярПолучить искрыВозможный обменКоллекция и витринаНетДаОставитьРазобрать
+
+**Правила:**
+
+- Первая копия автоматически регистрируется в альбоме.
+- Повторные копии не увеличивают процент завершения альбома.
+- Разбор не удаляет запись из альбома.
+- Карточки, выставленные на обмен, временно блокируются от других операций.
+- Карточки, участвующие в незавершённых операциях, нельзя одновременно обменивать и разбирать.
+- Все операции записываются в журнал.
+
+### **Дополнительные свойства экземпляра**
+
+- `instance_id`
+- `owner_id`
+- `look_id`
+- `acquired_at`
+- `acquisition_source`
+- `is_locked`
+- `is_favorite`
+- `trade_status`
+
+Отдельный ID каждого экземпляра необходим для безопасного обмена.
+
+## **15. Обмен между игроками**
+
+Я поддерживаю ограниченный обмен. Он может стать одной из наиболее интересных социальных механик игры.
+
+Но нужно исключить превращение NoYume в рынок аккаунтов и бесконечную перепродажу предметов.
+
+### **Предлагаемые правила**
+
+| Ограничение      | Предлагаемая механика             |
+| ---------------- | --------------------------------- |
+| Возраст аккаунта | Минимум 7 дней                    |
+| Уровень          | Минимум 5                         |
+| Лимит            | 3 завершённых обмена в сутки      |
+| Карточки         | Только доступные экземпляры       |
+| Передача валюты  | Запрещена                         |
+| Отмена           | До подтверждения обеими сторонами |
+| История          | Полный журнал обменов             |
+
+Это стартовые проектные параметры, а не окончательно сбалансированные значения.
+
+### **Процесс обмена**
+
+**Предложение обмена**
+
+Ожидает подтверждения
+
+[Sailor Moon Crystal Luna Fable Embossed | Mercari](https://images.openai.com/static-rsc-4/2cFLoszPKVTzs8CqGtYjW3HQhIF013XH_QEfLakwUCBAK5t9CEb7ooApToag_Irzlydt-ThfM-H47z14rX-6CXAMOlD6izxi7mnwWLU_ren0NooI9sEbEOEfVepUi_pT3RBOr3OGpGBSk_S6nc_tgpoKtNSadXUp_1vdRmfv6vU?purpose=inline)
+
+**Игрок А**
+
+Предлагает карточку
+
+[Goddess Story Gold METAL Card - Serial Number #/100!  Anime Girl - Double Sided | eBay](https://images.openai.com/static-rsc-4/Dye4Nlheavh_euVI-yJj57Gb7uMqIZn8bor9imEdL-w-0Kh-FF9O7QXavUqZC3SBXhZGpVhvcRdI9FwTwjAMhelScaiwzzRw1iOzT9kXbpX857XP2rPKDAKSYNZRiXXP4fgxZt7zjQNC8YOGElhUOi-F236ZvoNS0IP-qTkFAQU?purpose=inline)
+
+**Игрок Б**
+
+Предлагает карточку
+
+Обе стороны видят полный состав обмена и подтверждают его независимо.
+
+Обмен атомарный
+
+Безопасная передача
+
+Обмен должен проходить через серверную транзакцию: либо передаются все предметы, либо не передаётся ничего.
+
+Также рекомендую:
+
+- Запретить обмен карточек, купленных напрямую, если для них установлено ограничение передачи.
+- Ограничить обмен между новыми аккаунтами.
+- Ввести период ожидания после получения некоторых наград.
+- Добавить жалобы и блокировку подозрительных операций.
+
+# **16. Система редкости**
+
+Оставляем пять уровней.
+
+**Обычная**
+
+Common · Базовые образы, доступные в постоянных коллекциях.
+
+## **1**
+
+**Редкая**
+
+Rare · Более интересные визуальные оформления.
+
+## **2**
+
+**Эпическая**
+
+Epic · Выразительные арты и тематические образы.
+
+## **3**
+
+**Легендарная**
+
+Legendary · Особые иллюстрации и расширенное оформление.
+
+## **4**
+
+**Мифическая**
+
+Mythic · Уникальные коллекционные выпуски.
+
+## **5**
+
+Редкость должна определяться дизайнером при создании карточки, а не автоматически зависеть от её цены.
+
+Это важное изменение относительно первоначальной концепции.
+
+Например, дорогая карточка не обязательно должна быть мифической, а редкая карточка не обязательно должна стоить дороже всех остальных.
+
+Для каждой карточки отдельно задаются:
+
+- Редкость.
+- Базовая стоимость разбора.
+- Источники получения.
+- Доступность.
+- Принадлежность к коллекции.
+- Возможность обмена.
+
+Так мы не смешиваем игровую классификацию, экономическую ценность и доступность.
+
+# **17. Развитие персонажей**
+
+Теперь у нас появляется дополнительная прогрессия.
+
+Игрок собирает карточки конкретного персонажа и развивает его уровень.
+
+**Принцип: персонажи не становятся сильнее других персонажей.** Их развитие открывает оформление, историю и дополнительные способы демонстрации коллекции.
+
+### **Как получать опыт персонажа**
+
+| Действие                     | Опыт         |
+| ---------------------------- | ------------ |
+| Первая регистрация образа    | 100 XP       |
+| Получение нового образа      | 50 XP        |
+| Завершение набора            | 250 XP       |
+| Выполнение задания персонажа | По настройке |
+| Участие в событии персонажа  | По настройке |
+
+Повторное получение одной и той же карточки не должно бесконечно приносить опыт.
+
+### **Уровни персонажа**
+
+| Уровень | Награда                         |
+| ------- | ------------------------------- |
+| 1       | Базовая карточка персонажа      |
+| 2       | Значок персонажа                |
+| 3       | Фон профиля                     |
+| 4       | Дополнительная рамка            |
+| 5       | Титул персонажа                 |
+| 6       | Альтернативное оформление       |
+| 7       | Анимированный эффект            |
+| 8       | Особая витрина                  |
+| 9       | Уникальная эмблема              |
+| 10      | Финальная косметическая награда |
+
+Это примерная шкала. Требуемый опыт должен быть сбалансирован по результатам тестирования.
+
+### **Экран персонажа**
+
+[Mobile Subculture RPG Game UI/UX :: Behance](https://images.openai.com/static-rsc-4/9PRt7KgZpvCPTXQrNg2DkIeLA9hjFXeJWnQGdzPWARx1GVNOAdOwENLKmjOfF2nTjMUTbjckkA8rLuN1myRzgfuEFKmH6dhR7GhG6dQMvvAUrGEd1d-6GcpBF8xx14aeKAyZfGtnUUGZHz19JT5T8V5c4WMuRRfn_fytn0vJ0Dw?purpose=inline)
+
+[behance.net](https://www.behance.net/gallery/239698221/Mobile-Subculture-RPG-Game-UIUX?utm_source=chatgpt.com)
+
+На странице персонажа отображаются:
+
+- Главный арт.
+- Уровень и опыт.
+- Количество найденных образов.
+- Все доступные карточки.
+- Прогресс коллекции.
+- Разблокированные косметические награды.
+- История персонажа.
+- Задания, связанные с ним.
+
+В перспективе можно добавить избранного персонажа на главную страницу.
+
+# **18. Альбомы и завершение коллекций**
+
+Это центральная система долгосрочной мотивации.
+
+Я предлагаю три уровня коллекционирования.
+
+**Уровень 1 — персонажи.**
+
+Собрать все доступные образы конкретного персонажа.
+
+**Уровень 2 — тематические коллекции.**
+
+Например:
+
+- Midnight Collection.
+- Sakura Collection.
+- Summer Memories.
+- Celestial Collection.
+
+**Уровень 3 — сезонные архивы.**
+
+Полные коллекции за определённый игровой сезон.
+
+### **Награды за завершение**
+
+- XP аккаунта.
+- XP соответствующего персонажа.
+- Уникальные рамки.
+- Фоны профиля.
+- Титулы.
+- Специальные элементы витрины.
+
+Не нужно выдавать за каждый альбом огромные количества искр. Иначе игроки начнут проходить коллекции исключительно ради фарма валюты.
+
+### **Важное правило**
+
+Архивная коллекция должна оставаться видимой после окончания события.
+
+Если игрок не успел получить карточку, он должен видеть её в архиве и понимать, доступна ли она ещё каким-либо способом.
+
+# **19. Соревновательная система**
+
+Ты выбрал полноценные рейтинги и сезоны. Значит, нам нужна не одна общая таблица, а несколько независимых рейтингов.
+
+Предлагаю четыре категории.
+
+| Рейтинг       | За что начисляются очки     |
+| ------------- | --------------------------- |
+| Коллекционеры | Прогресс альбомов           |
+| Мини-игры     | Лучшие результаты           |
+| Персонажи     | Развитие персонажей         |
+| Активность    | Выполнение сезонных заданий |
+
+Рейтинг должен учитывать результаты за текущий сезон, а не только общий возраст аккаунта.
+
+### **Сезонная структура**
+
+## **NoYume Season**
+
+Пример сезона
+
+# **28 дней**
+
+Предлагаемая продолжительность
+
+1. **Начало сезона**
+
+   Новые таблицы, задания и тематическая коллекция.
+2. **Активная фаза**
+
+   Соревнования, набор очков, события.
+3. **Завершение**
+
+   Подведение итогов и выдача наград.
+4. **Новый сезон**
+
+   Новый тематический выпуск и обновлённые рейтинги.
+
+### **Награды рейтинга**
+
+Награды должны быть преимущественно косметическими:
+
+- Титулы.
+- Рамки.
+- Эмблемы.
+- Оформление профиля.
+- Уникальные элементы витрины.
+
+Нельзя делать так, чтобы богатый игрок автоматически занимал верхние позиции за счёт покупки валюты.
+
+Для мини-игр результаты должны проверяться сервером, а подозрительные рекорды отправляться на дополнительную проверку.
+
+# **20. Система мини-игр**
+
+Каждая мини-игра должна быть самостоятельным режимом со своими правилами.
+
+Я предлагаю разделить их на три группы.
+
+### **Реакция и скорость**
+
+[ORBiT - Minimalist Arcade Reflex Game | GameP](https://images.openai.com/static-rsc-4/_jQ1TLHCLJ3D4MOCQjll4iljcHnSLKThBYPe3lVVw1badIiS3MyPUHU-lCwdn0mgwgpk2vK7bm12tuQzH8uLQRFfeNONstev0JTFWzIqmu_M7oOmD4dYpu5s--oKAj3FUO-bv5xsdYvE0bZUX-AMFYCf18t3af9YxzNJXFttdy8?purpose=inline)
+
+**Reflex**
+
+Нажимать на появляющиеся цели, избегать ошибочных действий, улучшать рекорд.
+
+### **Память и логика**
+
+[An interactive, animated card memory game developed with React](https://images.openai.com/static-rsc-4/isOLXziPhHrOffJimzmawFp1RAxv76V9JEx4cqRynRePeoOuhGK8a9ZQgQls0WyZUQxoVaJuY-h4oeErUVaxHwsAeuZD5kSZmDtCv1puv4K3NkIQeRolG5itfcDSw9b9VHzld88xrsNmWl1lnfQ8Q0Du0XgF19VeTyugHUcyMdI?purpose=inline)
+
+**Memory**
+
+Открывать карточки, находить совпадения, улучшать результат.
+
+[Complete the Rhianna & Luciella Frame! Find the Correct Puzzle Piece! Event | Epic7db.com](https://images.openai.com/static-rsc-4/axwQf6kvlEjhOtXwAaXSRm58YWa4jvZ5QgRAKYn2KtZ1PujnaGBLZd_-u9RMMKvMSmlaGx-D9nJzKbxoeWwPIMQehSfA7zE5UzOlrdXSkUJVng3A4JfDADCi-L2Jn62GWsZgV_gJoiNAl3C4xpIuh8X7QQveQYs1sHbIKR9YkJM?purpose=inline)
+
+**Puzzle**
+
+Собирать изображения персонажей из фрагментов.
+
+### **Последовательности**
+
+[Just Repeat After Me — Train Your Memory](https://images.openai.com/static-rsc-4/xcMsEx6XOTSzq56FN89RsY07ADXJ9XNpM-bqmPXqfMU_7Y-YCVgvr96j1UPrT2guK5yayOrOIuqzy0VtlAA-9Ohkq0Gb8dV0CGKEuFbBJC13RUvjxLsDDBEcO6ARXL014qokpxuNwoR53NwfOYPUc-taQyS6B8hGUHnJSwi47JY?purpose=inline)
+
+**Sequence**
+
+Запоминать последовательности символов и повторять их.
+
+### **Единая система наград**
+
+Каждый режим имеет:
+
+- Очки результата.
+- Личный рекорд.
+- Ежедневный лимит наград.
+- XP аккаунта.
+- Искры за игровую активность.
+- Сезонные очки.
+
+Важный момент: лимит относится к получению наград, а не к возможности играть. Игрок может продолжать тренироваться после исчерпания наград.
+
+Так мы не заставляем его бесконечно играть ради валюты.
+
+# **21. Ежедневные и недельные задания**
+
+Задания должны направлять игрока по разным системам игры.
+
+Примеры:
+
+| Задание           | Условие                         |
+| ----------------- | ------------------------------- |
+| Коллекционер      | Зарегистрировать новую карточку |
+| Игрок             | Завершить две мини-игры         |
+| Исследователь     | Посетить страницу персонажа     |
+| Активный участник | Выполнить три задания           |
+| Архивариус        | Открыть страницу коллекции      |
+
+Отдельно предлагаю сделать цепочки заданий.
+
+Например:
+
+1. Получить новую карточку.
+2. Открыть страницу персонажа.
+3. Зарегистрировать образ.
+4. Выполнить тематическое испытание.
+5. Получить итоговую награду.
+
+Нужно предусмотреть защиту от повторного получения наград при повторных запросах к серверу.
+
+# **22. Экономическая спецификация v1**
+
+Пока не буду придумывать окончательные цены и награды. Сначала определим структуру.
+
+| Система         | Получение искр | Расход искр              |
+| --------------- | -------------- | ------------------------ |
+| Мини-игры       | Да             | Нет                      |
+| Ежедневки       | Да             | Нет                      |
+| Достижения      | Да             | Нет                      |
+| События         | Да             | Возможны игровые расходы |
+| Каталог         | Нет            | Да                       |
+| Магазин         | Нет            | Да                       |
+| Обмен           | Нет            | Нет                      |
+| Разбор карточек | Да             | Нет                      |
+
+Покупки за Stars будут отдельным платёжным каналом.
+
+**Критически важное правило:** платные случайные открытия не используем. Игровые кейсы работают за заработанные искры, а платная валюта позволяет получать заранее известный контент. Это особенно важно для доступности игры несовершеннолетним.
+
+В админке должны быть:
+
+- Настройки источников валюты.
+- Настройки стоимости предметов.
+- Лимиты начислений.
+- Лимиты ежедневных наград.
+- Мониторинг инфляции.
+- История транзакций.
+- Статистика платных покупок.
+
+# **23. Структура базы данных**
+
+Предлагаю сразу заложить полноценную структуру, чтобы впоследствии не переделывать половину проекта.
+
+Разделим таблицы по доменам.
+
+### **Пользователи и коллекции**
+
+| Таблица               | Назначение                  |
+| --------------------- | --------------------------- |
+| `players`             | Профили игроков             |
+| `player_stats`        | Общая статистика            |
+| `characters`          | Каталог персонажей          |
+| `character_levels`    | Настройки уровней           |
+| `character_progress`  | Опыт персонажей             |
+| `looks`               | Карточки и образы           |
+| `inventory`           | Экземпляры карточек         |
+| `player_collection`   | Зарегистрированные карточки |
+| `collections`         | Тематические альбомы        |
+| `collection_items`    | Состав альбомов             |
+| `collection_progress` | Прогресс альбомов           |
+
+### **Экономика**
+
+| Таблица                | Назначение                   |
+| ---------------------- | ---------------------------- |
+| `wallets`              | Балансы игроков              |
+| `wallet_transactions`  | Неизменяемый журнал операций |
+| `shop_products`        | Товары магазина              |
+| `shop_purchases`       | История покупок              |
+| `payment_transactions` | Платежи Stars                |
+| `case_definitions`     | Конфигурация игровых кейсов  |
+| `case_items`           | Содержимое кейсов            |
+| `case_openings`        | История открытий             |
+
+### **Игровые системы**
+
+| Таблица               | Назначение             |
+| --------------------- | ---------------------- |
+| `minigames`           | Каталог мини-игр       |
+| `minigame_sessions`   | Игровые сессии         |
+| `minigame_scores`     | Результаты             |
+| `quests`              | Конфигурация заданий   |
+| `player_quests`       | Прогресс заданий       |
+| `achievements`        | Каталог достижений     |
+| `player_achievements` | Полученные достижения  |
+| `events`              | События                |
+| `event_progress`      | Участие игроков        |
+| `seasons`             | Сезоны                 |
+| `leaderboard_entries` | Рейтинговые результаты |
+
+### **Социальная система**
+
+| Таблица            | Назначение         |
+| ------------------ | ------------------ |
+| `trades`           | Обмены             |
+| `trade_items`      | Состав обменов     |
+| `trade_history`    | История передачи   |
+| `player_showcase`  | Витрина            |
+| `player_favorites` | Избранные карточки |
+| `player_blocks`    | Блокировки         |
+| `reports`          | Жалобы             |
+
+Это предварительная модель. Перед миграциями нужно будет определить связи, ограничения, индексы и правила удаления данных.
+
+# **24. Безопасность и серверная логика**
+
+Здесь я хочу быть особенно строгим.
+
+В игре будет валюта, предметы, платежи и обмен. Поэтому доверять клиенту нельзя.
+
+Все критические операции выполняются сервером:
+
+- Начисление искр.
+- Покупка товаров.
+- Открытие кейсов.
+- Разбор карточек.
+- Обмен.
+- Завершение мини-игр.
+- Начисление XP.
+- Получение достижений.
+
+### **Обязательные механизмы**
+
+1. Проверка Telegram `initData` на сервере.
+2. Идемпотентность финансовых операций.
+3. Защита от повторного начисления наград.
+4. Атомарные операции с инвентарём.
+5. Проверка прав администратора.
+6. Защита от подмены результатов мини-игр.
+7. Журналирование административных действий.
+8. Резервное копирование базы.
+9. Ограничение частоты запросов.
+10. Восстановление платежей и сверка транзакций.
+
+Особенно важно правильно реализовать Telegram Stars: проверять успешные платежи серверными средствами, сохранять идентификаторы платежей и поддерживать обработку возвратов согласно правилам Telegram.
+
+# **25. Визуальный стиль**
+
+Я бы сохранил узнаваемую эстетику NoYume.
+
+[how to get moonlit revelation event animation? Question for Wuthering Waves | WuWa Questions](https://images.openai.com/static-rsc-4/qVI3lui5hLY6P8um-aqhdDptU5BVgp6KWrAP-DO2Hk98vQet84ImeqK20C6cyepmlwC-_6SoNyMJeEcvDOY8cvoOraIsPuRu5nIAKzPBG93RI6SkV1VYGiMk-bt_FrkTDWjsF2RTFddBsoiR0T5LeiE_LIMubMwoUkMERrhpirU?purpose=inline)
+
+**Основной интерфейс**
+
+Графит, ночная палитра, мягкое свечение.
+
+[Meshing Cogs - Best Characters and How to Get | Honkai: Star Rail｜Game8](https://images.openai.com/static-rsc-4/DLQ4OltMuTNam_RLkdYeYG9AE0tYqScocaj97q5DlAs4K7Uc3eCPh8gI0DLppnUtn9bNx9fh5zXVxZyLPz3OViuenyE28TVU18cl9QQODpQ8RGZ0xl4vtyuZYG8cFSzivtcYBH12QAn4z-wmqfRkXdQdf4jdHnwdq8UoydJK1Es?purpose=inline)
+
+**Карточки**
+
+Детализированные рамки и выразительная типографика.
+
+[《复苏的魔女》像素魔女の冒险即将启程_复苏的魔女_九游手机游戏](https://images.openai.com/static-rsc-4/9cyuw3CxJ9OCzI6Pkr5UWmMs4WoKt4bUp6TFccWyTeGhtZD7gNbEtaE1_yNHNoOiib7jg2mNoU8SK9lYLXyPI3ixBJ15Rkh5uF_aPpv4vW0crl8ClscPn6kXEWqHR-W5941FUX0lnPUocQeiBzNTPaQst8QqgZiNY1j9T-dLRbk?purpose=inline)
+
+**Коллекция**
+
+Визуальная галерея, фильтры, прогресс.
+
+[320 ♡ All My Steam Profiles ♡ ideas to save in 2026 | steam profile, profile, steam and more](https://images.openai.com/static-rsc-4/CpmsexIkJXc1f0sGr_g3mBcXfBzvScBleGiFaQZhqVya-QVX8ouP8d17hpiRhnyuF51d8qQo2wMlzqnG7ksiaA4HLW9T-e_8PdrhvfIv5KUeUxjUyxcPJ82Li50vijaLpYLZ_Ajth6l4HCf8N7zBVk2Gs772kAemqmmxh5-abjM?purpose=inline)
+
+**Профиль**
+
+Витрина, достижения и персонализация.
+
+Технические требования к интерфейсу:
+
+- Адаптация под Telegram на Android, iOS и Desktop.
+- Быстрая загрузка главных экранов.
+- Оптимизация тяжёлых изображений.
+- Плавные анимации без перегрузки устройства.
+- Возможность отключить эффекты.
+- Единая дизайн-система.
+- Поддержка русского и английского языков.
+
+# **26. Аналитика и показатели успеха**
+
+Необходимо сразу предусмотреть аналитику.
+
+| Метрика               | Что показывает                   |
+| --------------------- | -------------------------------- |
+| DAU                   | Ежедневная аудитория             |
+| WAU                   | Недельная аудитория              |
+| D1                    | Возвращение на следующий день    |
+| D7                    | Возвращение через неделю         |
+| D30                   | Долгосрочное удержание           |
+| Collection Completion | Завершение альбомов              |
+| Sessions per User     | Частота игровых сессий           |
+| ARPPU                 | Средний доход с платящего игрока |
+| Conversion            | Конверсия в покупки              |
+
+Но я бы выделил ещё один собственный показатель:
+
+**Collection Engagement** — насколько активно игроки взаимодействуют с коллекцией.
+
+Например:
+
+- Сколько карточек они просматривают.
+- Сколько альбомов открывают.
+- Сколько новых карточек регистрируют.
+- Сколько времени проводят на страницах персонажей.
+
+Именно эта метрика будет особенно полезна, потому что коллекционирование — основная причина возвращения.
+
+# **27. Предварительная структура релизов**
+
+Полноценный замысел сохраняем, но разработку организуем так, чтобы каждая версия была пригодна для реального использования.
+
+## **NoYume Development Roadmap**
+
+1. **Foundation**
+
+   Авторизация, профиль, серверная архитектура, инвентарь, валюта и базовая админка.
+
+   Фундамент
+2. **Collection Core**
+
+   Персонажи, карточки, альбомы, коллекции, дубликаты, прогресс персонажей.
+
+   Основной игровой опыт
+3. **Game Economy**
+
+   Кейсы за игровую валюту, разбор, магазин, Stars и журнал транзакций.
+4. **Gameplay**
+
+   Мини-игры, ежедневки, достижения, опыт и награды.
+5. **Social**
+
+   Обмены, профили, витрины, рейтинги и сезоны.
+6. **Live Operations**
+
+   События, временные коллекции, планировщик контента.
+7. **Polish & Launch**
+
+   Анимации, оптимизация, тестирование, аналитика и публичный запуск.
+
+# **28. Что ещё необходимо определить**
+
+На этом этапе у нас уже есть хорошая основа GDD, но есть несколько важных решений, которые я пока не хочу принимать за тебя.
+
+Особенно это касается устройства самой коллекции и её доступности.
+
+## **GDD — финальные решения контента**
+
+**1. Можно ли будет получать старые карточки?**
+
+После завершения временного события.
+
+Да, через архивные события и специальные способы
+
+Нет, полностью эксклюзивные выпуски
+
+Да, периодически возвращать коллекции
+
+**2. Насколько открытой должна быть коллекция?**
+
+Какие карточки игрок видит до получения?
+
+Все карточки, включая неизвестные
+
+Только доступные в текущем контенте
+
+Все персонажи, но часть карточек скрыта
+
+**3. Как устроить обмен?**
+
+Основная механика взаимодействия игроков.
+
+Только прямые обмены между двумя игроками
+
+Обмены и внутриигровая торговая площадка
+
+Оба механизма
+
+**4. Будет ли PvE?**
+
+Отдельные игровые испытания с постепенным усложнением.
+
+Да, полноценные испытания
+
+Только небольшие ежедневные испытания
+
+Нет, только мини-игры и события
+
+**5. Сколько персонажей планируем на старте?**
+
+Это определит объём первоначального контента.
+
+2–3 персонажа, много образов
+
+5–8 персонажей, умеренная коллекция
+
+10 и более персонажей
+
+Зафиксировать решения
+
+## **Мой вывод**
+
+Сейчас NoYume уже перестаёт быть просто идеей Telegram-бота.
+
+У нас вырисовывается полноценная коллекционная игра со следующими столпами:
+
+- Коллекция как главный смысл игры.
+- Мини-игры как источник активности.
+- Развитие персонажей как долгосрочная прогрессия.
+- События как постоянное обновление контента.
+- Обмены и рейтинги как социальная составляющая.
+- Stars как дополнительный источник монетизации.
+
+И последнее: **я бы не начинал писать код до завершения GDD, Economy Design и технического ТЗ.** Не потому, что нужно бесконечно документировать, а потому, что у тебя уже достаточно сложная система, чтобы цена непродуманных решений стала ощутимой.
+
+На этот раз давай сначала спроектируем продукт, который действительно хочется запускать каждый день. А уже потом будем заставлять нейросети писать код. 
+
+Отлично. Теперь у NoYume складывается более интересная структура: это уже не просто коллекционер карточек с мини-играми, а полноценная **коллекционная игра с PvE, экономикой, торговлей и долгосрочными событиями**.
+
+Фиксирую твои решения в GDD:
+
+| Система              | Решение                                               |
+| -------------------- | ----------------------------------------------------- |
+| Старые карточки      | Доступны через архивные события и специальные способы |
+| Открытость коллекции | Все карточки видны, включая неизвестные               |
+| Торговля             | Прямые обмены и внутриигровая площадка                |
+| PvE                  | Полноценные испытания                                 |
+| Стартовый ростер     | 10+ персонажей                                        |
+
+Особенно важны два решения: открытая коллекция даёт игроку понятные долгосрочные цели, а архивные события позволяют возвращаться к старому контенту, не обесценивая сезонные релизы.
+
+Продолжаю GDD. Ниже — следующие проектные разделы.
+
+## **29. Коллекция и открытие карточек**
+
+Коллекция должна работать одновременно как каталог целей и личный альбом игрока.
+
+**Основные правила:**
+
+- Все карточки существуют в общем каталоге и видны игроку с самого начала.
+- Полученные карточки отображаются в полном виде.
+- Неизвестные карточки отображаются силуэтами: видны персонаж, название образа или тематическая категория — в зависимости от того, что уже открыто в игре.
+- Для каждой карточки показываются редкость, описание, источник получения и статус владения.
+- Если карточка временно недоступна, игра показывает это честно, а не создаёт впечатление, что её можно получить обычным способом.
+
+У карточек будут статусы:
+
+| Статус           | Значение                                    |
+| ---------------- | ------------------------------------------- |
+| Неизвестна       | Игрок ещё не открыл информацию о карточке   |
+| Известна         | Карточка найдена в каталоге, но не получена |
+| Получена         | Есть экземпляр в инвентаре                  |
+| Зарегистрирована | Первый экземпляр добавлен в альбом          |
+| Архивная         | Получение доступно через архивный контент   |
+
+Важно разделить **владение экземпляром** и **регистрацию в альбоме**. Если игрок обменял или разобрал дубликат, запись о первом получении карточки остаётся.
+
+## **30. Архивные события**
+
+Старые карточки не должны превращаться в безвозвратно потерянный контент.
+
+Предлагаю три механизма возвращения:
+
+1. **Архивные события.** Повторное прохождение старых тематических активностей.
+2. **Архивный магазин.** Обмен специальных игровых ресурсов на конкретные архивные карточки.
+3. **Особые испытания.** Получение определённых карточек за выполнение сложных условий.
+
+Архив не обязан постоянно быть полностью доступным. Можно менять активные подборки, но игрок должен видеть расписание и понимать, когда контент вернётся.
+
+При этом архивные карточки сохраняют первоначальную дату выпуска и отметку о событии. Их история не стирается.
+
+## **31. Торговая система**
+
+Будут два самостоятельных инструмента.
+
+### **Прямые обмены**
+
+Игрок A предлагает карточки, игрок B выбирает встречные карточки. Обе стороны подтверждают итоговый состав.
+
+Правила:
+
+- Никакой передачи карточек без подтверждения обеих сторон.
+- Нельзя обменивать уже выставленные на площадке или заблокированные экземпляры.
+- Перед подтверждением обе стороны видят полный список предметов.
+- После подтверждения сервер проводит обмен одной атомарной операцией.
+- История обменов сохраняется.
+
+### **Торговая площадка**
+
+Включено в концепцию
+
+[CardNexus Launches a Multi-Game Trading Card Marketplace — And It Might Be Exactly What the TCG Community Needs — GameTyrant](https://images.openai.com/static-rsc-4/EWiKu3v-s_KJlGrNULe_hsmuJjT4BIgeXX0TcmQZnOMOMD01GH-r5iaaIcaUo_4kOX3Fcd5SskSM3A2Uu3AAdBbf52VPeuldJczcDlBAq2qwHS2UKzy5nZk484Zsw5cMq6MyLIoZUUM_dUQGBklbND8KLJhp1WIzjlgPZ_1D3g0?purpose=inline)
+
+[gametyrant.com](https://gametyrant.com/news/cardnexus-launches-a-multi-game-trading-card-marketplace-and-it-might-be-exactly-what-the-tcg-community-needs?utm_source=chatgpt.com)
+
+Игрок выставляет конкретный экземпляр карточки и указывает цену в Искрах. Другие игроки могут купить его за внутриигровую валюту.
+
+Предлагаемые правила:
+
+- Цена задаётся продавцом в пределах допустимого диапазона.
+- Покупатель до покупки видит карточку, цену и продавца.
+- Выставленный экземпляр блокируется до продажи или снятия объявления.
+- После продажи карточка и Искры переходят новым владельцам через серверную транзакцию.
+- Комиссия площадки может стать источником вывода Искр из экономики.
+- Нельзя выводить Искры или карточки в реальные деньги.
+
+**Защита от злоупотреблений:** лимиты новых аккаунтов, задержка торговли для недавно полученных карточек, журнал операций, ограничения частоты сделок и возможность пожаловаться на подозрительные объявления.
+
+Покупки карточек за реальные деньги и случайные платные награды не должны обходить игровую экономику. Платные предложения лучше делать с заранее известным содержимым.
+
+## **32. PvE — испытания**
+
+PvE становится отдельным крупным направлением игры, а не дополнительной кнопкой на главном экране.
+
+[我在地府打麻將 | STOVE Store](https://images.openai.com/static-rsc-4/X3sS3brpUvwhG-STQjvXXQqaRJTNlGO5jDTp32tgB6qIaxYANrB1vS4hkfayorxXsz4pfWDXzeo0Njl1376h85Oeox8qfGGbVbo3nt7G1xC-giJyvMRluzw7LdCMUs70BUv31RzIcmhf85T4ZoO6AgATQu4Ozq3QwSbryjDzhdY?purpose=inline)
+
+[【プリコネR】プリンセスナイト強化の仕様と必要アイテムまとめ【プリンセスコネクト】 - ゲームウィズ](https://images.openai.com/static-rsc-4/qRMPgIptROoYNTBFPrRxlcFkqVfT6RQIzyOsca9Iilfm7nmMQ_YunBm_6Qf0-eaJGvde46A5-o4rzpL02NsOo3nQfz2JISi7A64QTV4YJ1ng5i6fD0lMAGHW0ecRAKjurMEgz8nbuRvEEFGNnGAhOjMnX79Z0mddoEPa1LLLWEc?purpose=inline)
+
+[Made on Earth Games - AI-Native Social Autobattler | Play Never Alone](https://images.openai.com/static-rsc-4/m7CwhDF2fBpACnO3sDFcR6b6l8aLpZgweYv5PqTHbC2ZiDAhspJZPC2aos6o64a8lu7RFlrchp0tGxqvV8mIkpaHGwWZxQ7_eSh-NhSKvC__8UhvljccYShblyMd9hKfqZqjBkHZp36P_33KjQz-YxM8yvTwVt8nbcolQoaJiMc?purpose=inline)
+
+14
+
+Предлагаю разделить PvE на пять режимов.
+
+**1. Главы приключения**
+
+Последовательность тематических этапов с собственным сюжетом, персонажами и наградами. В каждой главе — несколько обычных испытаний и финальное задание.
+
+**2. Испытания персонажей**
+
+Индивидуальные задания, связанные с конкретными персонажами. Например, цепочка головоломок, проверка памяти или выполнение условий за ограниченное число ходов.
+
+**3. Башня испытаний**
+
+Последовательность постепенно усложняющихся этапов. Прогресс сохраняется, а награды выдаются за контрольные точки.
+
+**4. Еженедельные испытания**
+
+Обновляемые задания с фиксированными правилами. Например, пройти этап с ограниченным набором персонажей или выполнить серию задач без ошибок.
+
+**5. Сезонные испытания**
+
+Отдельные временные цепочки, связанные с текущей темой сезона. После завершения сезона они могут перейти в архив.
+
+### **Награды PvE**
+
+- Искры;
+- опыт аккаунта;
+- опыт персонажей;
+- карточки;
+- материалы для косметического оформления;
+- рамки, фоны, титулы и элементы профиля;
+- достижения.
+
+Награды за прохождение должны быть заранее понятны. Повторное прохождение может приносить ограниченное количество ресурсов, чтобы один этап нельзя было бесконечно фармить.
+
+### **Сложность**
+
+Каждое испытание получает один из четырёх уровней:
+
+| Уровень           | Назначение                         |
+| ----------------- | ---------------------------------- |
+| Обычный           | Знакомство с механикой             |
+| Сложный           | Проверка навыка                    |
+| Экспертный        | Комбинация нескольких механик      |
+| Испытание мастера | Сложная задача для опытных игроков |
+
+Платное приобретение карточек не должно давать обязательного преимущества в PvE. Сложность должна проверять навыки и понимание механик, а не размер кошелька.
+
+## **33. Персонажи и стартовый ростер**
+
+Твоя цель — 10 и более персонажей на старте. Я бы заложил **12 стартовых персонажей** в концепцию, но не стал бы искусственно обещать десятки образов для каждого.
+
+[ぼに～@C102（日）東C-10bさんの人気ツイート（新しい順） - ついふぁん！](https://images.openai.com/static-rsc-4/-NTnC5tdtIkpdY3YWomjHvnxRmKu72ZMAyu7SeqC8OofXomv3kXAvzjUyT7tFc37_1XjJe7uhRK4sbsBRq2h7VEuFostmjNupOgJGYENY7e33GK4gJXpZ7WqIbJFfkoyi6FB_94JkMBnT7H3XIaEj_AHffQCms41igkSPQfhaTg?purpose=inline)
+
+[Wuthering Waves 3.2: Sigrika & Aemeath Farming Guide - BitTopup News](https://images.openai.com/static-rsc-4/fo1GhD1xGzaBdvKrpUOodb7Kw5gbmnurIhLF2Br05mF6kY2HYjZUectMKxY-3aWfoad_XlTDnMwdUVfWxnSSK_12EECBH_DTQzgN7qrHZ3h5bttVErjekjAiydvUT93JQW_ZgSB_GDBW36OWwvo-RTmCWmbXLGswK4HlgPRCxnU?purpose=inline)
+
+[【ストレス解消！ハマる！クセになる！大人気高評価ゲームアプリ】ドラゴンとガールズ交響曲 | やりたいゲームが見つかるブログ](https://images.openai.com/static-rsc-4/lRLOrIW7PNyN9_Xtlk6lpkGwPSsyob-onX2V21cueG1zuvPWjDdlxN5kb5a4653_Bx574rotzkKnw1I0JSK8w_lRJ4_mpuJKhWWN-oFHXfKG8ziaiVUGZ5HqqyBhbKso2t-As4vDMP2iw1tkJmpZIIgQtaIJSH7bVtCTB8IN-fk?purpose=inline)
+
+14
+
+Для каждого персонажа предусмотрены:
+
+- имя и биография;
+- характер и тематическое направление;
+- набор карточек-образов;
+- собственная коллекция;
+- уровень развития;
+- задания персонажа;
+- косметические награды;
+- история появления в игре.
+
+На старте разумно запланировать 12 персонажей и примерно 4–6 образов на каждого. Это ориентир для объёма контента, а не обязательное количество карточек к первому дню.
+
+### **Различия персонажей**
+
+Чтобы персонажи не были просто разными картинками, у каждого будет собственная тематика и набор испытаний. Например:
+
+- один персонаж связан с памятью и последовательностями;
+- другой — с логикой и головоломками;
+- третий — с реакцией и точностью;
+- четвёртый — с исследованием и поиском скрытых объектов.
+
+При этом персонажи не должны быть обязательными для прохождения основного контента. Их развитие расширяет коллекцию и открывает косметические возможности.
+
+## **34. Сезоны и долгосрочный контент**
+
+Предлагаю оставить сезон продолжительностью **28 дней**.
+
+Каждый сезон получает:
+
+- собственную визуальную тему;
+- сезонные задания;
+- ограниченную подборку карточек;
+- тематические PvE-испытания;
+- таблицы лидеров;
+- достижения и косметические награды.
+
+По окончании сезона:
+
+- результаты таблиц фиксируются;
+- выдаются награды;
+- сезонная история попадает в архив;
+- часть карточек становится доступна позднее через архивные механики.
+
+Сезоны должны добавлять контент, а не заставлять игрока ежедневно заходить из страха потерять всё навсегда.
+
+## **35. Социальные функции**
+
+Помимо торговли, игрокам нужны способы демонстрировать коллекцию и взаимодействовать друг с другом.
+
+Предлагаю следующие функции:
+
+| Функция          | Описание                                       |
+| ---------------- | ---------------------------------------------- |
+| Профиль          | Уровень, аватар, титул, статистика             |
+| Витрина          | Выбранные карточки для демонстрации            |
+| Избранное        | Быстрый доступ к любимым карточкам             |
+| Достижения       | Публичные результаты                           |
+| Друзья           | Список знакомых игроков                        |
+| Просмотр профиля | Коллекция и открытые достижения другого игрока |
+
+Важный момент: просмотр чужой коллекции не должен раскрывать личные данные или позволять взаимодействовать с чужим инвентарём.
+
+В будущем можно добавить рейтинги друзей и тематические подборки коллекций.
+
+## **36. Экономика и монетизация**
+
+Здесь нужно особенно аккуратно спроектировать систему. Иначе получится очередная игра, где игроку сначала дают валюту, а потом пытаются заставить купить ещё.
+
+**Основная валюта — Искры.**
+
+Источники:
+
+- мини-игры;
+- PvE;
+- ежедневные и еженедельные задания;
+- достижения;
+- события;
+- сезонные награды.
+
+Способы расходования:
+
+- покупка конкретных карточек;
+- открытие игровых наборов за заработанные Искры;
+- архивный магазин;
+- косметические предметы;
+- оформление профиля и витрины.
+
+### **Платные предложения**
+
+Через Telegram Stars можно продавать:
+
+- конкретные карточки;
+- заранее определённые тематические наборы;
+- оформление профиля;
+- косметические эффекты;
+- другие дополнительные предметы с известным содержимым.
+
+Случайные награды за платную валюту исключаем из базовой модели. Случайные игровые наборы можно оставить за Искры, заработанные игровым путём.
+
+При этом визуально валюта остаётся единой. Сервер отдельно учитывает происхождение средств, чтобы соблюдать правила получения случайных наград.
+
+### **Финансовый контроль**
+
+В базе должны быть:
+
+- история начислений и расходов;
+- источник каждой операции;
+- баланс игрока;
+- журнал покупок;
+- история возвратов;
+- защита от повторного зачисления платежей.
+
+Это позволит видеть реальную экономику игры и не допустить ситуации, когда игроки бесконечно генерируют валюту одним способом.
+
+## **37. Административная панель**
+
+Админка должна позволять управлять игрой без постоянного изменения исходного кода.
+
+Основные разделы:
+
+1. **Игроки:** профили, уровни, блокировки, история операций.
+2. **Персонажи:** создание, редактирование, отключение.
+3. **Карточки:** изображения, редкость, стоимость, доступность.
+4. **Коллекции:** наборы, условия завершения, награды.
+5. **Экономика:** источники валюты, цены, лимиты.
+6. **PvE:** главы, этапы, условия, награды.
+7. **Мини-игры:** настройки и таблицы результатов.
+8. **События:** расписание, архив, сезонные задания.
+9. **Торговля:** объявления, сделки, жалобы.
+10. **Аналитика:** активность, удержание, покупки, экономика.
+
+Отдельно нужна система аудита: кто и когда изменил карточку, цену, награду или настройки события.
+
+## **38. Техническая архитектура**
+
+Предлагаю пока зафиксировать архитектуру на уровне требований, не привязываясь преждевременно к конкретному хостингу.
+
+## **NoYume — общая схема**
+
+**Telegram Bot**
+
+Авторизация, уведомления, вход в Mini App
+
+**Telegram Mini App**
+
+Интерфейс игры · React + TypeScript
+
+**Backend API**
+
+Игровая логика · Проверка операций · Платежи · Торговля
+
+**PostgreSQL**
+
+Игроки, инвентарь, экономика, прогресс
+
+**Object Storage**
+
+Карточки, иллюстрации, ресурсы
+
+Предварительный технологический вариант:
+
+- Frontend: React + TypeScript.
+- Telegram: Telegram Mini Apps SDK.
+- Backend: Cloudflare Workers.
+- База данных: Supabase PostgreSQL.
+- Хранение изображений: Cloudflare R2.
+- Админка: отдельный защищённый интерфейс.
+
+Критически важное правило: клиент не определяет, сколько игрок заработал, какую карточку получил и сколько валюты потратил. Все значимые операции проверяются сервером.
+
+Также обязательны:
+
+- проверка Telegram `initData`;
+- защита от повторной отправки наград;
+- атомарные операции торговли;
+- серверная проверка результатов мини-игр;
+- резервное копирование;
+- разграничение прав доступа;
+- журналирование платежей и действий администраторов.
+
+## **39. Метрики и аналитика**
+
+Чтобы не оценивать проект по ощущениям, сразу предусматриваем измерение:
+
+| Метрика               | Что показывает                       |
+| --------------------- | ------------------------------------ |
+| DAU / WAU             | Ежедневная и недельная активность    |
+| D1 / D7 / D30         | Возвращаются ли игроки               |
+| Sessions per user     | Насколько регулярно играют           |
+| Collection completion | Насколько активно собирают коллекции |
+| PvE completion        | Насколько интересны испытания        |
+| Trade volume          | Насколько востребована торговля      |
+| Economy balance       | Не раздувается ли количество Искр    |
+| Purchase conversion   | Покупают ли дополнительные предметы  |
+
+Отдельно стоит отслеживать, какие режимы удерживают игроков, а какие просто существуют для галочки.
+
+## **40. Структура полной игры**
+
+На данный момент получаем следующую карту продукта:
+
+## **NoYume Game**
+
+ПРОЕКТНАЯ СТРУКТУРА
+
+**Главная**
+
+Новости · события · задания · быстрый доступ
+
+**Коллекция**
+
+Карточки · альбомы · персонажи · архив
+
+**Каталог**
+
+Все карточки · редкости · источники получения
+
+**Игры**
+
+Мини-игры · рекорды · ежедневные испытания
+
+**Приключения**
+
+Главы · испытания · башня · сезонные режимы
+
+**Торговля**
+
+Обмены · торговая площадка · история сделок
+
+**Магазин**
+
+Карточки · наборы · косметика · архив
+
+**Профиль**
+
+Уровень · достижения · витрина · статистика
+
+## **41. Что ещё нужно окончательно спроектировать**
+
+Основной каркас уже есть, но до окончательной версии GDD осталось разобрать несколько систем, которые сильно влияют друг на друга:
+
+1. **Боевая или игровая система PvE.** Как именно карточки участвуют в испытаниях: только как коллекционные предметы или как основа игровых механик?
+2. **Механика получения карточек.** Какие виды наборов, гарантии, архивные способы и ограничения будут существовать?
+3. **Торговая экономика.** Комиссии, ограничения цен, правила перепродажи и защита от искусственной инфляции.
+4. **Социальная система.** Друзья, рейтинги, витрины, взаимодействия.
+5. **Контентный план.** Полный список стартовых персонажей, их образов, коллекций и событий.
+
+**Я бы следующим разобрал PvE и роль карточек в нём.** Это принципиальный вопрос: если карточки никак не влияют на прохождение, PvE будет отдельной игрой внутри игры. Если же они дают слишком сильные преимущества, коллекция превратится в обязательную прокачку. Нужно найти середину — чтобы собирать персонажей было интересно, а проходить испытания можно было благодаря навыку, а не донату.
+
+Вот это уже меняет концепцию NoYume довольно серьёзно — и, честно, мне такой вариант нравится больше, чем идея просто собирать карточки и проходить набор разрозненных мини-игр.
+
+Можно сделать **NoYume полноценной коллекционной карточной RPG**: игрок собирает персонажей и их образы, формирует команду из карточек, сражается в PvE, участвует в сезонах и торгует с другими игроками.
+
+Но я бы не стал просто копировать чужую игру. Нужно понять, какие именно механики из Anime TCG Merge Battle тебе нравятся, и превратить их в собственную систему.
+
+Я посмотрел описание игры в Google Play. И тут есть важное уточнение: **Anime TCG Merge Battle — скорее коллекционная merge-RPG с карточными боями, прокачкой и PvE, чем классическая TCG с пошаговыми дуэлями.**
+
+В ней заявлены:
+
+- коллекционирование аниме-карточек;
+- объединение одинаковых карточек для усиления;
+- прокачка уровней и звёздного ранга;
+- кампания и подземелья;
+- рейтинговые сражения;
+- призыв карточек и мини-игры.&#x20;
+
+  [image](https://www.google.com/s2/favicons?domain=https://play.google.com\&sz=32)
+
+  Apps on Google Play+1
+
+
+
+[Anime TCG Merge Battle for Android -  Download](https://images.openai.com/static-rsc-4/WCoShA9GzZ_1lx63d8wvA4Psmak2uWRfCmUXEIIHHfpeMf0Ur0IMxi54SqaqeibWiWn5TASoGRGUu58hW0yOBX3J8KooR14HF3WGRuodziRABG_XUrhZavhKYfmrzYMR3JgEDux6Px63ojE7YEMm0MTDjfnTvLY0oI00wGSG5D0?purpose=inline)
+
+## **Как я вижу NoYume в таком направлении**
+
+Я бы взял за основу именно эту формулу, но добавил более глубокую коллекционную систему.
+
+# **NoYume: Card Battle**
+
+[Queen's Blade  Re:Build公式サイト](https://images.openai.com/static-rsc-4/_YHeHobNwVu6m4JOVAmU1SRUHSkMZ8mQPwsrLw-3PmBrhLaoZtG3iQssHcetb6Nsa1xwJGO33QYkrtveaE3wYTEFIDKeae8EsN2ivdlwK8CJ3csmHvM616_epnLG4rogevTbx-foZghSImnGCql63OLdOWMQpmzpw0QdQ0BEyf0?purpose=inline)
+
+[qb-rebuild.com](https://qb-rebuild.com/?utm_source=chatgpt.com)
+
+## **Основной игровой цикл**
+
+1. **Получение карточек**
+
+   Игрок открывает новые образы персонажей и пополняет альбом.
+2. **Формирование команды**
+
+   Выбирает карточки, собирает комбинации и подбирает стратегию.
+3. **Карточные сражения**
+
+   Проходит сюжетные главы, испытания и подземелья.
+4. **Развитие**
+
+   Улучшает карточки, открывает способности и повышает уровень персонажей.
+5. **Коллекционирование**
+
+   Получает новые образы, завершает коллекции и демонстрирует их.
+6. **Социальная игра**
+
+   Обменивается карточками, торгует и участвует в рейтингах.
+
+## **1. Как должны работать карточки**
+
+Я предлагаю, чтобы карточка представляла конкретного персонажа в конкретном образе.
+
+Например:
+
+[Trading Card - Flux - Free AI LORA Download | Tensor.Art | Tensor.Art](https://images.openai.com/static-rsc-4/Nl9au8M8CISjPHJpS1f6M7jPvz1X3g6OA-LncMyTg5u9vFCy-Keof6a-EFVdHt0L2XHO_z-Sc8ZpPfRf2Y2wSZz6Q0lgH3lXtKnIph7tZmVPzfNOO6Zjhh9FZx1zwG8fo5RqDz85Yg2V70Fc-ZGKcUjqCY3PIjeNGhrve00aim0?purpose=inline)
+
+**NoYuma — Moonlight**
+
+Epic
+
+Магическая специализация
+
+[ごくつぶしのひまつぶし…2026/4/22｜ichiro70](https://images.openai.com/static-rsc-4/7-wB_uD9NqnJWizgIz_VaJjnn_FLsrWOnlTK52KiT5_CsAt20ae1mtvc_mrHj0RiMdZaPY7FVsuZhU7PB8m7xo4TuBz4PJUIlhXHg7H4eDnymKZuPSfg9JMiI5a1cbBuRg-LspxBk2SMIG351cjZir-vaiuJZhmprKJWysrADiw?purpose=inline)
+
+**NoYuma — Crimson**
+
+Legendary
+
+Атакующая специализация
+
+У каждой карточки:
+
+- редкость;
+- уровень;
+- звёздный ранг;
+- характеристики;
+- способности;
+- принадлежность к персонажу;
+- история и описание;
+- индивидуальная иллюстрация.
+
+Разные образы одного персонажа могут иметь совершенно разные игровые роли. Это позволит выпускать новые карточки уже знакомых персонажей, не превращая их в бесполезные копии.
+
+## **2. Сама боевая система**
+
+Я бы сделал команду из пяти карточек.
+
+У каждой карточки есть четыре характеристики:
+
+| Характеристика | Назначение        |
+| -------------- | ----------------- |
+| HP             | Запас здоровья    |
+| ATK            | Сила атаки        |
+| DEF            | Защита            |
+| SPD            | Скорость действий |
+
+Дополнительно — одна активная способность и одна пассивная особенность.
+
+Для примера:
+
+- Атакующий персонаж наносит высокий урон.
+- Защитник принимает часть урона команды.
+- Поддержка восстанавливает здоровье.
+- Контролёр замедляет противника.
+- Универсал усиливает союзников.
+
+Я бы не ограничивался простым сравнением чисел. Важно, чтобы подбор команды и способности действительно влияли на результат.
+
+## **3. Развитие карточек**
+
+Здесь можно использовать несколько самостоятельных систем:
+
+| Система       | Результат                         |
+| ------------- | --------------------------------- |
+| Уровень       | Рост характеристик                |
+| Звёздный ранг | Дополнительное развитие           |
+| Способности   | Новые эффекты                     |
+| Синергии      | Бонусы за сочетания               |
+| Пробуждение   | Дополнительные визуальные эффекты |
+
+Но я бы исключил случайное уничтожение карточки при улучшении. Игрок может тратить ресурсы и материалы, однако уже собранная коллекция не должна становиться заложником неудачной попытки.
+
+## **4. Игровые режимы**
+
+[風乃＠ゲーム公開中 (@kazeno\_) on X](https://images.openai.com/static-rsc-4/j_ozJsEB2IdoenDZy96EcgAFhlz_sw6rzp0Uxs7JVehCSAyjXsg5gUSU8vLE8s00bJ6HK0WApFYSZKGheQZqXEkHLbUdFqmZCYQ-EZPLr40dbbguUK5sqPWSqAK5iuulPUWJBQkWepX5_yHpePK5e-UlEohb8rPLYDavgg0xUyE?purpose=inline)
+
+**Сюжетная кампания**
+
+Главы, противники, боссы, сюжетные награды.
+
+[Summoners War: Chronicles on Steam](https://images.openai.com/static-rsc-4/7FuqIrB6Fy7YBlhvxvR0C6g0DJiSu13DfOxCdRyMRnjz0_5PGZYgQE2t6sy0ugDZfxJwPdPjNFRoa7LiHkF9mNCytlG7WotTbfRUWcXkuEBjpPH1UIh7ZyyNB7ZI3iqwCtojh00vwOkcM80cB4WnLxsHmYx7q6xyXf9hbZluw8g?purpose=inline)
+
+**Подземелья**
+
+Испытания с особыми условиями и ценными наградами.
+
+[Tower Rush: Grand Citadel – Epic Anime Tower Defense Game](https://images.openai.com/static-rsc-4/8uEXNQKfUnpFSG-0xDAn_KnLRQyPoUp9jL-j-4aCWW_flixP66PjPnlbleIKH7_eYelj7TBHP2MI9FM8EZY6u9T6GRtsHzAfB4PR21eby6tpGvI0QpJMFyAqUop64CPVZ-sL1hNl99wCQvfd1RtROwcfnrpDUrJkF8E9WaYleyE?purpose=inline)
+
+**Башня испытаний**
+
+Многоэтапное прохождение с возрастающей сложностью.
+
+[mitch (@kelonye) on X](https://images.openai.com/static-rsc-4/KcaT8LmsQUaq7njzaLDGqkbKP0oULdBh7FUjVLvzIDCxyAD8d6KL5pTa8M8eoJlXBDSSwpr7eGbCqQsfJKkUIyBhpACuusqcw_RstHC0NUp-DYOJ7JgNy4J-0Hp4bpf4O8Ikt0_9GAKHpCJDNpXlC4-HEmWQZZS4krcQ-8YSFro?purpose=inline)
+
+**Арена**
+
+Соревнования между командами игроков.
+
+[League of Legends Spirit Blossom event explained: What you need to know](https://images.openai.com/static-rsc-4/QaD2Kf_6w2WrG_NS0dBKPCkZa1w5lVUnQf8H68wFSOVA-2dDb-9TDQEvUwt0__pKlJxdI7RCif2UkiPJVZQmtPeb-8uAT4ccpB4GX9361ajW_hFvBVDqSCEA0ZbuHqazWEyPdVbWoyCjEsXKdIMF37YNRgWZjkigbs3PmV0EJTM?purpose=inline)
+
+**События**
+
+Временные PvE-режимы, коллекции и тематические награды.
+
+## **5. Что я бы не стал копировать**
+
+В отзывах к Anime TCG Merge Battle встречаются жалобы на резкие скачки сложности, затянутую прокачку и навязчивые дорогие предложения. Это не доказывает, что так устроена вся игра, но такие проблемы точно стоит учитывать при проектировании NoYume.&#x20;
+
+[image](https://www.google.com/s2/favicons?domain=https://play.google.com\&sz=32)
+
+Apps on Google Play+1
+
+
+
+Я бы сделал:
+
+- предсказуемую прогрессию;
+- отсутствие обязательных покупок для прохождения;
+- случайные игровые награды только за заработанные игровые ресурсы;
+- возможность получить старые карточки;
+- отсутствие уничтожения карточек при неудачном улучшении;
+- PvP, в котором важны комбинации, а не только уровень карточек.
+
+## **6. Нужно определить главное: какой именно тип карточных боёв?**
+
+Есть три принципиально разных направления.
+
+**Тип боевой системы**
+
+**A. Автоматические сражения**
+
+Собираешь команду, выбираешь расстановку и способности, дальше персонажи сражаются автоматически.
+
+**B. Пошаговые сражения**
+
+Игрок по очереди выбирает атаки, способности и действия персонажей.
+
+**C. Гибридная система**
+
+Бои автоматические, но игрок может применять способности и влиять на ход сражения.
+
+**Объединение одинаковых карточек**
+
+Да, объединение для повышения ранга
+
+Нет, развитие через уровни и материалы
+
+Объединение как дополнительная механика
+
+**Размер команды**
+
+3 карточки
+
+5 карточек
+
+6 карточек
+
+Зафиксировать решения
+
+**Мой выбор — гибридная система, пять карточек и дополнительное объединение.** Так можно получить понятный игровой процесс, глубину развития и достаточно места для коллекционирования.
+
+И ещё: я бы теперь официально изменил позиционирование NoYume в GDD с «коллекционной игры с мини-играми» на **Anime Collection Card RPG**. Мини-игры останутся дополнительным способом получать ресурсы, а сердцем продукта станут карточки, команда и сражения.
+
+Фиксирую. Теперь у нас есть конкретное ядро боевой системы NoYume:
+
+- **Гибридные сражения:** игрок управляет важными действиями, остальной бой проходит автоматически.
+- **Объединение карточек:** одинаковые экземпляры используются для повышения ранга.
+- **Команда из трёх карточек:** не пять и не шесть — компактный состав, где выбор каждого персонажа имеет значение.
+
+И это хорошее сочетание. Три персонажа позволяют сделать бои понятными на телефоне, а гибридное управление добавляет тактическую глубину без необходимости превращать каждый бой в длинную пошаговую шахматную партию.
+
+Продолжаю GDD с учётом этих решений.
+
+## **42. Боевая система NoYume**
+
+Рабочее название: **Hybrid Active Battle**.
+
+Бой состоит из двух слоёв:
+
+1. Автоматический: персонажи самостоятельно атакуют, перемещаются по очереди действий и используют базовые механики.
+2. Активный: игрок выбирает момент применения особых способностей, приоритетную цель и тактические команды.
+
+[page.onstove.com](https://page.onstove.com/chaoszeronightmare/en/view/11185572?utm_source=chatgpt.com)
+
+### **42.1. Состав команды**
+
+Команда состоит ровно из трёх карточек:
+
+| Позиция | Роль           |
+| ------- | -------------- |
+| 1       | Передняя линия |
+| 2       | Средняя линия  |
+| 3       | Задняя линия   |
+
+Это не жёсткие классы. Персонажи могут иметь разные роли, а расположение влияет на то, кто принимает атаки и какие способности доступны.
+
+### **42.2. Основные характеристики**
+
+Каждая боевая карточка получает:
+
+| Параметр | Назначение                        |
+| -------- | --------------------------------- |
+| HP       | Здоровье                          |
+| ATK      | Сила атаки                        |
+| DEF      | Снижение входящего урона          |
+| SPD      | Скорость накопления действий      |
+| CRIT     | Шанс критического удара           |
+| RES      | Сопротивление негативным эффектам |
+
+Дополнительно карточка имеет:
+
+- одну базовую атаку;
+- одну активную способность;
+- одну пассивную способность;
+- одну особую механику, связанную с персонажем или образом.
+
+Роль персонажа определяется не только характеристиками, но и набором способностей.
+
+### **42.3. Как проходит бой**
+
+Предлагаемый сценарий:
+
+1. Игрок выбирает команду из трёх карточек.
+2. Перед началом видит противников и условия испытания.
+3. Начинается автоматическое сражение.
+4. По мере заполнения шкалы энергии игрок может активировать способности.
+5. Игрок выбирает цель или направление действия, если способность этого требует.
+6. Победа или поражение фиксируются сервером, после чего выдаются награды.
+
+[KonoSuba: Fantastic Days APK Download for Android Free](https://images.openai.com/static-rsc-4/4wGc3KJlslbH8rAQE_VvnlQ2Y1lK0jJe9Aw816mn0F5IsYpErfMU5zklUhfkNsa63FIMls2mv1o__rwg46vmazXZkP6-1jqeeUS3s9rOlrsMCL_bEoc8uCTP_5_qPaJ_EWvG1BZPWPoJPJ2-3yIFR3ZZOG6NaeAY3uxcVWPhosQ?purpose=inline)
+
+[malavida.com](https://www.malavida.com/en/soft/konosuba-fantastic-days/android/?utm_source=chatgpt.com)
+
+**Управление во время боя:**
+
+- Ускорение сражения.
+- Пауза.
+- Автоматическое применение способностей.
+- Ручное применение способностей.
+- Выбор цели.
+- Просмотр эффектов и характеристик.
+
+Автоматический режим позволит проходить уже знакомые этапы быстрее. Ручной режим даст преимущество игрокам, которые хотят лучше управлять командой.
+
+### **42.4. Энергия способностей**
+
+У каждой карточки есть собственная шкала энергии.
+
+- Базовые действия постепенно заполняют шкалу.
+- При заполнении становится доступна активная способность.
+- Игрок может применить её сразу или подождать подходящего момента.
+- Некоторые способности взаимодействуют друг с другом.
+
+Например, один персонаж накладывает на противника уязвимость, второй наносит усиленный удар, а третий поддерживает команду.
+
+Так появляется настоящая синергия между тремя карточками.
+
+## **43. Система ролей и синергий**
+
+Предлагаю шесть основных боевых специализаций.
+
+[A close up of a person with a sword and shield - SeaArt AI](https://images.openai.com/static-rsc-4/Ij800vI1ZtsVlh0IRnOoEDYmtbZgp0hpUFwUYS0DU1xazZkp4xe4Rb_uQ0ACftDkze6gX6qEXTBCSOh7rD2uXIA9adw2qGjEV5_Xbnk6IHNuNOFUBV1WsbkoA5UL1w9p8_WuP0AfIrBulgIbHAZWzgA0IB7A8KwDnpZu7EoAe2g?purpose=inline)
+
+**Защитник**
+
+Принимает урон, защищает союзников.
+
+[Anime Girl Reading: Anime girl drawn Fanart](https://images.openai.com/static-rsc-4/mg9PoviPfTO3-OPUDrxG2fOLemYBAXzuM64X_VLK1IRbYvWBSpl-Z36Y24IUgQxOCIdbHFKcEcnCDHsfbF8ubOi-OPE23eJ59xKrjOo6uPDiOR99anroLWs6bjQdca8CQYYS1da9-vNtECxmi0u1uZLR2lt1H79OYl5CQOG6k1s?purpose=inline)
+
+**Атакующий**
+
+Наносит высокий урон.
+
+[Bishop Transformation with Healing Light and Glasses 免費生成器 - Nano-banana-pro AI繪圖提示詞 | FreeImage AI](https://images.openai.com/static-rsc-4/bz2EUISZwwAqfmDLpqvMjWMgznZFHsJ_KbBf8Jr7FKUNPW_lqDMG6erYn4d9wN19bECTyf6oSujT0CkPb2cnsT3fBQEM0nXKrN-qlhZfPXBufntR-uQkRBrOthrOy4BMdW9z2vIvd54ExU5TMN29aDu0CO_Edq7bFoa84JlI2ks?purpose=inline)
+
+**Поддержка**
+
+Лечит и усиливает команду.
+
+[Cata Classic Phase 3 Best DPS Classes and How to Choose the Right One](https://images.openai.com/static-rsc-4/JLcOBYeL8GA94TjCELiPppBWaI4gEWIcIwQV1wH3WQX7F0BnwV2Sqs5_4IGN5fCrx75wHHu1ebGl6RhMrqCXmylPbgk9HVnt3RoP3HCvObPWhih2ivbdp8k3Hx93RzqhPK8BAyfwRuW6lad0ljpWl0QuPjLrpB7bgo1RH3HTLuA?purpose=inline)
+
+**Контролёр**
+
+Замедляет и ограничивает противников.
+
+[Blu Pik (@blupiiik) さんのイラスト・マンガ作品まとめ (1 件) - Twoucan](https://images.openai.com/static-rsc-4/ylmB3yFr3BHYwA8Irl0BnQnYK1taYK6pXTSVgl0AIVpE7FPdUT6fSZEWbk3m3xD3sIWRyZdyPtcHUQxJD1KUS5cCe5NmZAd0LSG6jDPb87nfsqSPMQDzLq39paKjgXq8zv1iZpBkrjPgW-TRdGrYTH7qQjOLRE28qILYhHslxUQ?purpose=inline)
+
+**Снайпер**
+
+Атакует выбранные цели и уязвимые места.
+
+[幻想背景20枚パック：狼×ドラゴン×妖精×守護者 Wolf_Dragon_Fairy_Guardian_FantasyBackgrounds_20 - 素材のアトリエ - BOOTH](https://images.openai.com/static-rsc-4/irkP2qWcgUlCuBQekBEOUBZiTOwCyLk-7hExUXhtOHg1DqFHatN4XnwClFVGZUxu1H1xwxa-fz2jnzrF4N5qnQuCsnZeRR4JVtz-N8PGBUpfoE5Q4Zo3qwl4c9t0i6wGJjw-rtNTvCGtWQl4LkRkK4qPpoqzW3AqM9lHZyVl8bI?purpose=inline)
+
+**Призыватель**
+
+Использует дополнительные сущности и эффекты.
+
+Один персонаж может совмещать две специализации, но у каждой карточки должна быть основная роль.
+
+### **Синергии**
+
+Синергии дают дополнительные эффекты при сочетании определённых персонажей.
+
+Примеры:
+
+- Два персонажа одной фракции получают небольшой бонус к защите.
+- Персонаж с огненной способностью усиливает эффект горения.
+- Поддержка увеличивает эффективность способностей союзника.
+- Три карточки одной тематической коллекции получают дополнительный командный эффект.
+
+Я бы не делал обязательными команды из карточек одной редкости или одного персонажа. Игрок должен иметь свободу собирать интересные комбинации.
+
+## **44. Объединение карточек — Merge System**
+
+Решение зафиксировано
+
+[永夜降临复苏英雄升星技巧 永夜降临复苏英雄升星注意事项_雷电云手机](https://images.openai.com/static-rsc-4/dnKkHWG2kT1vANFg4AzUFmX4rdv_KD9Y78WMpvjOxtzSUe6iM_RBsdJe7bhGmjw34AEgyUcagmuzKp7L1ID6LqMJjSho1LU_eM5Dx7cHe4jpPycX_OekeLw_WGWKeaUXyEjOQQ35tcoCQpL_sUp9X0SeuG7LRJ4P1y82s6zcVP0?purpose=inline)
+
+[ldyuncs.com](https://www.ldyuncs.com/course/105580?utm_source=chatgpt.com)
+
+Объединение нужно для развития конкретной карточки, а не для создания новой случайной.
+
+**Предлагаемая схема:**
+
+- Игрок выбирает карточку, которую хочет улучшить.
+- Система показывает необходимые материалы и количество одинаковых экземпляров.
+- Игрок подтверждает объединение.
+- Дополнительные экземпляры расходуются.
+- Основная карточка получает следующий ранг и усиливается.
+
+### **Звёздный ранг**
+
+Предлагаю пять ступеней:
+
+| Ранг | Обозначение | Результат             |
+| ---- | ----------- | --------------------- |
+| 1    | ★           | Начальное состояние   |
+| 2    | ★★          | Рост характеристик    |
+| 3    | ★★★         | Усиление способности  |
+| 4    | ★★★★        | Дополнительный эффект |
+| 5    | ★★★★★       | Максимальное развитие |
+
+Число необходимых экземпляров и величину бонусов пока не фиксируем — их нужно рассчитать после определения базовых характеристик и экономики.
+
+**Важное правило:** объединение не должно уничтожать запись карточки в коллекционном альбоме. Альбом хранит факт получения, а инвентарь — текущие экземпляры и их состояние.
+
+Также нужно предусмотреть альтернативные материалы развития, чтобы игрок не был вынужден получать одну и ту же карточку бесконечное количество раз.
+
+## **45. Противники и боссы**
+
+PvE должен иметь собственную систему противников, а не просто увеличивать характеристики одинаковых монстров.
+
+Каждый противник получает:
+
+- тип;
+- характеристики;
+- набор действий;
+- способности;
+- слабости;
+- особенности поведения.
+
+### **Типы противников**
+
+| Тип       | Поведение                              |
+| --------- | -------------------------------------- |
+| Обычный   | Простые атаки                          |
+| Защитник  | Принимает урон за союзников            |
+| Поддержка | Усиливает других противников           |
+| Контролёр | Ограничивает действия команды          |
+| Элитный   | Имеет дополнительные механики          |
+| Босс      | Несколько фаз и уникальные способности |
+
+[Granblue Fantasy: Relink on Steam](https://images.openai.com/static-rsc-4/UTQd8gSQpq5vbI8LzjijVaU9F6W8iKY2nHN5MfMXsA4jhpVmCykfMHvWJXh7F9Q1eXCIBsgV83gIel_sU93C8i5qNj2DFy9rQFkR2xHG6O6X4sqEprQW-dNsj7NXonk54jUwudhiAzZEGYHC9hSbByQNvjR4U843xu7An9KLC6k?purpose=inline)
+
+[store.steampowered.com](https://store.steampowered.com/app/881020/Granblue_Fantasy_Relink/?utm_source=chatgpt.com)
+
+### **Боссы**
+
+Босс может менять поведение в зависимости от оставшегося здоровья.
+
+Например:
+
+- первая фаза — обычные атаки;
+- вторая фаза — усиление атак и новые способности;
+- третья фаза — особая механика, которую нужно учитывать при выборе действий.
+
+Это позволит создавать интересные испытания без постоянного увеличения чисел.
+
+## **46. PvP и рейтинговые сражения**
+
+PvP лучше строить на асинхронных сражениях.
+
+Игрок собирает команду и выставляет её на защиту. Другие игроки могут атаковать её, а сервер рассчитывает результат с учётом характеристик, способностей и выбранной тактики.
+
+На старте предлагаю:
+
+- сезонную арену;
+- рейтинг игроков;
+- историю сражений;
+- защитную команду;
+- награды за сезон;
+- отдельную статистику побед и поражений.
+
+В будущем можно добавить дружеские бои.
+
+Я бы не делал PvP единственным способом получения важных карточек. Иначе игрок, который отстаёт в рейтинге, начнёт отставать ещё сильнее.
+
+## **47. Баланс карточек**
+
+Это один из самых важных разделов GDD.
+
+**Редкость не должна автоматически означать абсолютное превосходство.**
+
+Карточка Mythic может иметь уникальную механику, но правильно собранная команда из Rare и Epic должна оставаться жизнеспособной.
+
+Предлагаемые правила:
+
+1. Редкость определяет уникальность и сложность получения.
+2. Роль определяет назначение в команде.
+3. Уровень определяет развитие характеристик.
+4. Звёздный ранг определяет глубину развития.
+5. Синергии позволяют создавать нестандартные комбинации.
+6. Все боевые характеристики должны быть доступны для серверной проверки.
+
+Нужны регулярные тесты симуляции боёв, чтобы находить чрезмерно сильные комбинации до выпуска обновлений.
+
+## **48. Обновлённая структура NoYume**
+
+Теперь главные системы игры выглядят так:
+
+# **NoYume — Anime Card RPG**
+
+[\[Asia\] All Devices I 27 Ml I 74x 6\* & 91x 5\* Heroes - 104x 5\* Artifact S rank2 - EpicNPC](https://images.openai.com/static-rsc-4/cILhtAQZ_0atJPdQ6X02VbHw1WkPQMdvMHiQfZQyT8dJAUPYOeEuHAV1OwafrUm7WCpJJOy7jbfhUosBsQ7igPhl4JEQZa9A_2ZSIqlgMo9dNX_dYc12WE_CdGiSBMeunvet3pEcOPihqhkAtU1Da0xr3L3c2rbsHzJQkMwVAIA?purpose=inline)
+
+[epicnpc.com](https://www.epicnpc.com/threads/asia-all-devices-i-27-ml-i-74x-6-91x-5-heroes-104x-5-artifact-s-rank2.3200627/?utm_source=chatgpt.com)
+
+**Коллекционирование**
+
+Персонажи · образы · редкости · альбомы · архив
+
+**Карточная RPG**
+
+Команды из трёх карточек · способности · синергии · развитие
+
+**PvE**
+
+Кампания · боссы · подземелья · башня · испытания
+
+**PvP**
+
+Арена · рейтинги · сезоны · защитные команды
+
+**Социальные функции**
+
+Обмены · торговая площадка · профили · витрины
+
+**Экономика**
+
+Искры · магазин · события · награды · монетизация
+
+## **49. Следующий этап проектирования**
+
+Теперь нужно принять одно принципиальное решение, прежде чем я начну расписывать боевые формулы, классы, характеристики и баланс.
+
+**Карточки должны представлять самостоятельных персонажей или разные образы одного персонажа должны быть отдельными боевыми единицами?**
+
+Например, если у NoYuma есть образы Moonlight, Crimson и Sakura:
+
+- **Вариант A:** это три самостоятельные боевые карточки с разными способностями, характеристиками и ролями.
+- **Вариант B:** это один персонаж NoYuma, а образы — косметические скины, которые не влияют на бой.
+- **Вариант C:** каждый образ — отдельная боевая карточка, но все они относятся к одному персонажу и могут иметь общие элементы развития.
+
+Я рекомендую **C**. Это сохраняет твою первоначальную идею коллекции отдельных образов и одновременно позволяет выпускать разные игровые версии персонажей.
+
+
+
