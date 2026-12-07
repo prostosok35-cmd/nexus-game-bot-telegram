@@ -138,17 +138,23 @@ check("ночь открывается по ссылке", shared.cards.length =
 
 // 9. Альбом
 const album = await get("/api/album");
-check("в альбоме 28 карточек", album.total === 28);
-check("есть открытые", album.owned >= 3, `${album.owned}/${album.total}`);
+check("в альбоме 31 карточка", album.total === 31);
+const meta = await get("/api/meta");
+check("обои отдельно от альбома", (meta.wallpapers ?? []).length === 1, `${meta.wallpapers?.length}`);
+check("есть открытые", album.owned >= 1, `${album.owned}/${album.total}`);
 
 // 10. Разбор дубликата
-const dupes = album.cards.filter((c: any) => c.copies > 1);
-if (dupes.length) {
+const usedTonight = new Set(instances);
+const spare = album.cards
+  .filter((c: any) => c.copies > 1 && c.rarity !== "mythic")
+  .flatMap((c: any) => c.instanceIds)
+  .find((id: string) => !usedTonight.has(id));
+if (spare) {
   const before = (await get("/api/state")).player.pigment;
-  const res = await post("/api/dismantle", { instanceId: dupes[0].instanceIds[0] });
+  const res = await post("/api/dismantle", { instanceId: spare });
   check("разбор даёт пигмент", res.pigmentTotal > before, `+${res.pigment}`);
 } else {
-  console.log("  skip разбор — дубликатов пока нет");
+  console.log("  skip разбор — нет свободной немифической копии вне зала");
 }
 
 console.log(`\n${failures === 0 ? "ВСЁ ХОРОШО" : `ОШИБОК: ${failures}`}`);

@@ -250,15 +250,21 @@ export function chestScreen(S) {
 /* ── альбом ───────────────────────────────────────────── */
 
 export function albumScreen(S) {
-  const filters = [
-    `<button class="chip ${S.filter === "all" ? "is-active" : ""}" data-act="filter" data-filter="all">Все</button>`,
-    ...S.meta.heroines.map(
-      (h) =>
-        `<button class="chip ${S.filter === h.id ? "is-active" : ""}" data-act="filter" data-filter="${h.id}">${esc(h.name)}</button>`,
-    ),
-  ].join("");
+  const wallpapersOn = S.albumView === "wallpapers";
+  const filters = wallpapersOn
+    ? ""
+    : [
+        `<button class="chip ${S.filter === "all" ? "is-active" : ""}" data-act="filter" data-filter="all">Все</button>`,
+        ...(S.meta.series ?? []).map(
+          (s) =>
+            `<button class="chip ${S.filter === s.id ? "is-active" : ""}" data-act="filter" data-filter="${s.id}">${esc(s.title)}</button>`,
+        ),
+      ].join("");
 
-  const cards = S.album.cards.filter((c) => S.filter === "all" || c.heroine === S.filter);
+  const seriesOf = (heroineId) => S.meta.heroines.find((h) => h.id === heroineId)?.series;
+  const cards = S.album.cards.filter(
+    (c) => S.filter === "all" || seriesOf(c.heroine) === S.filter,
+  );
   const grid = cards
     .map((card) =>
       cardHTML(card, S, {
@@ -279,15 +285,39 @@ export function albumScreen(S) {
       <span class="muted">${S.album.owned} / ${S.album.total}</span>
     </div>
     <div class="progress"><i style="width:${pct}%"></i></div>
-    <div class="filters">${filters}</div>
-    <div class="album-grid">${grid}</div>
+    <div class="album-switch">
+      <button class="chip ${wallpapersOn ? "" : "is-active"}" data-act="album-view" data-view="cards">Карточки</button>
+      <button class="chip ${wallpapersOn ? "is-active" : ""}" data-act="album-view" data-view="wallpapers">Обои</button>
+    </div>
+    ${wallpapersOn ? "" : `<div class="filters">${filters}</div>`}
+    ${wallpapersOn ? wallpaperGrid(S) : `<div class="album-grid">${grid}</div>`}
     ${
-      cards.length === 0
-        ? `<div class="empty">${icon("album")}<span>Здесь пока пусто</span></div>`
-        : ""
+      wallpapersOn || cards.length > 0
+        ? ""
+        : `<div class="empty">${icon("album")}<span>Здесь пока пусто</span></div>`
     }
-    <p class="muted">Первая копия навсегда остаётся в альбоме. Разбор и обмен её не стирают.</p>
+    ${
+      wallpapersOn
+        ? `<p class="muted">Обои — это фон, а не карточка. В альбом и шкатулку они не попадают.</p>`
+        : `<p class="muted">Первая копия навсегда остаётся в альбоме. Разбор и обмен её не стирают.</p>`
+    }
   </section>`;
+}
+
+function wallpaperGrid(S) {
+  const items = S.meta.wallpapers ?? [];
+  if (!items.length) {
+    return `<div class="empty">${icon("image")}<span>Обоев пока нет</span></div>`;
+  }
+  return `<div class="wallpaper-grid">${items
+    .map(
+      (w) => `
+      <figure class="wallpaper">
+        <img src="${esc(w.art)}" alt="${esc(w.title)}" loading="lazy" />
+        <figcaption>${esc(w.title)}</figcaption>
+      </figure>`,
+    )
+    .join("")}</div>`;
 }
 
 /* ── лавка ────────────────────────────────────────────── */

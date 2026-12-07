@@ -713,6 +713,37 @@ h3 {
 
 /* ── сетка альбома ───────────────────────────────────── */
 
+.album-switch {
+  display: flex;
+  gap: 8px;
+}
+
+.wallpaper-grid {
+  display: grid;
+  grid-template-columns: 1fr;
+  gap: 14px;
+}
+
+.wallpaper {
+  margin: 0;
+  border-radius: var(--radius-m);
+  overflow: hidden;
+  border: 1px solid var(--line);
+  background: var(--surface-solid);
+}
+
+.wallpaper img {
+  width: 100%;
+  aspect-ratio: 9 / 16;
+  object-fit: cover;
+}
+
+.wallpaper figcaption {
+  padding: 10px 12px 12px;
+  font-size: 13px;
+  color: var(--muted);
+}
+
 .album-grid {
   display: grid;
   grid-template-columns: repeat(2, 1fr);

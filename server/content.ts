@@ -46,22 +46,60 @@ export const RARITIES: Record<
 
 export type RarityOrAbove = Rarity;
 
+export interface Series {
+  id: string;
+  title: string;
+  accent: string;
+}
+
+export const SERIES: Series[] = [
+  { id: "genshin", title: "Genshin Impact", accent: "#e7c07c" },
+  { id: "hsr", title: "Honkai: Star Rail", accent: "#b06bff" },
+  { id: "zzz", title: "Zenless Zone Zero", accent: "#ff4f7d" },
+  { id: "anime", title: "Аниме", accent: "#5b9dff" },
+];
+
 export interface Heroine {
   id: string;
   name: string;
   kanji: string;
   title: string;
   accent: string;
+  series: string;
 }
 
 export const HEROINES: Heroine[] = [
-  { id: "raiden", name: "Райдэн", kanji: "雷", title: "Сёгун грома", accent: "#a678ff" },
-  { id: "yume", name: "Юмэ", kanji: "夢", title: "Перчатка", accent: "#ff5f7a" },
-  { id: "fischl", name: "Фишль", kanji: "鴉", title: "Принцесса воронов", accent: "#d8ab3a" },
-  { id: "sucrose", name: "Сахароза", kanji: "草", title: "Алхимик", accent: "#54d6a6" },
-  { id: "arle", name: "Арлекино", kanji: "紅", title: "Слуга", accent: "#e0405e" },
-  { id: "iris", name: "Ирис", kanji: "硝", title: "Полночная месса", accent: "#5b9dff" },
-  { id: "yuki", name: "Юки", kanji: "雪", title: "Фонарь на улице", accent: "#a9bcd8" },
+  { id: "raiden", name: "Райдэн", kanji: "雷", title: "Сёгун грома", accent: "#a678ff", series: "genshin" },
+  { id: "yume", name: "Юмэ", kanji: "夢", title: "Перчатка", accent: "#ff5f7a", series: "genshin" },
+  { id: "fischl", name: "Фишль", kanji: "鴉", title: "Принцесса воронов", accent: "#d8ab3a", series: "genshin" },
+  { id: "sucrose", name: "Сахароза", kanji: "草", title: "Алхимик", accent: "#54d6a6", series: "genshin" },
+  { id: "arle", name: "Арлекино", kanji: "紅", title: "Слуга", accent: "#e0405e", series: "genshin" },
+  { id: "iris", name: "Ирис", kanji: "硝", title: "Полночная месса", accent: "#5b9dff", series: "genshin" },
+  { id: "clorinde", name: "Клоринда", kanji: "剣", title: "Дуэлянтка", accent: "#6d7bff", series: "genshin" },
+  { id: "dehya", name: "Дэхья", kanji: "炎", title: "Пламенная грива", accent: "#e07a3a", series: "genshin" },
+  { id: "furina", name: "Фурина", kanji: "水", title: "Гидро архонт", accent: "#6ec8ff", series: "genshin" },
+  { id: "ganyu", name: "Гань Юй", kanji: "麟", title: "Секретарь Юэ", accent: "#7fd0e8", series: "genshin" },
+  { id: "mona", name: "Мона", kanji: "星", title: "Астролог", accent: "#7a6bff", series: "genshin" },
+  { id: "skirk", name: "Скирк", kanji: "虚", title: "Бездна", accent: "#4ec8d8", series: "genshin" },
+  { id: "yae", name: "Яэ Мико", kanji: "狐", title: "Гудзи", accent: "#ff7aa2", series: "genshin" },
+  { id: "yelan", name: "Е Лань", kanji: "蘭", title: "Тени Ли Юэ", accent: "#3f8fce", series: "genshin" },
+  { id: "blackswan", name: "Чёрный Лебедь", kanji: "鵠", title: "Мем", accent: "#c084f5", series: "hsr" },
+  { id: "feixiao", name: "Фэйсяо", kanji: "飛", title: "Охотница", accent: "#7ddea0", series: "hsr" },
+  { id: "astra", name: "Астра Яо", kanji: "星", title: "Голос Нью-Эриду", accent: "#ffd36e", series: "zzz" },
+  { id: "caesar", name: "Цезарь", kanji: "王", title: "Король байкеров", accent: "#f0a636", series: "zzz" },
+  { id: "ellen", name: "Эллен", kanji: "鮫", title: "Акула", accent: "#6ec8ff", series: "zzz" },
+  { id: "evelyn", name: "Эвелин", kanji: "薔", title: "Шевалье", accent: "#e0475e", series: "zzz" },
+  { id: "sunbringer", name: "Санбрингер", kanji: "陽", title: "Солнце", accent: "#ffb347", series: "zzz" },
+  { id: "trigger", name: "Триггер", kanji: "狙", title: "Снайпер", accent: "#9aa4ff", series: "zzz" },
+  { id: "zhuyuan", name: "Чжу Юань", kanji: "朱", title: "Капитан", accent: "#ff6b6b", series: "zzz" },
+  { id: "asuna", name: "Асуна", kanji: "麻", title: "Ичиносэ", accent: "#ffd36e", series: "anime" },
+  { id: "echidna", name: "Эхидна", kanji: "魔女", title: "Ведьма жадности", accent: "#efeaf7", series: "anime" },
+  { id: "emilia", name: "Эмилия", kanji: "銀", title: "Полуэльф", accent: "#c9b6ff", series: "anime" },
+  { id: "gura", name: "Гура", kanji: "鮫", title: "Акула", accent: "#7fd0e8", series: "anime" },
+  { id: "makima", name: "Макима", kanji: "支配", title: "Контроль", accent: "#e0475e", series: "anime" },
+  { id: "marin", name: "Марин", kanji: "恋", title: "Китагава", accent: "#ff7aa2", series: "anime" },
+  { id: "rem", name: "Рем", kanji: "雷", title: "Они", accent: "#7aa8ff", series: "anime" },
+  { id: "yoruichi", name: "Йоруити", kanji: "夜", title: "Богиня вспышки", accent: "#c084f5", series: "anime" },
 ];
 
 export interface Look {
@@ -71,274 +109,75 @@ export interface Look {
   lines: [string, string];
 }
 
-// 4 образа на каждую героиню: 28 карточек на старте.
+// Стартовый образ каждой героини. Новые образы добавляются сюда же,
+// когда выходит отдельный арт — в шкатулке, событии или архиве.
 export const LOOKS: Record<string, Look[]> = {
-  raiden: [
-    {
-      name: "Тории в дождь",
-      rarity: "common",
-      tags: ["vermilion", "rain", "moon"],
-      lines: [
-        "Гроза идёт по ступеням, не задевая фонарей.",
-        "Она стоит под воротами и считает удары — ей всегда не хватает одного.",
-      ],
-    },
-    {
-      name: "Лунная пыль",
-      rarity: "common",
-      tags: ["moon", "mist", "rain"],
-      lines: [
-        "Дождь кончился, а её одежда всё ещё светится.",
-        "Она говорит, что это гром остывает.",
-      ],
-    },
-    {
-      name: "Ночная форма",
-      rarity: "rare",
-      tags: ["vermilion", "moon", "mist"],
-      lines: [
-        "В парадном одеянии она не ходит по земле.",
-        "Земля просто не считает её своей.",
-      ],
-    },
-    {
-      name: "Затмение",
-      rarity: "epic",
-      tags: ["vermilion", "rain", "ash"],
-      lines: [
-        "В затмение гром молчит, и это страшнее всего.",
-        "Райдэн впервые слышит собственные шаги.",
-      ],
-    },
-  ],
-  yume: [
-    {
-      name: "Разминка",
-      rarity: "common",
-      tags: ["gold", "ash", "vermilion"],
-      lines: [
-        "Она боксирует с собственной тенью и всегда проигрывает.",
-        "Тень знает её наизусть.",
-      ],
-    },
-    {
-      name: "Красный ринг",
-      rarity: "common",
-      tags: ["vermilion", "gold", "rain"],
-      lines: [
-        "Свет прожектора падает только на неё.",
-        "Она давно перестала спрашивать, кто его включает.",
-      ],
-    },
-    {
-      name: "Ночная форма",
-      rarity: "rare",
-      tags: ["ash", "vermilion", "moon"],
-      lines: [
-        "Перчатки сняты, но руки всё ещё в стойке.",
-        "Бой не заканчивается — он просто уходит в темноту.",
-      ],
-    },
-    {
-      name: "Затмение",
-      rarity: "epic",
-      tags: ["gold", "ash", "moon"],
-      lines: [
-        "На пустом ринге кто-то считает до десяти.",
-        "Юмэ выходит и не оборачивается, когда доходит до восьми.",
-      ],
-    },
-  ],
-  fischl: [
-    {
-      name: "Свеча и книга",
-      rarity: "common",
-      tags: ["ink", "gold", "mist"],
-      lines: [
-        "Она читает при свече, потому что при свете неинтересно.",
-        "Ворон на её плече спит и видит те же сны.",
-      ],
-    },
-    {
-      name: "Лунная пыль",
-      rarity: "common",
-      tags: ["moon", "gold", "mist"],
-      lines: [
-        "Каждая пылинка в луче — чья-то недосказанная строка.",
-        "Фишль знает об этом больше, чем говорит.",
-      ],
-    },
-    {
-      name: "Ночная форма",
-      rarity: "rare",
-      tags: ["ink", "moon", "rain"],
-      lines: [
-        "Повязка на глазу не мешает ей видеть больше остальных.",
-        "Она говорит: «второй глаз смотрит внутрь».",
-      ],
-    },
-    {
-      name: "Киноварь",
-      rarity: "legendary",
-      tags: ["gold", "vermilion", "moon"],
-      lines: [
-        "В её библиотеке есть книга, которую никто не писал.",
-        "На последней странице — её собственный почерк.",
-      ],
-    },
-  ],
-  sucrose: [
-    {
-      name: "Тихий сад",
-      rarity: "common",
-      tags: ["garden", "mist", "gold"],
-      lines: [
-        "Она разговаривает с растениями шёпотом, чтобы не разбудить соседние.",
-        "Те отвечают ей только ночью.",
-      ],
-    },
-    {
-      name: "Сухие травы",
-      rarity: "common",
-      tags: ["garden", "ink", "ash"],
-      lines: [
-        "На ярлыках — имена, а не растения.",
-        "Сахароза не объясняет, чьи именно.",
-      ],
-    },
-    {
-      name: "Ночная форма",
-      rarity: "rare",
-      tags: ["garden", "mist", "rain"],
-      lines: [
-        "Очки съехали, но она всё равно смотрит наверх.",
-        "В теплице идёт снег, и никто не хочет это признавать.",
-      ],
-    },
-    {
-      name: "Луна в воде",
-      rarity: "epic",
-      tags: ["garden", "tide", "moon"],
-      lines: [
-        "В её колбе плавает маленькая луна.",
-        "Она просит не трясти колбу и не задавать вопросов.",
-      ],
-    },
-  ],
-  arle: [
-    {
-      name: "Красный занавес",
-      rarity: "common",
-      tags: ["vermilion", "gold", "ink"],
-      lines: [
-        "Она сидит на ящике, будто на троне, и ждёт.",
-        "Ждать она умеет лучше всех.",
-      ],
-    },
-    {
-      name: "Пепел",
-      rarity: "rare",
-      tags: ["ash", "vermilion", "mist"],
-      lines: [
-        "Белые волосы пахнут дымом, а не духами.",
-        "Она говорит, что это просто пыль.",
-      ],
-    },
-    {
-      name: "Ночная форма",
-      rarity: "epic",
-      tags: ["vermilion", "ash", "rain"],
-      lines: [
-        "Костюм без единой складки — после всего, что было.",
-        "Именно это и пугает.",
-      ],
-    },
-    {
-      name: "Затмение",
-      rarity: "mythic",
-      tags: ["vermilion", "moon", "ash"],
-      lines: [
-        "В затмении её тень идёт на шаг впереди.",
-        "Арлекино не поправляет её. Пусть.",
-      ],
-    },
-  ],
-  iris: [
-    {
-      name: "Витражи",
-      rarity: "common",
-      tags: ["snow", "moon", "mist"],
-      lines: [
-        "Снег падает даже внутри собора.",
-        "Никто не спрашивает, откуда в потолке дыра.",
-      ],
-    },
-    {
-      name: "Снег на плечах",
-      rarity: "rare",
-      tags: ["snow", "ash", "moon"],
-      lines: [
-        "Она не смахивает снег с плеч — так теплее.",
-        "Хотя печи в соборе нет уже сорок лет.",
-      ],
-    },
-    {
-      name: "Ночная форма",
-      rarity: "rare",
-      tags: ["snow", "tide", "mist"],
-      lines: [
-        "Сидя на парапете, она считает не прихожан, а окна.",
-        "Каждое окно — чей-то уход.",
-      ],
-    },
-    {
-      name: "Затмение",
-      rarity: "legendary",
-      tags: ["snow", "vermilion", "moon"],
-      lines: [
-        "Витражи гаснут все сразу, и на стекле остаётся её отражение.",
-        "Ирис улыбается — наконец-то кто-то пришёл.",
-      ],
-    },
-  ],
-  yuki: [
-    {
-      name: "Снег в переулке",
-      rarity: "common",
-      tags: ["snow", "mist", "moon"],
-      lines: [
-        "Она оборачивается, когда её уже нет в кадре.",
-        "Фотограф каждый раз не успевает.",
-      ],
-    },
-    {
-      name: "Дождь на стёклах",
-      rarity: "rare",
-      tags: ["snow", "rain", "tide"],
-      lines: [
-        "Улица мокрая, а снег сухой.",
-        "Юки говорит, что так бывает только во сне.",
-      ],
-    },
-    {
-      name: "Ночная форма",
-      rarity: "rare",
-      tags: ["snow", "ash", "mist"],
-      lines: [
-        "Один фонарь на весь квартал, и он над ней.",
-        "Она не уходит, пока он горит.",
-      ],
-    },
-    {
-      name: "Затмение",
-      rarity: "epic",
-      tags: ["snow", "moon", "vermilion"],
-      lines: [
-        "В снегу остаются следы, которые начинаются и заканчиваются.",
-        "Юки говорит, что это она так гуляет.",
-      ],
-    },
-  ],
+  raiden: [{ name: "Райдэн", rarity: "epic", tags: ["vermilion", "rain", "moon"], lines: ["Гроза идёт по ступеням, не задевая фонарей.", "Она считает удары грома — ей всегда не хватает одного."] }],
+  yume: [{ name: "Юмэ", rarity: "rare", tags: ["gold", "ash", "vermilion"], lines: ["Она боксирует с собственной тенью и всегда проигрывает.", "Тень знает её наизусть."] }],
+  fischl: [{ name: "Фишль", rarity: "rare", tags: ["ink", "gold", "mist"], lines: ["Она читает при свече, потому что при свете неинтересно.", "Ворон на её плече спит и видит те же сны."] }],
+  sucrose: [{ name: "Сахароза", rarity: "common", tags: ["garden", "mist", "gold"], lines: ["Она разговаривает с растениями шёпотом.", "Те отвечают ей только ночью."] }],
+  arle: [{ name: "Арлекино", rarity: "legendary", tags: ["vermilion", "ash", "moon"], lines: ["Она сидит, будто на троне, и ждёт.", "Ждать она умеет лучше всех."] }],
+  iris: [{ name: "Ирис", rarity: "epic", tags: ["snow", "moon", "mist"], lines: ["Снег падает даже внутри собора.", "Никто не спрашивает, откуда в потолке дыра."] }],
+  clorinde: [{ name: "Клоринда", rarity: "epic", tags: ["ink", "moon", "gold"], lines: ["Шпага не покидает ножен без причины.", "Причину она называет только после удара."] }],
+  dehya: [{ name: "Дэхья", rarity: "rare", tags: ["gold", "ash", "vermilion"], lines: ["Песок остывает к ночи, она — нет.", "Костёр горит ровно столько, сколько ей нужно."] }],
+  furina: [{ name: "Фурина", rarity: "legendary", tags: ["tide", "gold", "moon"], lines: ["Занавес поднимается, даже если зала нет.", "Она кланяется воде и ждёт аплодисментов."] }],
+  ganyu: [{ name: "Гань Юй", rarity: "epic", tags: ["snow", "moon", "mist"], lines: ["Она дописывает последний свиток при луне.", "Чернила замерзают раньше, чем кончается строка."] }],
+  mona: [{ name: "Мона", rarity: "rare", tags: ["ink", "tide", "moon"], lines: ["Звёзды говорят охотно, если их не торопить.", "Она торопит их всё равно."] }],
+  skirk: [{ name: "Скирк", rarity: "mythic", tags: ["tide", "ash", "moon"], lines: ["Бездна не отражает лицо.", "Скирк смотрит туда, где отражения нет."] }],
+  yae: [{ name: "Яэ Мико", rarity: "legendary", tags: ["vermilion", "ink", "moon"], lines: ["Она знает конец истории раньше автора.", "И всё равно даёт ему дописать."] }],
+  yelan: [{ name: "Е Лань", rarity: "epic", tags: ["tide", "ink", "mist"], lines: ["Нить уходит в темноту и возвращается с ответом.", "Вопрос она задаёт редко."] }],
+  blackswan: [{ name: "Чёрный Лебедь", rarity: "legendary", tags: ["mist", "ink", "moon"], lines: ["Память — ткань, и она умеет её распускать.", "Чужие сны она хранит аккуратнее своих."] }],
+  feixiao: [{ name: "Фэйсяо", rarity: "epic", tags: ["gold", "ash", "vermilion"], lines: ["Ветер на луках не стихает.", "Она стреляет туда, куда ветер ещё не дошёл."] }],
+  astra: [{ name: "Астра Яо", rarity: "legendary", tags: ["gold", "moon", "mist"], lines: ["Город слушает её, даже когда сцена пуста.", "Нота держится дольше, чем свет."] }],
+  caesar: [{ name: "Цезарь", rarity: "rare", tags: ["gold", "ash", "vermilion"], lines: ["Корона сидит криво, и это часть короны.", "Дорога кончается там, где она останавливается."] }],
+  ellen: [{ name: "Эллен", rarity: "rare", tags: ["tide", "snow", "moon"], lines: ["Хвост выдаёт настроение раньше лица.", "Лицо она старается не выдавать вовсе."] }],
+  evelyn: [{ name: "Эвелин", rarity: "epic", tags: ["vermilion", "gold", "ash"], lines: ["Перчатка снята только на один выстрел.", "Второго обычно не требуется."] }],
+  sunbringer: [{ name: "Санбрингер", rarity: "epic", tags: ["gold", "vermilion", "moon"], lines: ["Солнце она носит с собой.", "Ночь от этого не становится короче."] }],
+  trigger: [{ name: "Триггер", rarity: "rare", tags: ["ash", "mist", "moon"], lines: ["Прицел держит цель, которой ещё нет.", "Она ждёт, пока цель появится сама."] }],
+  zhuyuan: [{ name: "Чжу Юань", rarity: "rare", tags: ["vermilion", "ink", "gold"], lines: ["Рапорт она пишет коротко.", "Длинным бывает только патруль."] }],
+  asuna: [{ name: "Асуна", rarity: "common", tags: ["gold", "garden", "moon"], lines: ["Светлая форма не пачкается даже в пыли.", "Она всё равно отряхивает её дважды."] }],
+  echidna: [{ name: "Эхидна", rarity: "legendary", tags: ["ink", "mist", "ash"], lines: ["Жадность у неё тихая и вежливая.", "Она просит совсем немного: всё."] }],
+  emilia: [{ name: "Эмилия", rarity: "epic", tags: ["snow", "mist", "moon"], lines: ["Серебряные волосы держат иней даже летом.", "Она улыбается так, будто зима — это хорошо."] }],
+  gura: [{ name: "Гура", rarity: "common", tags: ["tide", "gold", "moon"], lines: ["Акула в капюшоне меньше, чем кажется.", "Море за её спиной — нет."] }],
+  makima: [{ name: "Макима", rarity: "mythic", tags: ["vermilion", "ink", "ash"], lines: ["Она смотрит, и разговор уже закончен.", "Собеседник узнаёт об этом последним."] }],
+  marin: [{ name: "Марин", rarity: "rare", tags: ["vermilion", "gold", "garden"], lines: ["Костюм сидит идеально только один вечер.", "Этого вечера ей всегда хватает."] }],
+  rem: [{ name: "Рем", rarity: "epic", tags: ["tide", "moon", "mist"], lines: ["Рог скрыт, но она помнит, чей он.", "Утро она встречает раньше всех."] }],
+  yoruichi: [{ name: "Йоруити", rarity: "mythic", tags: ["gold", "ash", "moon"], lines: ["Вспышка кончается раньше, чем её замечают.", "Смеётся она уже на другом конце улицы."] }],
+};
+
+// Имя файла арта для первого образа. Новые образы получат свои файлы.
+const ART_FILE: Record<string, string> = {
+  raiden: "from-PixAI-2084917845742149500",
+  yume: "from-PixAI-2084918234189105182",
+  fischl: "from-PixAI-2084918490398470455",
+  sucrose: "from-PixAI-2084920328516068201",
+  arle: "from-PixAI-2084920669723801787",
+  iris: "from-PixAI-2084921918439018166",
+  clorinde: "clorinda",
+  dehya: "dehya",
+  furina: "furina",
+  ganyu: "ganyu",
+  mona: "mona",
+  skirk: "skirk",
+  yae: "yae_miko",
+  yelan: "yelan",
+  blackswan: "black_swan",
+  feixiao: "feixiao",
+  astra: "astra_yao",
+  caesar: "caesar_king",
+  ellen: "ellen_joe",
+  evelyn: "evelyn_chevalier",
+  sunbringer: "sunbringer",
+  trigger: "trigger",
+  zhuyuan: "zhu_yuan",
+  asuna: "asuna_ichinose",
+  echidna: "echidna",
+  emilia: "emilia",
+  gura: "gawr_gura",
+  makima: "makima",
+  marin: "marin_kitagawa",
+  rem: "rem",
+  yoruichi: "yoruichi_shihoin",
 };
 
 export interface Card {
@@ -359,6 +198,7 @@ export const CARDS: Card[] = (() => {
     const looks = LOOKS[heroine.id] ?? [];
     looks.forEach((look, i) => {
       index += 1;
+      const file = i === 0 ? ART_FILE[heroine.id] : `${ART_FILE[heroine.id]}-${i + 1}`;
       list.push({
         id: `${heroine.id}-${i + 1}`,
         index,
@@ -367,12 +207,23 @@ export const CARDS: Card[] = (() => {
         rarity: look.rarity,
         tags: look.tags,
         lines: look.lines,
-        art: `/art/${heroine.id}-${i + 1}.jpg`,
+        art: `/art/${file}.jpg`,
       });
     });
   }
   return list;
 })();
+
+export interface Wallpaper {
+  id: string;
+  title: string;
+  art: string;
+}
+
+// Обои живут отдельно от альбома: это фон, а не карточка.
+export const WALLPAPERS: Wallpaper[] = [
+  { id: "25970-upscaled", title: "Ночная улица", art: "/art/wallpapers/25970-upscaled.jpg" },
+];
 
 export const CARD_BY_ID = new Map(CARDS.map((c) => [c.id, c]));
 export const HEROINE_BY_ID = new Map(HEROINES.map((h) => [h.id, h]));

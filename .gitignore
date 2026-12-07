@@ -8,3 +8,12 @@ data/
 # Исходные кадры — большие PNG, в git не кладём. Арт игры лежит в public/art.
 Genshin Impact/
 Обои/
+
+# Локальные исходники и рабочие копии; оптимизированный арт хранится в public/art.
+/Art/
+/_review/
+/archive/
+/.freebuff/
+.env
+.env.*
+!.env.example

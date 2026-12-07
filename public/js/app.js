@@ -18,6 +18,7 @@ const S = {
   halls: null,
   tab: "night",
   filter: "all",
+  albumView: "cards",
   sel: [],
   busy: false,
 };
@@ -110,6 +111,12 @@ async function handleAction(name, data) {
 
     case "filter": {
       S.filter = data.filter;
+      render();
+      return;
+    }
+
+    case "album-view": {
+      S.albumView = data.view === "wallpapers" ? "wallpapers" : "cards";
       render();
       return;
     }
