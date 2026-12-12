@@ -56,6 +56,11 @@ const STATEMENTS = [
   `CREATE UNIQUE INDEX IF NOT EXISTS idx_nights_day ON nights(player_id, day)`,
   `CREATE TABLE IF NOT EXISTS hall_seals (player_id TEXT NOT NULL, hall_id TEXT NOT NULL, day TEXT NOT NULL, at INTEGER NOT NULL, PRIMARY KEY (player_id, hall_id, day))`,
   `CREATE TABLE IF NOT EXISTS log (id INTEGER PRIMARY KEY AUTOINCREMENT, player_id TEXT NOT NULL, kind TEXT NOT NULL, amount INTEGER NOT NULL DEFAULT 0, meta TEXT, at INTEGER NOT NULL)`,
+  `CREATE TABLE IF NOT EXISTS teams (player_id TEXT PRIMARY KEY, slots TEXT NOT NULL)`,
+  `CREATE TABLE IF NOT EXISTS battle_states (battle_id TEXT PRIMARY KEY, player_id TEXT NOT NULL, stage_id TEXT NOT NULL, state TEXT NOT NULL, seq INTEGER NOT NULL DEFAULT 0, status TEXT NOT NULL DEFAULT 'active', created_at INTEGER NOT NULL)`,
+  `CREATE INDEX IF NOT EXISTS idx_battles_player ON battle_states(player_id, status)`,
+  `CREATE TABLE IF NOT EXISTS battle_results (battle_id TEXT PRIMARY KEY, player_id TEXT NOT NULL, stage_id TEXT NOT NULL, win INTEGER NOT NULL, rewards TEXT NOT NULL, at INTEGER NOT NULL)`,
+  `CREATE INDEX IF NOT EXISTS idx_results_stage ON battle_results(player_id, stage_id)`,
 ];
 
 export class D1Store {
