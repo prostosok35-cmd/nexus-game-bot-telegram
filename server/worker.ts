@@ -1,0 +1,147 @@
+// Облачная точка входа NoYume для Freebuff Sites (Cloudflare Workers).
+// API идёт через D1 (env.DB), статика раздаётся платформой из public/.
+import { identify } from "./auth-worker";
+import { dayKey } from "./content";
+import * as G from "./game-worker";
+import { D1Store } from "./d1-store";
+import { checkWebhookSecret, handleUpdate, setupBot, webhookSecret } from "./telegram-worker";
+
+export interface Env {
+  DB: D1Database;
+  ASSETS: { fetch: (request: Request) => Promise<Response> };
+  BOT_TOKEN?: string;
+  BOT_TOKEN_TELEGRAM?: string;
+  TELEGRAM_BOT_TOKEN?: string;
+}
+
+const json = (data: unknown, status = 200) =>
+  new Response(JSON.stringify(data), {
+    status,
+    headers: {
+      "content-type": "application/json; charset=utf-8",
+      "cache-control": "no-store",
+    },
+  });
+
+async function readJson<T>(req: Request): Promise<T> {
+  try {
+    return (await req.json()) as T;
+  } catch {
+    return {} as T;
+  }
+}
+
+export default {
+  async fetch(req: Request, env: Env): Promise<Response> {
+    const url = new URL(req.url);
+    const path = url.pathname;
+    const method = req.method.toUpperCase();
+    const store = new D1Store(env.DB);
+    const botToken = env.BOT_TOKEN ?? env.BOT_TOKEN_TELEGRAM ?? env.TELEGRAM_BOT_TOKEN ?? "";
+    const authMode = botToken ? "telegram" : "dev";
+
+    // Сначала статика: если файл есть в public/, платформа отдаст его.
+    if (method === "GET" || method === "HEAD") {
+      const asset = await env.ASSETS.fetch(req);
+      if (asset.status !== 404) return asset;
+    }
+
+    try {
+      if (path === "/api/health") {
+        return json({ ok: true, auth: authMode, time: Date.now() });
+      }
+
+      // --- Telegram бот ---
+      if (path === "/api/bot/setup" && method === "GET" && botToken) {
+        // Лёгкий заслон от сканеров: настройка всегда пишет только наш URL,
+        // но лишние вызовы Telegram API ни к чему.
+        if (url.searchParams.get("confirm") !== "noyume-setup") {
+          return json({ error: "Нужен ?confirm=noyume-setup" }, 403);
+        }
+        const base = new URL(req.url).origin;
+        const result = await setupBot(botToken, base, `${base}/api/bot/hook/${webhookSecret(botToken)}`);
+        return json(result);
+      }
+
+      if (path.startsWith("/api/bot/hook/") && method === "POST" && botToken) {
+        if (!checkWebhookSecret(req, botToken)) return json({ error: "Плохой секрет webhook" }, 401);
+        const update = await readJson<import("./telegram-worker").TgUpdate>(req);
+        await handleUpdate(botToken, update, new URL(req.url).origin);
+        return json({ ok: true });
+      }
+
+      if (path === "/api/meta" && method === "GET") {
+        return json(G.metaView(authMode));
+      }
+
+      // Публичная ночь — по ссылке из пересылки, без входа.
+      if (path.startsWith("/api/night/") && method === "GET") {
+        const night = await G.nightById(store, path.slice("/api/night/".length));
+        if (!night) return json({ error: "Ночь не найдена" }, 404);
+        return json(night);
+      }
+
+      const user = identify(req, botToken);
+      const player = await G.ensurePlayer(store, user.id, {
+        name: user.name,
+        username: user.username,
+        photo: user.photo,
+      });
+
+      if (path === "/api/state" && method === "GET") return json(await G.stateView(store, player, authMode));
+      if (path === "/api/album" && method === "GET") return json(await G.albumView(store, player.id));
+      if (path === "/api/halls" && method === "GET") return json(await G.hallsView(store, player.id, dayKey()));
+
+      if (path === "/api/seal" && method === "POST") return json(await G.dailySeal(store, player));
+
+      if (path === "/api/chest/open" && method === "POST") {
+        const body = await readJson<{ kind?: string }>(req);
+        const kind = body.kind === "stars" ? "stars" : "spark";
+        return json(await G.openChest(store, player, kind, authMode));
+      }
+
+      if (path === "/api/chest/pick" && method === "POST") {
+        const body = await readJson<{ offerId?: string; cardId?: string }>(req);
+        if (!body.offerId || !body.cardId) return json({ error: "Нужны offerId и cardId" }, 400);
+        return json(await G.pickFromOffer(store, player, body.offerId, body.cardId));
+      }
+
+      if (path === "/api/manifest" && method === "POST") {
+        const body = await readJson<{ instanceId?: string }>(req);
+        if (!body.instanceId) return json({ error: "Нужен instanceId" }, 400);
+        return json(await G.manifestCard(store, player, body.instanceId));
+      }
+
+      if (path === "/api/night" && method === "POST") {
+        const body = await readJson<{ instanceIds?: string[] }>(req);
+        return json(await G.publishNight(store, player, body.instanceIds ?? []));
+      }
+
+      if (path === "/api/hall/seal" && method === "POST") {
+        const body = await readJson<{ hallId?: string }>(req);
+        if (!body.hallId) return json({ error: "Нужен hallId" }, 400);
+        return json(await G.sealHall(store, player, body.hallId, dayKey()));
+      }
+
+      if (path === "/api/dismantle" && method === "POST") {
+        const body = await readJson<{ instanceId?: string }>(req);
+        if (!body.instanceId) return json({ error: "Нужен instanceId" }, 400);
+        return json(await G.dismantle(store, player, body.instanceId));
+      }
+
+      if (path === "/api/dev/reset" && method === "POST") {
+        if (authMode === "telegram") return json({ error: "Только в локальном режиме" }, 403);
+        return json({ error: "На облаке сброс недоступен" }, 403);
+      }
+
+      // Всё остальное — 404 (JSON для API, текст для прочих путей).
+      if (path.startsWith("/api/")) return json({ error: "Не найдено" }, 404);
+      return new Response("Страница не найдена", { status: 404 });
+    } catch (err) {
+      if (err instanceof Response) return err;
+      if (err instanceof G.ApiError) return json({ error: err.message }, err.status);
+      console.error("[api]", method, path, err);
+      return json({ error: "Внутренняя ошибка" }, 500);
+    }
+  },
+};
