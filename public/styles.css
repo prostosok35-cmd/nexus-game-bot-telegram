@@ -1673,3 +1673,138 @@ h3 {
     transition-duration: 0.01ms !important;
   }
 }
+
+/* ── React-фронт v1: каркас, вкладки, альбом ─────────────── */
+:root {
+  --ny-accent: #a678ff;
+  --ny-gold: #e7c07c;
+  --ny-bg: #08080f;
+}
+
+.boot {
+  min-height: 100dvh;
+  display: grid;
+  place-items: center;
+  color: #9d9db5;
+  font-size: 14px;
+}
+
+.app {
+  min-height: 100dvh;
+  display: flex;
+  flex-direction: column;
+  max-width: 480px;
+  margin: 0 auto;
+  padding: 0 14px;
+}
+
+.app-body {
+  flex: 1;
+  padding-bottom: 64px;
+}
+
+.tabbar {
+  position: fixed;
+  bottom: 0;
+  left: 50%;
+  transform: translateX(-50%);
+  width: min(480px, 100%);
+  display: flex;
+  background: rgba(13, 13, 22, 0.92);
+  backdrop-filter: blur(8px);
+  border-top: 1px solid #23233a;
+}
+
+.tab {
+  flex: 1;
+  padding: 14px 0;
+  background: none;
+  border: 0;
+  color: #9d9db5;
+  font-size: 13px;
+}
+
+.tab.active {
+  color: var(--ny-accent);
+}
+
+.screen {
+  padding-top: 16px;
+}
+
+.screen-title {
+  font-size: 18px;
+  margin: 0 0 12px;
+}
+
+.wallet {
+  display: flex;
+  gap: 12px;
+  font-size: 13px;
+  color: var(--ny-gold);
+  margin-bottom: 12px;
+}
+
+.card-btn {
+  width: 100%;
+  padding: 12px;
+  border: 1px solid #2c2c46;
+  border-radius: 12px;
+  background: linear-gradient(180deg, #16162a, #101020);
+  color: #fff;
+  font-size: 14px;
+}
+
+.card-btn:disabled {
+  opacity: 0.5;
+}
+
+.note {
+  margin-top: 10px;
+  font-size: 12px;
+  color: #9d9db5;
+}
+
+.note.error {
+  color: #ff5f7a;
+}
+
+.album-grid {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 8px;
+}
+
+.album-cell {
+  border: 1px solid #23233a;
+  border-radius: 10px;
+  overflow: hidden;
+  background: #101020;
+}
+
+.album-cell.owned {
+  border-color: #3d3d63;
+}
+
+.album-cell img {
+  width: 100%;
+  aspect-ratio: 3 / 4.2;
+  object-fit: cover;
+  display: block;
+}
+
+.silhouette {
+  width: 100%;
+  aspect-ratio: 3 / 4.2;
+  background: linear-gradient(160deg, #1a1a2e, #0c0c18);
+}
+
+.album-name {
+  display: block;
+  padding: 4px 6px;
+  font-size: 11px;
+  color: #c9c9dd;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
