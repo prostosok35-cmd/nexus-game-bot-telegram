@@ -3,6 +3,7 @@
 import { identify } from "./auth-worker";
 import { dayKey } from "./content";
 import * as G from "./game-worker";
+import * as B from "./battle-worker";
 import { D1Store } from "./d1-store";
 import { checkWebhookSecret, handleUpdate, setupBot, webhookSecret } from "./telegram-worker";
 
@@ -89,6 +90,36 @@ export default {
       });
 
       if (path === "/api/state" && method === "GET") return json(await G.stateView(store, player, authMode));
+
+      // --- Бой и главы (итерация 1) ---
+      if (path === "/api/battle/team" && method === "GET") return json(await B.getTeam(store, player.id));
+      if (path === "/api/battle/team" && method === "POST") {
+        const body = await readJson<{ instanceIds?: string[] }>(req);
+        return json(await B.setTeam(store, player.id, body.instanceIds ?? []));
+      }
+      if (path === "/api/chapters" && method === "GET") return json(await B.chaptersView(store, player.id));
+      if (path === "/api/battle/start" && method === "POST") {
+        const body = await readJson<{ stageId?: string }>(req);
+        if (!body.stageId) return json({ error: "Нужен stageId" }, 400);
+        return json(await B.startBattleApi(store, player.id, body.stageId));
+      }
+      if (path === "/api/battle/action" && method === "POST") {
+        const body = await readJson<{ battleId?: string; action?: { type?: string; unitIdx?: number; targetIdx?: number } }>(req);
+        if (!body.battleId || !body.action) return json({ error: "Нужны battleId и action" }, 400);
+        const type = body.action.type === "ability" ? "ability" as const : "basic" as const;
+        return json(
+          await B.battleAction(store, player.id, body.battleId, {
+            type,
+            unitIdx: Number(body.action.unitIdx ?? 0),
+            targetIdx: Number(body.action.targetIdx ?? 0),
+          }),
+        );
+      }
+      if (path === "/api/battle/view" && method === "GET") {
+        const battleId = url.searchParams.get("battleId") ?? "";
+        if (!battleId) return json({ error: "Нужен battleId" }, 400);
+        return json(await B.battleView(store, player.id, battleId));
+      }
       if (path === "/api/album" && method === "GET") return json(await G.albumView(store, player.id));
       if (path === "/api/halls" && method === "GET") return json(await G.hallsView(store, player.id, dayKey()));
 

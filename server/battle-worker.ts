@@ -1,0 +1,238 @@
+// Боевой API-слой (D1): состав отряда, старт/ход/просмотр боя, главы.
+// Вся игровая логика — здесь и в battle-engine; клиент только выбирает действия.
+import { CARD_BY_ID } from "./content";
+import { CARD_DEFS, getCardDef } from "../content/cards";
+import { CHAPTERS, enemySpecsFor, getStage } from "../content/chapters";
+import { applyAction, BattleRuleError, startBattle, type BattleAction, type EngineState, type UnitSpec } from "./battle-engine";
+import type { D1Store } from "./d1-store";
+import { ApiError } from "./game-worker";
+
+const MAX_TEAM = 3;
+const FIRST_SEED = 1_000_000;
+
+export interface TeamView {
+  slots: (string | null)[];
+}
+
+export async function getTeam(store: D1Store, playerId: string): Promise<TeamView> {
+  const row = await store.get<{ slots: string }>("SELECT slots FROM teams WHERE player_id = ?1", playerId);
+  const slots: (string | null)[] = row ? (JSON.parse(row.slots) as (string | null)[]) : [null, null, null];
+  while (slots.length < MAX_TEAM) slots.push(null);
+  return { slots: slots.slice(0, MAX_TEAM) };
+}
+
+export async function setTeam(store: D1Store, playerId: string, instanceIds: string[]): Promise<TeamView> {
+  if (!Array.isArray(instanceIds)) throw new ApiError(400, "Нужен массив instanceIds");
+  if (instanceIds.length === 0 || instanceIds.length > MAX_TEAM) {
+    throw new ApiError(400, `Отряд — от 1 до ${MAX_TEAM} карточек`);
+  }
+  if (new Set(instanceIds).size !== instanceIds.length) throw new ApiError(400, "Дубликаты в отряде");
+
+  const rows = await store.all<{ id: string; card_id: string }>(
+    `SELECT id, card_id FROM instances WHERE player_id = ?1`,
+    playerId,
+  );
+  const owned = new Map(rows.map((r) => [r.id, r.card_id]));
+  for (const id of instanceIds) {
+    if (!owned.has(id)) throw new ApiError(403, "Карточка не в инвентаре");
+    if (!getCardDef(owned.get(id)!)) throw new ApiError(400, "У карточки нет боевых статов");
+  }
+  const slots = [...instanceIds];
+  while (slots.length < MAX_TEAM) slots.push(null);
+  await store.run(
+    `INSERT INTO teams (player_id, slots) VALUES (?1, ?2)
+     ON CONFLICT(player_id) DO UPDATE SET slots = excluded.slots`,
+    playerId,
+    JSON.stringify(slots),
+  );
+  return { slots };
+}
+
+function heroSpec(instanceId: string, cardId: string, i: number): UnitSpec {
+  const def = getCardDef(cardId);
+  if (!def) throw new ApiError(400, `Нет статов для карточки ${cardId}`);
+  const card = CARD_BY_ID.get(cardId);
+  return {
+    uid: `h${i}`,
+    name: card?.name ?? def.id,
+    side: "team",
+    kind: "hero",
+    stats: def.stats,
+    basic: { id: `${def.id}-basic`, name: "Базовая атака", kind: "damage", power: 1, cost: 0 },
+    active: { ...def.active, cost: 50 },
+  };
+}
+
+function freshSeed(playerId: string): number {
+  // Детерминированный, но уникальный на бой: хэш игрока + тики.
+  let h = FIRST_SEED;
+  for (let i = 0; i < playerId.length; i++) h = (Math.imul(h ^ playerId.charCodeAt(i), 2654435761) >>> 0);
+  return (h ^ Date.now()) >>> 0 || FIRST_SEED;
+}
+
+export interface BattleStartResult {
+  battleId: string;
+  state: EngineState;
+  stageId: string;
+}
+
+export async function startBattleApi(store: D1Store, playerId: string, stageId: string): Promise<BattleStartResult> {
+  const stage = getStage(stageId);
+  if (!stage) throw new ApiError(404, "Этап не найден");
+  const team = await getTeam(store, playerId);
+  const instanceIds = team.slots.filter((s): s is string => !!s);
+  if (instanceIds.length === 0) throw new ApiError(400, "Сначала собери отряд");
+
+  const rows = await store.all<{ id: string; card_id: string }>(
+    `SELECT id, card_id FROM instances WHERE player_id = ?1`,
+    playerId,
+  );
+  const owned = new Map(rows.map((r) => [r.id, r.card_id]));
+  const heroes = instanceIds.map((id, i) => {
+    const cardId = owned.get(id);
+    if (!cardId) throw new ApiError(403, "Карточка не в инвентаре");
+    return heroSpec(id, cardId, i);
+  });
+
+  const seed = freshSeed(playerId);
+  const state = startBattle({ seed, team: heroes, enemies: enemySpecsFor(stage) });
+  const battleId = `b-${seed.toString(36)}-${Date.now().toString(36)}`;
+  await store.run(
+    `INSERT INTO battle_states (battle_id, player_id, stage_id, state, seq, status, created_at)
+     VALUES (?1, ?2, ?3, ?4, 0, 'active', ?5)`,
+    battleId,
+    playerId,
+    stageId,
+    JSON.stringify(state),
+    Date.now(),
+  );
+  return { battleId, state, stageId };
+}
+
+export interface BattleView {
+  battleId: string;
+  stageId: string;
+  status: EngineState["status"];
+  state: EngineState;
+}
+
+export async function battleView(store: D1Store, playerId: string, battleId: string): Promise<BattleView> {
+  const row = await store.get<{ battle_id: string; player_id: string; stage_id: string; state: string; status: string }>(
+    "SELECT * FROM battle_states WHERE battle_id = ?1",
+    battleId,
+  );
+  if (!row || row.player_id !== playerId) throw new ApiError(404, "Бой не найден");
+  return {
+    battleId: row.battle_id,
+    stageId: row.stage_id,
+    status: row.status as EngineState["status"],
+    state: JSON.parse(row.state) as EngineState,
+  };
+}
+
+export interface BattleStepResult extends BattleView {
+  events: ReturnType<typeof applyAction>["events"];
+  rewards?: { sparks: number };
+}
+
+export async function battleAction(
+  store: D1Store,
+  playerId: string,
+  battleId: string,
+  action: BattleAction,
+): Promise<BattleStepResult> {
+  const row = await store.get<{ battle_id: string; player_id: string; stage_id: string; state: string; status: string; seq: number }>(
+    "SELECT * FROM battle_states WHERE battle_id = ?1",
+    battleId,
+  );
+  if (!row || row.player_id !== playerId) throw new ApiError(404, "Бой не найден");
+  if (row.status !== "active") throw new ApiError(409, "Бой уже завершён");
+
+  const state = JSON.parse(row.state) as EngineState;
+  let events: ReturnType<typeof applyAction>["events"];
+  try {
+    const r = applyAction(state, action);
+    events = r.events;
+  } catch (err) {
+    if (err instanceof BattleRuleError) throw new ApiError(400, err.message);
+    throw err;
+  }
+
+  const stage = getStage(row.stage_id)!;
+  let rewards: { sparks: number } | undefined;
+  const win = state.status === "win";
+  if (state.status !== "active") {
+    if (win) {
+      // Награда за первое прохождение этапа.
+      const cleared = await store.get(
+        "SELECT 1 AS x FROM battle_results WHERE player_id = ?1 AND stage_id = ?2 AND win = 1",
+        playerId,
+        stage.id,
+      );
+      if (!cleared) {
+        await store.run("UPDATE players SET sparks = sparks + ?1 WHERE id = ?2", stage.reward, playerId);
+        rewards = { sparks: stage.reward };
+      }
+      await store.run(
+        `INSERT INTO battle_results (battle_id, player_id, stage_id, win, rewards, at)
+         VALUES (?1, ?2, ?3, 1, ?4, ?5)
+         ON CONFLICT(battle_id) DO NOTHING`,
+        battleId,
+        playerId,
+        stage.id,
+        JSON.stringify(rewards ?? { sparks: 0 }),
+        Date.now(),
+      );
+    }
+    await store.run(
+      "UPDATE battle_states SET state = ?1, seq = seq + 1, status = ?2 WHERE battle_id = ?3",
+      JSON.stringify(state),
+      state.status,
+      battleId,
+    );
+    return { battleId, stageId: row.stage_id, status: state.status, state, events, rewards };
+  }
+
+  await store.run(
+    "UPDATE battle_states SET state = ?1, seq = seq + 1 WHERE battle_id = ?2",
+    JSON.stringify(state),
+    battleId,
+  );
+  return { battleId, stageId: row.stage_id, status: state.status, state, events };
+}
+
+export interface ChaptersView {
+  chapters: {
+    id: string;
+    title: string;
+    stages: { id: string; index: number; title: string; enemyKinds: string[]; reward: number; cleared: boolean }[];
+  }[];
+}
+
+export async function chaptersView(store: D1Store, playerId: string): Promise<ChaptersView> {
+  const rows = await store.all<{ stage_id: string }>(
+    "SELECT DISTINCT stage_id FROM battle_results WHERE player_id = ?1 AND win = 1",
+    playerId,
+  );
+  const cleared = new Set(rows.map((r) => r.stage_id));
+  return {
+    chapters: CHAPTERS.map((ch) => ({
+      id: ch.id,
+      title: ch.title,
+      stages: ch.stages.map((s) => ({
+        id: s.id,
+        index: s.index,
+        title: s.title,
+        enemyKinds: s.enemyIds.map((id) => {
+          const spec = enemySpecsFor(s).find((e) => e.uid === id);
+          return spec?.kind ?? "normal";
+        }),
+        reward: s.reward,
+        cleared: cleared.has(s.id),
+      })),
+    })),
+  };
+}
+
+// Реэкспорт для клиента: defs карточек идут открытыми статами (GDD: честные числа).
+export const allCardDefs = CARD_DEFS;
