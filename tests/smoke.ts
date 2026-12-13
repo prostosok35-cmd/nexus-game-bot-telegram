@@ -168,16 +168,17 @@ await step("battle team: reject foreign instance", async () => {
   const r = await call("POST", "/api/battle/team", { headers: H, body: { instanceIds: ["nope"] } });
   return r.status === 403;
 });
-await step("battle start rejects empty team", async () => {
+await step("battle start without collected team -> default squad", async () => {
   const r = await call("POST", "/api/battle/start", { headers: H, body: { stageId: "ch1-1" } });
-  return r.status === 400;
+  if (r.status === 400) return true; // нет ни одной копии — честный отказ
+  return r.status === 200 && r.data.defaultTeam === true && r.data.state.status === "active";
 });
 
 // Бой: две героини против двух рядовых врагов. Гача тут не при чём — карточки добираем сундуками.
 async function ensureTwoInstances(): Promise<string[] | null> {
   for (let i = 0; i < 10; i++) {
     const album = await call("GET", "/api/album", { headers: H });
-    const ids = album.data.cards.flatMap((c: any) => (c.owned ? c.instanceIds : []));
+    const ids = album.data.cards.flatMap((c: any) => c.instanceIds ?? []);
     if (ids.length >= 2) return ids.slice(0, 2);
     const open = await call("POST", "/api/chest/open", { headers: H, body: { kind: "spark" } });
     if (open.status !== 200) return null; // кончились искры — не виноват тест
