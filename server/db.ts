@@ -82,6 +82,22 @@ CREATE TABLE IF NOT EXISTS log (
   meta      TEXT,
   at        INTEGER NOT NULL
 );
+
+CREATE TABLE IF NOT EXISTS card_progress (
+  instance_id TEXT PRIMARY KEY,
+  player_id   TEXT NOT NULL,
+  card_id     TEXT NOT NULL,
+  level       INTEGER NOT NULL DEFAULT 1,
+  xp          INTEGER NOT NULL DEFAULT 0
+);
+CREATE INDEX IF NOT EXISTS idx_card_progress_player ON card_progress(player_id);
+
+CREATE TABLE IF NOT EXISTS card_ranks (
+  player_id TEXT NOT NULL,
+  card_id   TEXT NOT NULL,
+  rank      INTEGER NOT NULL DEFAULT 1,
+  PRIMARY KEY (player_id, card_id)
+);
 `);
 
 export interface Player {

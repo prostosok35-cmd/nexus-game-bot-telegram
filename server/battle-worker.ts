@@ -2,10 +2,12 @@
 // Вся игровая логика — здесь и в battle-engine; клиент только выбирает действия.
 import { CARD_BY_ID } from "./content";
 import { CARD_DEFS, getCardDef } from "../content/cards";
+import { statsWithProgress } from "../content/balance";
 import { CHAPTERS, enemySpecsFor, getStage } from "../content/chapters";
 import { applyAction, BattleRuleError, startBattle, type BattleAction, type EngineState, type UnitSpec } from "./battle-engine";
 import type { D1Store } from "./d1-store";
 import { ApiError } from "./game-worker";
+import { addBattleXp, rankOf } from "./progression";
 
 const MAX_TEAM = 3;
 const FIRST_SEED = 1_000_000;
@@ -48,16 +50,22 @@ export async function setTeam(store: D1Store, playerId: string, instanceIds: str
   return { slots };
 }
 
-function heroSpec(instanceId: string, cardId: string, i: number): UnitSpec {
+async function heroSpec(store: D1Store, playerId: string, instanceId: string, cardId: string, i: number): Promise<UnitSpec> {
   const def = getCardDef(cardId);
   if (!def) throw new ApiError(400, `Нет статов для карточки ${cardId}`);
   const card = CARD_BY_ID.get(cardId);
+  const [prog, rank] = await Promise.all([
+    store
+      .get<{ level: number }>("SELECT level FROM card_progress WHERE instance_id = ?1", instanceId)
+      .then((r) => r?.level ?? 1),
+    rankOf(store, playerId, cardId),
+  ]);
   return {
     uid: `h${i}`,
     name: card?.name ?? def.id,
     side: "team",
     kind: "hero",
-    stats: def.stats,
+    stats: statsWithProgress(def.stats, prog, rank),
     basic: { id: `${def.id}-basic`, name: "Базовая атака", kind: "damage", power: 1, cost: 0 },
     active: { ...def.active, cost: 50 },
   };
@@ -88,11 +96,13 @@ export async function startBattleApi(store: D1Store, playerId: string, stageId: 
     playerId,
   );
   const owned = new Map(rows.map((r) => [r.id, r.card_id]));
-  const heroes = instanceIds.map((id, i) => {
-    const cardId = owned.get(id);
-    if (!cardId) throw new ApiError(403, "Карточка не в инвентаре");
-    return heroSpec(id, cardId, i);
-  });
+  const heroes = await Promise.all(
+    instanceIds.map(async (id, i) => {
+      const cardId = owned.get(id);
+      if (!cardId) throw new ApiError(403, "Карточка не в инвентаре");
+      return heroSpec(store, playerId, id, cardId, i);
+    }),
+  );
 
   const seed = freshSeed(playerId);
   const state = startBattle({ seed, team: heroes, enemies: enemySpecsFor(stage) });
@@ -147,6 +157,11 @@ export async function battleAction(
   );
   if (!row || row.player_id !== playerId) throw new ApiError(404, "Бой не найден");
   if (row.status !== "active") throw new ApiError(409, "Бой уже завершён");
+  // Состав, с которым бой начинался (нужен для XP выжившим).
+  const teamRow = await store.get<{ slots: string }>("SELECT slots FROM teams WHERE player_id = ?1", playerId);
+  const battleInstanceIds = ((teamRow ? (JSON.parse(teamRow.slots) as (string | null)[]) : []) as (string | null)[]).filter(
+    (s): s is string => !!s,
+  );
 
   const state = JSON.parse(row.state) as EngineState;
   let events: ReturnType<typeof applyAction>["events"];
@@ -173,6 +188,12 @@ export async function battleAction(
         await store.run("UPDATE players SET sparks = sparks + ?1 WHERE id = ?2", stage.reward, playerId);
         rewards = { sparks: stage.reward };
       }
+      // XP выжившим героям команды (задача 2.1).
+      const survivors = battleInstanceIds.filter((id, i) => {
+        const u = state.units.find((x) => x.uid === `h${i}`);
+        return u?.alive;
+      });
+      if (survivors.length > 0) await addBattleXp(store, playerId, survivors, stage.chapter);
       await store.run(
         `INSERT INTO battle_results (battle_id, player_id, stage_id, win, rewards, at)
          VALUES (?1, ?2, ?3, 1, ?4, ?5)

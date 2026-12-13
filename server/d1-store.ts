@@ -61,6 +61,9 @@ const STATEMENTS = [
   `CREATE INDEX IF NOT EXISTS idx_battles_player ON battle_states(player_id, status)`,
   `CREATE TABLE IF NOT EXISTS battle_results (battle_id TEXT PRIMARY KEY, player_id TEXT NOT NULL, stage_id TEXT NOT NULL, win INTEGER NOT NULL, rewards TEXT NOT NULL, at INTEGER NOT NULL)`,
   `CREATE INDEX IF NOT EXISTS idx_results_stage ON battle_results(player_id, stage_id)`,
+  `CREATE TABLE IF NOT EXISTS card_progress (instance_id TEXT PRIMARY KEY, player_id TEXT NOT NULL, card_id TEXT NOT NULL, level INTEGER NOT NULL DEFAULT 1, xp INTEGER NOT NULL DEFAULT 0)`,
+  `CREATE INDEX IF NOT EXISTS idx_card_progress_player ON card_progress(player_id)`,
+  `CREATE TABLE IF NOT EXISTS card_ranks (player_id TEXT NOT NULL, card_id TEXT NOT NULL, rank INTEGER NOT NULL DEFAULT 1, PRIMARY KEY (player_id, card_id))`,
 ];
 
 export class D1Store {
