@@ -2002,6 +2002,55 @@ h3 {
   color: #ff5f7a;
 }
 
+/* ── шкатулка: выбор из 3 карт ── */
+.offer {
+  margin-top: 12px;
+  padding: 10px;
+  border: 1px solid #2c2c46;
+  border-radius: 12px;
+  background: #0c0c18;
+}
+
+.offer-rarity {
+  font-size: 13px;
+  color: #c9c9dd;
+  margin-bottom: 8px;
+  text-align: center;
+}
+
+.offer-cards {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 8px;
+}
+
+.offer-card {
+  padding: 0;
+  border: 1px solid #23233a;
+  border-radius: 10px;
+  overflow: hidden;
+  background: #101020;
+  color: inherit;
+  font: inherit;
+}
+
+.offer-card img {
+  width: 100%;
+  aspect-ratio: 3 / 4.2;
+  object-fit: cover;
+  display: block;
+}
+
+.offer-name {
+  display: block;
+  padding: 4px 6px;
+  font-size: 11px;
+  color: #c9c9dd;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
 .album-grid {
   display: grid;
   grid-template-columns: repeat(3, 1fr);
