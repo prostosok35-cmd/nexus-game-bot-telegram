@@ -114,16 +114,19 @@ export async function mergeCard(
     playerId,
     cardId,
   );
+  if (rows.length === 0) throw new ApiError(404, "Карточка не найдена");
   if (rows.length < need) {
     throw new ApiError(400, `Нужно ${need} копий, есть ${rows.length}`);
   }
 
-  // Держим в ночи? Проявленные (manifested) копии не трогаем: проявка даёт искры
-  // и ночь, списываем непроявленные сначала, потом проявленные.
-  const consumable = rows.filter((r) => !r.manifested);
-  const spare = [...consumable, ...rows.filter((r) => !!r.manifested)].slice(0, need - 1);
-  // Остаются: одна копия (старейшая не списанная). Списываем need − 1.
-  const keepId = rows.find((r) => !spare.some((s) => s.id === r.id))!.id;
+  // Хранитель — старейшая копия (обычно в отряде/альбоме). Списываем need − 1
+  // из остальных: сначала непроявленные, потом проявленные.
+  const keeper = rows[0];
+  const candidates = rows
+    .slice(1)
+    .sort((a, b) => Number(a.manifested) - Number(b.manifested));
+  const spare = candidates.slice(0, need - 1);
+  const keepId = keeper.id;
 
   for (const s of spare) {
     await store.run("DELETE FROM card_progress WHERE instance_id = ?1", s.id);
@@ -139,4 +142,54 @@ export async function mergeCard(
   );
 
   return { cardId, rank: rank + 1, consumed: spare.map((s) => s.id), keptId: keepId };
+}
+
+/* ── вид прогрессии для клиента ───────────────────────────── */
+
+export interface ProgressEntry {
+  cardId: string;
+  instanceId: string;
+  level: number;
+  xp: number;
+  xpNext: number | null;
+  rank: number;
+  copies: number;
+  copiesForNextRank: number | null;
+}
+
+export async function progressListView(store: D1Store, playerId: string) {
+  const instances = await store.all<{ id: string; card_id: string; acquired_at: number }>(
+    "SELECT id, card_id, acquired_at FROM instances WHERE player_id = ?1 ORDER BY acquired_at ASC",
+    playerId,
+  );
+  const progRows = await store.all<{ instance_id: string; level: number; xp: number }>(
+    "SELECT instance_id, level, xp FROM card_progress WHERE player_id = ?1",
+    playerId,
+  );
+  const prog = new Map(progRows.map((r) => [r.instance_id, r]));
+  const rankRows = await store.all<{ card_id: string; rank: number }>(
+    "SELECT card_id, rank FROM card_ranks WHERE player_id = ?1",
+    playerId,
+  );
+  const ranks = new Map(rankRows.map((r) => [r.card_id, r.rank]));
+  const copies = new Map<string, number>();
+  for (const inst of instances) copies.set(inst.card_id, (copies.get(inst.card_id) ?? 0) + 1);
+
+  const entries: ProgressEntry[] = [];
+  for (const inst of instances) {
+    const p = prog.get(inst.id);
+    const level = p?.level ?? 1;
+    const rank = ranks.get(inst.card_id) ?? 1;
+    entries.push({
+      cardId: inst.card_id,
+      instanceId: inst.id,
+      level,
+      xp: p?.xp ?? 0,
+      xpNext: level < MAX_LEVEL ? xpForLevel(level) : null,
+      rank,
+      copies: copies.get(inst.card_id) ?? 0,
+      copiesForNextRank: rank < MAX_RANK ? COPIES_FOR_RANK[rank + 1] : null,
+    });
+  }
+  return { cards: entries };
 }

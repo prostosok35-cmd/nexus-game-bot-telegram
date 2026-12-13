@@ -5,7 +5,7 @@ import { SqliteD1 } from "./sqlite-d1";
 import { D1Store } from "./d1-store";
 import { ensurePlayer } from "./game-worker";
 import { setTeam, startBattleApi, battleAction } from "./battle-worker";
-import { addBattleXp, progressOf, ensureProgress } from "./progression";
+import { addBattleXp, progressOf, ensureProgress, mergeCard, rankOf } from "./progression";
 import { COPIES_FOR_RANK, MAX_LEVEL, statsWithProgress, xpForLevel, xpPerWin } from "../content/balance";
 import { getCardDef } from "../content/cards";
 
@@ -155,5 +155,62 @@ describe("XP с боёв через API", () => {
     const unit = started.state.units.find((u) => u.uid === "h0")!;
     const base = getCardDef("raiden-1")!.stats.hp;
     expect(unit.maxHp).toBe(Math.round(base * 1.54));
+  });
+});
+
+describe("merge ★2", () => {
+  test("слияние двух копий: одна списана, ранг 2, альбом жив", async () => {
+    const store = makeStore();
+    await seedPlayer(store);
+    // Вторая копия raiden.
+    await store.run(
+      "INSERT INTO instances (id, player_id, card_id, manifested, acquired_at, source) VALUES (?1, ?2, ?3, 1, ?4, 'test')",
+      "inst-p1-dup",
+      "p1",
+      "raiden-1",
+      Date.now() + 1,
+    );
+    const albumBefore = await store.get<{ n: number }>("SELECT COUNT(*) AS n FROM album WHERE player_id = ?1", "p1");
+    await store.run("INSERT INTO album (player_id, card_id, first_at) VALUES (?1, ?2, ?3)", "p1", "raiden-1", Date.now());
+
+    const res = await mergeCard(store, "p1", "raiden-1");
+    expect(res.rank).toBe(2);
+    expect(res.consumed.length).toBe(1);
+    expect(await rankOf(store, "p1", "raiden-1")).toBe(2);
+    // Альбом не тронут.
+    const albumAfter = await store.get<{ n: number }>("SELECT COUNT(*) AS n FROM album WHERE player_id = ?1", "p1");
+    expect(albumAfter?.n).toBe((albumBefore?.n ?? 0) + 1);
+    // Копий стало на одну меньше.
+    const left = await store.all("SELECT id FROM instances WHERE player_id = ?1 AND card_id = ?2", "p1", "raiden-1");
+    expect(left.length).toBe(1);
+    expect(left[0].id).toBe(res.keptId);
+  });
+
+  test("не хватает копий → 400; ранг 5 → 400; чужая карта → 404", async () => {
+    const store = makeStore();
+    await seedPlayer(store); // одна копия raiden
+    await expect(mergeCard(store, "p1", "raiden-1")).rejects.toThrow("Нужно");
+    // Максимальный ранг.
+    await store.run("INSERT INTO card_ranks (player_id, card_id, rank) VALUES (?1, ?2, 5)", "p1", "ganyu-1");
+    await expect(mergeCard(store, "p1", "ganyu-1")).rejects.toThrow("пять звёзд");
+    await expect(mergeCard(store, "p1", "mona-1")).rejects.toThrow("не найдена");
+  });
+
+  test("статы с рангом: ★2 = base × 1.08 × levelMul, попавшие в heroSpec", async () => {
+    const store = makeStore();
+    await seedPlayer(store);
+    await store.run(
+      "INSERT INTO instances (id, player_id, card_id, manifested, acquired_at, source) VALUES (?1, ?2, ?3, 0, ?4, 'test')",
+      "inst-p1-dup",
+      "p1",
+      "raiden-1",
+      Date.now() + 1,
+    );
+    await mergeCard(store, "p1", "raiden-1");
+    await setTeam(store, "p1", ["inst-p1-0"]);
+    const started = await startBattleApi(store, "p1", "ch1-1");
+    const unit = started.state.units.find((u) => u.uid === "h0")!;
+    const base = getCardDef("raiden-1")!.stats.hp;
+    expect(unit.maxHp).toBe(Math.round(base * 1.08)); // уровень 1, ранг 2
   });
 });

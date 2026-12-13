@@ -4,6 +4,7 @@ import { identify } from "./auth-worker";
 import { dayKey } from "./content";
 import * as G from "./game-worker";
 import * as B from "./battle-worker";
+import * as P from "./progression";
 import { D1Store } from "./d1-store";
 import { checkWebhookSecret, handleUpdate, setupBot, webhookSecret } from "./telegram-worker";
 
@@ -158,6 +159,16 @@ export default {
         const body = await readJson<{ instanceId?: string }>(req);
         if (!body.instanceId) return json({ error: "Нужен instanceId" }, 400);
         return json(await G.dismantle(store, player, body.instanceId));
+      }
+
+      if (path === "/api/cards/merge" && method === "POST") {
+        const body = await readJson<{ cardId?: string }>(req);
+        if (!body.cardId) return json({ error: "Нужен cardId" }, 400);
+        return json(await P.mergeCard(store, player.id, body.cardId));
+      }
+
+      if (path === "/api/cards/progress" && method === "GET") {
+        return json(await P.progressListView(store, player.id));
       }
 
       if (path === "/api/dev/reset" && method === "POST") {

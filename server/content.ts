@@ -274,7 +274,7 @@ export const ECONOMY: Economy = {
   nightBase: 30,
   nightPerHit: 8,
   nightCap: 80,
-  duplicateLimit: 3,
+  duplicateLimit: 5,
   pityEpic: 10,
   pityLegendary: 40,
   pityMythic: 120,

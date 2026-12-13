@@ -418,7 +418,7 @@ export function HomeScreen({ state, reload }: { state: StateView; reload: () => 
       haptic("success");
       reload();
       if (res.converted) {
-        toast(`Копий уже три — +${res.pigment} пигмента`, "good");
+        toast(`Лимит копий — +${res.pigment} пигмента`, "good");
         setOverlay(null);
         setPickedId(null);
       } else if (res.instanceId) {
