@@ -5,6 +5,7 @@ import { HomeScreen, Icon } from "./screens/HomeScreen";
 import { AlbumScreen } from "./screens/AlbumScreen";
 import { TeamScreen } from "./screens/TeamScreen";
 import { AdventureScreen } from "./screens/AdventureScreen";
+import { MemoryScreen } from "./screens/MemoryScreen";
 
 export interface StateView {
   day: string;
@@ -45,13 +46,14 @@ export interface CardInfo {
   tags: string[];
 }
 
-type Tab = "home" | "album" | "team" | "adventure";
+type Tab = "home" | "album" | "team" | "adventure" | "memory";
 
 const TABS: Array<{ id: Tab; label: string; icon: string }> = [
   { id: "home", label: "Шкатулка", icon: "chest" },
   { id: "album", label: "Альбом", icon: "album" },
   { id: "team", label: "Команда", icon: "user" },
   { id: "adventure", label: "Приключения", icon: "star" },
+  { id: "memory", label: "Память", icon: "moon" },
 ];
 
 export function App() {
@@ -100,6 +102,7 @@ export function App() {
           {tab === "album" && <AlbumScreen />}
           {tab === "team" && <TeamScreen />}
           {tab === "adventure" && <AdventureScreen />}
+          {tab === "memory" && <MemoryScreen />}
         </main>
         <nav className="tabs" aria-label="Разделы">
           {TABS.map((t) => (

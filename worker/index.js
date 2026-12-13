@@ -237,7 +237,7 @@ var ECONOMY = {
   nightBase: 30,
   nightPerHit: 8,
   nightCap: 80,
-  duplicateLimit: 3,
+  duplicateLimit: 5,
   pityEpic: 10,
   pityLegendary: 40,
   pityMythic: 120
@@ -324,6 +324,230 @@ function themeForDay(day) {
 function featuredHeroine(day) {
   const moon = Math.floor(day / 28);
   return HEROINES[(moon % HEROINES.length + HEROINES.length) % HEROINES.length];
+}
+
+// content/balance.ts
+var MAX_LEVEL = 10;
+var MAX_RANK = 5;
+var LEVEL_STAT_STEP = 0.06;
+var RANK_STAT_STEP = 0.08;
+function levelStatMul(level) {
+  return 1 + LEVEL_STAT_STEP * (Math.min(Math.max(level, 1), MAX_LEVEL) - 1);
+}
+function rankStatMul(rank) {
+  return 1 + RANK_STAT_STEP * (Math.min(Math.max(rank, 1), MAX_RANK) - 1);
+}
+function xpForLevel(level) {
+  return 20 * Math.min(Math.max(level, 1), MAX_LEVEL - 1);
+}
+function xpPerWin(chapter) {
+  return 12 + 3 * Math.max(1, chapter);
+}
+var COPIES_FOR_RANK = { 2: 2, 3: 4, 4: 8, 5: 16 };
+var DAILY_QUESTS = [
+  { id: "chest", title: "\u041E\u0442\u043A\u0440\u044B\u0442\u044C \u0448\u043A\u0430\u0442\u0443\u043B\u043A\u0443", goal: 1, sparks: 30, xp: 20 },
+  { id: "battle", title: "\u041F\u0440\u043E\u0432\u0435\u0441\u0442\u0438 \u0431\u043E\u0439", goal: 1, sparks: 30, xp: 20 },
+  { id: "win", title: "\u041F\u043E\u0431\u0435\u0434\u0438\u0442\u044C \u0432 \u0431\u043E\u044E", goal: 1, sparks: 50, xp: 40 },
+  { id: "manifest", title: "\u041F\u0440\u043E\u044F\u0432\u0438\u0442\u044C \u0442\u0443\u043C\u0430\u043D", goal: 1, sparks: 30, xp: 20 },
+  { id: "dismantle", title: "\u0420\u0430\u0437\u043E\u0431\u0440\u0430\u0442\u044C \u043A\u043E\u043F\u0438\u044E \u043D\u0430 \u043F\u0438\u0433\u043C\u0435\u043D\u0442", goal: 1, sparks: 20, xp: 10 }
+];
+function accountXpForLevel(level) {
+  return Math.round(50 * Math.pow(Math.max(1, level), 1.4));
+}
+var ACHIEVEMENTS = [
+  { id: "first-win", title: "\u041F\u0435\u0440\u0432\u0430\u044F \u043F\u043E\u0431\u0435\u0434\u0430", metric: "wins", goal: 1, sparks: 50 },
+  { id: "wins-10", title: "10 \u043F\u043E\u0431\u0435\u0434", metric: "wins", goal: 10, sparks: 100 },
+  { id: "wins-50", title: "50 \u043F\u043E\u0431\u0435\u0434", metric: "wins", goal: 50, sparks: 300 },
+  { id: "merge-10", title: "10 \u0441\u043B\u0438\u044F\u043D\u0438\u0439", metric: "merges", goal: 10, sparks: 100 },
+  { id: "rank-3", title: "\u041F\u0435\u0440\u0432\u0430\u044F \u26053", metric: "maxRank", goal: 3, sparks: 150 },
+  { id: "rank-5", title: "\u041F\u044F\u0442\u044C \u0437\u0432\u0451\u0437\u0434", metric: "maxRank", goal: 5, sparks: 400 },
+  { id: "level-10", title: "5 \u043A\u0430\u0440\u0442\u043E\u0447\u0435\u043A 10 \u0443\u0440\u043E\u0432\u043D\u044F", metric: "maxLevel", goal: 5, sparks: 200 },
+  { id: "stages-6", title: "\u0413\u043B\u0430\u0432\u0430 1 \u043F\u0440\u043E\u0439\u0434\u0435\u043D\u0430", metric: "stagesDone", goal: 6, sparks: 300 },
+  { id: "series-2", title: "2 \u0441\u0435\u0440\u0438\u0438 \u0432 \u0430\u043B\u044C\u0431\u043E\u043C\u0435", metric: "seriesOwned", goal: 2, sparks: 150 },
+  { id: "series-4", title: "\u0412\u0441\u0435 \u0441\u0435\u0440\u0438\u0438 \u0432 \u0430\u043B\u044C\u0431\u043E\u043C\u0435", metric: "seriesOwned", goal: 4, sparks: 500 }
+];
+function statsWithProgress(stats, level, rank) {
+  const m = levelStatMul(level) * rankStatMul(rank);
+  return {
+    hp: Math.round(stats.hp * m),
+    atk: Math.round(stats.atk * m),
+    def: Math.round(stats.def * m),
+    spd: stats.spd,
+    crit: stats.crit,
+    res: stats.res
+  };
+}
+
+// server/quests.ts
+async function ensureAccountXp(store, playerId) {
+  const row = await store.get("SELECT level, xp FROM account_xp WHERE player_id = ?1", playerId);
+  if (row)
+    return row;
+  await store.run("INSERT OR IGNORE INTO account_xp (player_id, level, xp) VALUES (?1, 1, 0)", playerId);
+  return { level: 1, xp: 0 };
+}
+async function addAccountXp(store, playerId, gain) {
+  const cur = await ensureAccountXp(store, playerId);
+  let level = cur.level;
+  let xp = cur.xp + gain;
+  while (xp >= accountXpForLevel(level)) {
+    xp -= accountXpForLevel(level);
+    level += 1;
+  }
+  await store.run("UPDATE account_xp SET level = ?1, xp = ?2 WHERE player_id = ?3", level, xp, playerId);
+}
+async function questEvent(store, playerId, kind, count = 1) {
+  if (!DAILY_QUESTS.some((q) => q.id === kind))
+    return;
+  const day = dayKey();
+  const row = await store.get("SELECT progress FROM quest_days WHERE player_id = ?1 AND day = ?2", playerId, day);
+  const progress = row ? JSON.parse(row.progress) : {};
+  progress[kind] = (progress[kind] ?? 0) + count;
+  const json = JSON.stringify(progress);
+  if (row) {
+    await store.run("UPDATE quest_days SET progress = ?1 WHERE player_id = ?2 AND day = ?3", json, playerId, day);
+  } else {
+    await store.run("INSERT INTO quest_days (player_id, day, progress) VALUES (?1, ?2, ?3)", playerId, day, json);
+  }
+}
+async function questsView(store, playerId) {
+  const day = dayKey();
+  const row = await store.get("SELECT progress FROM quest_days WHERE player_id = ?1 AND day = ?2", playerId, day);
+  const progress = row ? JSON.parse(row.progress) : {};
+  const claims = await store.all("SELECT quest_id FROM quest_claims WHERE player_id = ?1 AND day = ?2", playerId, day);
+  const claimed = new Set(claims.map((c) => c.quest_id));
+  const account = await ensureAccountXp(store, playerId);
+  return {
+    day,
+    quests: DAILY_QUESTS.map((q) => ({
+      id: q.id,
+      title: q.title,
+      goal: q.goal,
+      progress: Math.min(progress[q.id] ?? 0, q.goal),
+      claimed: claimed.has(q.id),
+      sparks: q.sparks,
+      xp: q.xp
+    })),
+    account: { level: account.level, xp: account.xp, xpNext: accountXpForLevel(account.level) }
+  };
+}
+async function claimQuest(store, playerId, questId) {
+  const def = DAILY_QUESTS.find((q) => q.id === questId);
+  if (!def)
+    throw new ApiError(404, "\u0417\u0430\u0434\u0430\u043D\u0438\u0435 \u043D\u0435 \u043D\u0430\u0439\u0434\u0435\u043D\u043E");
+  const day = dayKey();
+  const view = await questsView(store, playerId);
+  const state = view.quests.find((q) => q.id === questId);
+  if (state.progress < def.goal)
+    throw new ApiError(400, "\u0417\u0430\u0434\u0430\u043D\u0438\u0435 \u0435\u0449\u0451 \u043D\u0435 \u0432\u044B\u043F\u043E\u043B\u043D\u0435\u043D\u043E");
+  if (state.claimed)
+    throw new ApiError(409, "\u041D\u0430\u0433\u0440\u0430\u0434\u0430 \u0443\u0436\u0435 \u0437\u0430\u0431\u0440\u0430\u043D\u0430");
+  await store.run("INSERT INTO quest_claims (player_id, day, quest_id) VALUES (?1, ?2, ?3)", playerId, day, questId);
+  await store.run("UPDATE players SET sparks = sparks + ?1 WHERE id = ?2", def.sparks, playerId);
+  await addAccountXp(store, playerId, def.xp);
+  const fresh = await store.get("SELECT sparks FROM players WHERE id = ?1", playerId);
+  return {
+    questId,
+    sparks: def.sparks,
+    xp: def.xp,
+    totalSparks: fresh?.sparks ?? 0,
+    account: (await questsView(store, playerId)).account
+  };
+}
+
+// content/cards.ts
+var RARITY_BASE = {
+  common: { hp: 900, atk: 90 },
+  rare: { hp: 1000, atk: 100 },
+  epic: { hp: 1150, atk: 115 },
+  legendary: { hp: 1300, atk: 130 },
+  mythic: { hp: 1500, atk: 150 }
+};
+var ROLE_MULT = {
+  guard: { hp: 1.4, atk: 0.7, def: 1.5, spd: 0.95, crit: 1, res: 1 },
+  striker: { hp: 0.9, atk: 1.25, def: 1, spd: 1, crit: 1, res: 1 },
+  support: { hp: 1.05, atk: 0.75, def: 1, spd: 1, crit: 1, res: 1 },
+  controller: { hp: 1, atk: 0.85, def: 1, spd: 1.15, crit: 1, res: 1 },
+  sniper: { hp: 0.95, atk: 1.1, def: 1, spd: 1, crit: 2, res: 1 },
+  summoner: { hp: 1.1, atk: 0.9, def: 1, spd: 1, crit: 1, res: 1 }
+};
+var DEF = 50;
+var SPD = 100;
+var CRIT = 10;
+var RES = 10;
+function statsFor(rarity, role) {
+  const base = RARITY_BASE[rarity];
+  const m = ROLE_MULT[role];
+  return {
+    hp: Math.round(base.hp * m.hp),
+    atk: Math.round(base.atk * m.atk),
+    def: Math.round(DEF * m.def),
+    spd: Math.round(SPD * m.spd),
+    crit: Math.round(CRIT * m.crit),
+    res: Math.round(RES * m.res)
+  };
+}
+var ROLE_OF = {
+  raiden: "striker",
+  yume: "striker",
+  fischl: "summoner",
+  sucrose: "support",
+  arle: "controller",
+  iris: "support",
+  clorinde: "striker",
+  dehya: "guard",
+  furina: "summoner",
+  ganyu: "sniper",
+  mona: "controller",
+  skirk: "striker",
+  yae: "summoner",
+  yelan: "controller",
+  blackswan: "controller",
+  feixiao: "striker",
+  astra: "support",
+  caesar: "guard",
+  ellen: "striker",
+  evelyn: "sniper",
+  sunbringer: "guard",
+  trigger: "sniper",
+  zhuyuan: "sniper",
+  asuna: "striker",
+  echidna: "controller",
+  emilia: "support",
+  gura: "striker",
+  makima: "controller",
+  marin: "support",
+  rem: "striker",
+  yoruichi: "sniper"
+};
+function skillFor(role) {
+  switch (role) {
+    case "guard":
+      return { name: "\u0421\u0442\u0435\u043D\u0430 \u043D\u043E\u0447\u0438", kind: "shield", power: 1.2, cost: 50 };
+    case "striker":
+      return { name: "\u0413\u0440\u043E\u0437\u043E\u0432\u043E\u0439 \u0443\u0434\u0430\u0440", kind: "damage", power: 1.8, cost: 50 };
+    case "support":
+      return { name: "\u041B\u0443\u043D\u043D\u044B\u0439 \u0441\u0432\u0435\u0442", kind: "heal", power: 1.3, cost: 50 };
+    case "controller":
+      return { name: "\u041E\u043A\u043E\u0432\u044B \u0442\u044C\u043C\u044B", kind: "taunt", power: 0, cost: 50 };
+    case "sniper":
+      return { name: "\u0422\u043E\u0447\u043D\u044B\u0439 \u0432\u044B\u0441\u0442\u0440\u0435\u043B", kind: "damage", power: 2.2, cost: 50 };
+    case "summoner":
+      return { name: "\u0417\u043E\u0432 \u043D\u043E\u0447\u0438", kind: "buff", power: 0.25, cost: 50 };
+  }
+}
+var CARD_DEFS = CARDS.map((card) => {
+  const role = ROLE_OF[card.heroine] ?? "striker";
+  return {
+    id: card.id,
+    cardId: card.id,
+    role,
+    stats: statsFor(card.rarity, role),
+    active: { id: `${card.id}-active`, ...skillFor(role) }
+  };
+});
+function getCardDef(cardId) {
+  return CARD_DEFS.find((d) => d.cardId === cardId);
 }
 
 // server/game-worker.ts
@@ -413,22 +637,61 @@ async function ownedAlbumIds(store, playerId) {
   const rows = await store.all("SELECT card_id, first_at FROM album WHERE player_id = ?1", playerId);
   return new Map(rows.map((r) => [r.card_id, r.first_at]));
 }
+var SOURCE_TITLES = {
+  chest: "\u0448\u043A\u0430\u0442\u0443\u043B\u043A\u0430",
+  night: "\u043D\u043E\u0447\u044C",
+  manifest: "\u043F\u0440\u043E\u044F\u0432\u043A\u0430",
+  test: "\u0442\u0435\u0441\u0442",
+  shop: "\u043C\u0430\u0433\u0430\u0437\u0438\u043D",
+  reward: "\u043D\u0430\u0433\u0440\u0430\u0434\u0430"
+};
 async function albumView(store, playerId) {
   const owned = await ownedAlbumIds(store, playerId);
   const instances = await instancesOf(store, playerId);
+  const albumRows = await store.all("SELECT card_id, source FROM album WHERE player_id = ?1", playerId);
+  const albumSource = new Map(albumRows.map((r) => [r.card_id, r.source]));
+  const progRows = await store.all("SELECT instance_id, level FROM card_progress WHERE player_id = ?1", playerId);
+  const levelOf = new Map(progRows.map((r) => [r.instance_id, r.level]));
+  const rankRows = await store.all("SELECT card_id, rank FROM card_ranks WHERE player_id = ?1", playerId);
+  const rankOfCard = new Map(rankRows.map((r) => [r.card_id, r.rank]));
   return {
     total: CARDS.length,
     owned: owned.size,
+    series: SERIES.map((s) => ({ id: s.id, title: s.title, accent: s.accent })),
     cards: CARDS.map((card) => {
       const mine = instances.filter((i) => i.card_id === card.id);
+      const sources = [...new Set(mine.map((i) => i.source))];
+      if (sources.length === 0) {
+        const s = albumSource.get(card.id);
+        if (s)
+          sources.push(s);
+      }
+      const firstAt = owned.get(card.id) ?? null;
+      const manifested = mine.some((i) => i.manifested === 1);
+      let status;
+      if (mine.length > 0)
+        status = manifested ? "registered" : "owned";
+      else if (firstAt !== null)
+        status = "known";
+      else
+        status = "unknown";
+      const series = HEROINE_BY_ID.get(card.heroine)?.series ?? null;
+      const base = cardData(card, status === "registered" || status === "owned" && manifested);
+      const visible = status !== "unknown";
       return {
-        ...cardData(card, mine.some((i) => i.manifested === 1)),
-        owned: owned.has(card.id),
-        firstAt: owned.get(card.id) ?? null,
+        ...base,
+        name: visible ? base.name : "???",
+        status,
+        sources: sources.map((s) => SOURCE_TITLES[s] ?? s),
+        firstAt,
         copies: mine.length,
         instanceIds: mine.map((i) => i.id),
-        manifested: mine.some((i) => i.manifested === 1),
-        unmanifestedIds: mine.filter((i) => i.manifested === 0).map((i) => i.id)
+        manifested,
+        unmanifestedIds: mine.filter((i) => i.manifested === 0).map((i) => i.id),
+        role: ROLE_OF[card.heroine] ?? "striker",
+        series: visible ? series : null,
+        rank: rankOfCard.get(card.id) ?? 1,
+        level: mine.length > 0 ? Math.max(...mine.map((i) => levelOf.get(i.id) ?? 1)) : null
       };
     })
   };
@@ -572,6 +835,7 @@ function sampleUnique(pool, count, weightOf) {
   return out;
 }
 async function openChest(store, player, kind, authMode) {
+  await questEvent(store, player.id, "chest");
   if (kind === "stars") {
     throw new ApiError(400, "\u041E\u043F\u043B\u0430\u0442\u0430 Stars \u0435\u0449\u0451 \u043D\u0435 \u043F\u043E\u0434\u043A\u043B\u044E\u0447\u0435\u043D\u0430 \u043A \u0431\u043E\u0442\u0443");
   }
@@ -626,7 +890,7 @@ async function pickFromOffer(store, player, offerId, cardId) {
   } else {
     instanceId = crypto.randomUUID();
     await store.run("INSERT INTO instances (id, player_id, card_id, manifested, acquired_at, source) VALUES (?1, ?2, ?3, 0, ?4, 'chest')", instanceId, player.id, cardId, Date.now());
-    await store.run("INSERT OR IGNORE INTO album (player_id, card_id, first_at) VALUES (?1, ?2, ?3)", player.id, cardId, Date.now());
+    await store.run("INSERT OR IGNORE INTO album (player_id, card_id, first_at, source) VALUES (?1, ?2, ?3, ?4)", player.id, cardId, Date.now(), "chest");
     await log(store, player.id, "card", 0, cardId);
   }
   const fresh = await getPlayer(store, player.id);
@@ -652,6 +916,7 @@ async function manifestCard(store, player, instanceId) {
   await store.run("UPDATE instances SET manifested = 1 WHERE id = ?1", instanceId);
   await addSparks(store, player.id, ECONOMY.manifestSparks);
   await log(store, player.id, "manifest", ECONOMY.manifestSparks, card.id);
+  await questEvent(store, player.id, "manifest");
   const fresh = await getPlayer(store, player.id);
   return {
     already: false,
@@ -827,103 +1092,9 @@ async function dismantle(store, player, instanceId) {
   await store.run("DELETE FROM instances WHERE id = ?1", instanceId);
   await addPigment(store, player.id, pigment);
   await log(store, player.id, "pigment", pigment, `\u0440\u0430\u0437\u0431\u043E\u0440 ${card.id}`);
+  await questEvent(store, player.id, "dismantle");
   const fresh = await getPlayer(store, player.id);
   return { pigment, pigmentTotal: fresh.pigment };
-}
-
-// content/cards.ts
-var RARITY_BASE = {
-  common: { hp: 900, atk: 90 },
-  rare: { hp: 1000, atk: 100 },
-  epic: { hp: 1150, atk: 115 },
-  legendary: { hp: 1300, atk: 130 },
-  mythic: { hp: 1500, atk: 150 }
-};
-var ROLE_MULT = {
-  guard: { hp: 1.4, atk: 0.7, def: 1.5, spd: 0.95, crit: 1, res: 1 },
-  striker: { hp: 0.9, atk: 1.25, def: 1, spd: 1, crit: 1, res: 1 },
-  support: { hp: 1.05, atk: 0.75, def: 1, spd: 1, crit: 1, res: 1 },
-  controller: { hp: 1, atk: 0.85, def: 1, spd: 1.15, crit: 1, res: 1 },
-  sniper: { hp: 0.95, atk: 1.1, def: 1, spd: 1, crit: 2, res: 1 },
-  summoner: { hp: 1.1, atk: 0.9, def: 1, spd: 1, crit: 1, res: 1 }
-};
-var DEF = 50;
-var SPD = 100;
-var CRIT = 10;
-var RES = 10;
-function statsFor(rarity, role) {
-  const base = RARITY_BASE[rarity];
-  const m = ROLE_MULT[role];
-  return {
-    hp: Math.round(base.hp * m.hp),
-    atk: Math.round(base.atk * m.atk),
-    def: Math.round(DEF * m.def),
-    spd: Math.round(SPD * m.spd),
-    crit: Math.round(CRIT * m.crit),
-    res: Math.round(RES * m.res)
-  };
-}
-var ROLE_OF = {
-  raiden: "striker",
-  yume: "striker",
-  fischl: "summoner",
-  sucrose: "support",
-  arle: "controller",
-  iris: "support",
-  clorinde: "striker",
-  dehya: "guard",
-  furina: "summoner",
-  ganyu: "sniper",
-  mona: "controller",
-  skirk: "striker",
-  yae: "summoner",
-  yelan: "controller",
-  blackswan: "controller",
-  feixiao: "striker",
-  astra: "support",
-  caesar: "guard",
-  ellen: "striker",
-  evelyn: "sniper",
-  sunbringer: "guard",
-  trigger: "sniper",
-  zhuyuan: "sniper",
-  asuna: "striker",
-  echidna: "controller",
-  emilia: "support",
-  gura: "striker",
-  makima: "controller",
-  marin: "support",
-  rem: "striker",
-  yoruichi: "sniper"
-};
-function skillFor(role) {
-  switch (role) {
-    case "guard":
-      return { name: "\u0421\u0442\u0435\u043D\u0430 \u043D\u043E\u0447\u0438", kind: "shield", power: 1.2, cost: 50 };
-    case "striker":
-      return { name: "\u0413\u0440\u043E\u0437\u043E\u0432\u043E\u0439 \u0443\u0434\u0430\u0440", kind: "damage", power: 1.8, cost: 50 };
-    case "support":
-      return { name: "\u041B\u0443\u043D\u043D\u044B\u0439 \u0441\u0432\u0435\u0442", kind: "heal", power: 1.3, cost: 50 };
-    case "controller":
-      return { name: "\u041E\u043A\u043E\u0432\u044B \u0442\u044C\u043C\u044B", kind: "taunt", power: 0, cost: 50 };
-    case "sniper":
-      return { name: "\u0422\u043E\u0447\u043D\u044B\u0439 \u0432\u044B\u0441\u0442\u0440\u0435\u043B", kind: "damage", power: 2.2, cost: 50 };
-    case "summoner":
-      return { name: "\u0417\u043E\u0432 \u043D\u043E\u0447\u0438", kind: "buff", power: 0.25, cost: 50 };
-  }
-}
-var CARD_DEFS = CARDS.map((card) => {
-  const role = ROLE_OF[card.heroine] ?? "striker";
-  return {
-    id: card.id,
-    cardId: card.id,
-    role,
-    stats: statsFor(card.rarity, role),
-    active: { id: `${card.id}-active`, ...skillFor(role) }
-  };
-});
-function getCardDef(cardId) {
-  return CARD_DEFS.find((d) => d.cardId === cardId);
 }
 
 // content/enemies.ts
@@ -1035,8 +1206,53 @@ function rngNext(state) {
   state.rngState = t >>> 0;
   return state.rngState / 4294967296;
 }
+var SYN_ROLE2_ATK = 0.08;
+var SYN_ROLE3_ATK = 0.15;
+var SYN_ROLE3_HP = 0.05;
+var SYN_SERIES3_ATK = 0.1;
+var SYN_TAGS2_HP = 0.05;
+function synergyStatsMul(members) {
+  let atk = 1;
+  let hp = 1;
+  const byRole = new Map;
+  for (const m of members)
+    byRole.set(m.role, (byRole.get(m.role) ?? 0) + 1);
+  for (const n of byRole.values()) {
+    if (n >= 3) {
+      atk += SYN_ROLE3_ATK;
+      hp += SYN_ROLE3_HP;
+    } else if (n === 2) {
+      atk += SYN_ROLE2_ATK;
+    }
+  }
+  const bySeries = new Map;
+  for (const m of members)
+    bySeries.set(m.series, (bySeries.get(m.series) ?? 0) + 1);
+  for (const n of bySeries.values()) {
+    if (n >= 3)
+      atk += SYN_SERIES3_ATK;
+  }
+  for (let i = 0;i < members.length; i++) {
+    for (let j = i + 1;j < members.length; j++) {
+      const shared = members[i].tags.filter((t) => members[j].tags.includes(t)).length;
+      if (shared >= 2)
+        hp += SYN_TAGS2_HP;
+    }
+  }
+  return { atk, hp };
+}
 function startBattle(cfg) {
-  const all = [...cfg.team, ...cfg.enemies];
+  const syn = cfg.synergy ?? { atk: 1, hp: 1 };
+  const scaled = (stats, side) => {
+    if (side !== "team")
+      return stats;
+    return {
+      ...stats,
+      hp: Math.round(stats.hp * syn.hp),
+      atk: Math.round(stats.atk * syn.atk)
+    };
+  };
+  const all = [...cfg.team, ...cfg.enemies].map((u) => u.side === "team" ? { ...u, stats: scaled(u.stats, "team") } : u);
   const specs = {};
   for (const spec of all)
     specs[spec.uid] = spec;
@@ -1237,6 +1453,170 @@ function applyAction(state, action) {
   return { state, events };
 }
 
+// server/progression.ts
+async function addBattleXp(store, playerId, instanceIds, chapter) {
+  const gain = xpPerWin(chapter);
+  for (const instanceId of instanceIds) {
+    const inst = await store.get("SELECT card_id FROM instances WHERE id = ?1 AND player_id = ?2", instanceId, playerId);
+    if (!inst)
+      continue;
+    const row = await store.get("SELECT level, xp FROM card_progress WHERE instance_id = ?1", instanceId);
+    let level = row?.level ?? 1;
+    let xp = (row?.xp ?? 0) + gain;
+    while (level < MAX_LEVEL && xp >= xpForLevel(level)) {
+      xp -= xpForLevel(level);
+      level += 1;
+    }
+    if (level >= MAX_LEVEL)
+      xp = 0;
+    await store.run(`INSERT INTO card_progress (player_id, instance_id, card_id, level, xp) VALUES (?1, ?2, ?3, ?4, ?5)
+       ON CONFLICT(instance_id) DO UPDATE SET level = excluded.level, xp = excluded.xp`, playerId, instanceId, inst.card_id, level, xp);
+  }
+}
+async function rankOf(store, playerId, cardId) {
+  const row = await store.get(`SELECT cp.rank AS rank FROM card_ranks cp
+     WHERE cp.player_id = ?1 AND cp.card_id = ?2`, playerId, cardId);
+  return row?.rank ?? 1;
+}
+async function mergeCard(store, playerId, cardId) {
+  const rank = await rankOf(store, playerId, cardId);
+  if (rank >= MAX_RANK)
+    throw new ApiError(400, "\u041C\u0430\u043A\u0441\u0438\u043C\u0430\u043B\u044C\u043D\u044B\u0439 \u0440\u0430\u043D\u0433 \u2014 \u043F\u044F\u0442\u044C \u0437\u0432\u0451\u0437\u0434");
+  const need = COPIES_FOR_RANK[rank + 1];
+  if (!need)
+    throw new ApiError(400, "\u041D\u0435\u0432\u0435\u0440\u043D\u044B\u0439 \u0440\u0430\u043D\u0433");
+  const rows = await store.all("SELECT id, manifested FROM instances WHERE player_id = ?1 AND card_id = ?2 ORDER BY acquired_at ASC", playerId, cardId);
+  if (rows.length === 0)
+    throw new ApiError(404, "\u041A\u0430\u0440\u0442\u043E\u0447\u043A\u0430 \u043D\u0435 \u043D\u0430\u0439\u0434\u0435\u043D\u0430");
+  if (rows.length < need) {
+    throw new ApiError(400, `\u041D\u0443\u0436\u043D\u043E ${need} \u043A\u043E\u043F\u0438\u0439, \u0435\u0441\u0442\u044C ${rows.length}`);
+  }
+  const keeper = rows[0];
+  const candidates = rows.slice(1).sort((a, b) => Number(a.manifested) - Number(b.manifested));
+  const spare = candidates.slice(0, need - 1);
+  const keepId = keeper.id;
+  for (const s of spare) {
+    await store.run("DELETE FROM card_progress WHERE instance_id = ?1", s.id);
+    await store.run("DELETE FROM instances WHERE id = ?1", s.id);
+  }
+  await store.run(`INSERT INTO card_ranks (player_id, card_id, rank) VALUES (?1, ?2, ?3)
+     ON CONFLICT(player_id, card_id) DO UPDATE SET rank = excluded.rank`, playerId, cardId, rank + 1);
+  return { cardId, rank: rank + 1, consumed: spare.map((s) => s.id), keptId: keepId };
+}
+async function progressListView(store, playerId) {
+  const instances = await store.all("SELECT id, card_id, acquired_at FROM instances WHERE player_id = ?1 ORDER BY acquired_at ASC", playerId);
+  const progRows = await store.all("SELECT instance_id, level, xp FROM card_progress WHERE player_id = ?1", playerId);
+  const prog = new Map(progRows.map((r) => [r.instance_id, r]));
+  const rankRows = await store.all("SELECT card_id, rank FROM card_ranks WHERE player_id = ?1", playerId);
+  const ranks = new Map(rankRows.map((r) => [r.card_id, r.rank]));
+  const copies = new Map;
+  for (const inst of instances)
+    copies.set(inst.card_id, (copies.get(inst.card_id) ?? 0) + 1);
+  const entries = [];
+  for (const inst of instances) {
+    const p = prog.get(inst.id);
+    const level = p?.level ?? 1;
+    const rank = ranks.get(inst.card_id) ?? 1;
+    entries.push({
+      cardId: inst.card_id,
+      instanceId: inst.id,
+      level,
+      xp: p?.xp ?? 0,
+      xpNext: level < MAX_LEVEL ? xpForLevel(level) : null,
+      rank,
+      copies: copies.get(inst.card_id) ?? 0,
+      copiesForNextRank: rank < MAX_RANK ? COPIES_FOR_RANK[rank + 1] : null
+    });
+  }
+  return { cards: entries };
+}
+
+// server/achievements.ts
+async function bump(store, playerId, metric, add = 1) {
+  await store.run(`INSERT INTO achievement_counters (player_id, metric, value) VALUES (?1, ?2, ?3)
+     ON CONFLICT(player_id, metric) DO UPDATE SET value = value + excluded.value`, playerId, metric, add);
+}
+async function setMax(store, playerId, metric, value) {
+  await store.run(`INSERT INTO achievement_counters (player_id, metric, value) VALUES (?1, ?2, ?3)
+     ON CONFLICT(player_id, metric) DO UPDATE SET value = MAX(value, excluded.value)`, playerId, metric, value);
+}
+async function refreshSnapshot(store, playerId) {
+  const maxRank = await store.get("SELECT COALESCE(MAX(rank), 1) AS v FROM card_ranks WHERE player_id = ?1", playerId);
+  if (maxRank)
+    await setMax(store, playerId, "maxRank", maxRank.v);
+  const maxLevel = await store.get("SELECT COUNT(*) AS v FROM card_progress WHERE player_id = ?1 AND level >= 10", playerId);
+  if (maxLevel)
+    await setMax(store, playerId, "maxLevel", maxLevel.v);
+  const stages = await store.get("SELECT COUNT(DISTINCT stage_id) AS v FROM battle_results WHERE player_id = ?1 AND win = 1", playerId);
+  if (stages)
+    await setMax(store, playerId, "stagesDone", stages.v);
+  const series = await store.get(`SELECT COUNT(DISTINCT h.series) AS v FROM album a
+     JOIN cards_meta c ON c.id = a.card_id JOIN heroines_meta h ON h.id = c.heroine
+     WHERE a.player_id = ?1`, playerId);
+  if (series)
+    await setMax(store, playerId, "seriesOwned", series.v);
+}
+async function achievementEvent(store, playerId, kind) {
+  if (kind === "win")
+    await bump(store, playerId, "wins");
+  if (kind === "merge")
+    await bump(store, playerId, "merges");
+  await refreshSnapshot(store, playerId);
+}
+async function achievementsView(store, playerId) {
+  await refreshSnapshot(store, playerId);
+  const counters = await store.all("SELECT metric, value FROM achievement_counters WHERE player_id = ?1", playerId);
+  const values = new Map(counters.map((c) => [c.metric, c.value]));
+  const claims = await store.all("SELECT achievement_id FROM achievement_claims WHERE player_id = ?1", playerId);
+  const claimed = new Set(claims.map((c) => c.achievement_id));
+  const list = ACHIEVEMENTS.map((def) => ({
+    id: def.id,
+    title: def.title,
+    metric: def.metric,
+    goal: def.goal,
+    progress: Math.min(values.get(def.metric) ?? 0, def.goal),
+    claimed: claimed.has(def.id),
+    sparks: def.sparks
+  }));
+  return { list, done: list.filter((a) => a.claimed).length };
+}
+async function claimAchievement(store, playerId, id) {
+  const def = ACHIEVEMENTS.find((a) => a.id === id);
+  if (!def)
+    throw new ApiError404;
+  const view = await achievementsView(store, playerId);
+  const state = view.list.find((a) => a.id === id);
+  if (state.claimed)
+    throw new ApiError409;
+  if (state.progress < def.goal)
+    throw new ApiError400;
+  await store.run("INSERT INTO achievement_claims (player_id, achievement_id, at) VALUES (?1, ?2, ?3)", playerId, id, Date.now());
+  await addSparks(store, playerId, def.sparks);
+  const fresh = await store.get("SELECT sparks FROM players WHERE id = ?1", playerId);
+  return { id, sparks: def.sparks, totalSparks: fresh?.sparks ?? 0 };
+}
+
+class ApiError404 extends Error {
+  status = 404;
+  constructor() {
+    super("\u0414\u043E\u0441\u0442\u0438\u0436\u0435\u043D\u0438\u0435 \u043D\u0435 \u043D\u0430\u0439\u0434\u0435\u043D\u043E");
+  }
+}
+
+class ApiError409 extends Error {
+  status = 409;
+  constructor() {
+    super("\u041D\u0430\u0433\u0440\u0430\u0434\u0430 \u0443\u0436\u0435 \u0437\u0430\u0431\u0440\u0430\u043D\u0430");
+  }
+}
+
+class ApiError400 extends Error {
+  status = 400;
+  constructor() {
+    super("\u0414\u043E\u0441\u0442\u0438\u0436\u0435\u043D\u0438\u0435 \u0435\u0449\u0451 \u043D\u0435 \u0432\u044B\u043F\u043E\u043B\u043D\u0435\u043D\u043E");
+  }
+}
+
 // server/battle-worker.ts
 var MAX_TEAM = 3;
 var FIRST_SEED = 1e6;
@@ -1270,20 +1650,41 @@ async function setTeam(store, playerId, instanceIds) {
      ON CONFLICT(player_id) DO UPDATE SET slots = excluded.slots`, playerId, JSON.stringify(slots));
   return { slots };
 }
-function heroSpec(instanceId, cardId, i) {
+async function heroSpec(store, playerId, instanceId, cardId, i) {
   const def = getCardDef(cardId);
   if (!def)
     throw new ApiError(400, `\u041D\u0435\u0442 \u0441\u0442\u0430\u0442\u043E\u0432 \u0434\u043B\u044F \u043A\u0430\u0440\u0442\u043E\u0447\u043A\u0438 ${cardId}`);
   const card = CARD_BY_ID.get(cardId);
+  const [prog, rank] = await Promise.all([
+    store.get("SELECT level FROM card_progress WHERE instance_id = ?1", instanceId).then((r) => r?.level ?? 1),
+    rankOf(store, playerId, cardId)
+  ]);
   return {
     uid: `h${i}`,
     name: card?.name ?? def.id,
     side: "team",
     kind: "hero",
-    stats: def.stats,
+    stats: statsWithProgress(def.stats, prog, rank),
     basic: { id: `${def.id}-basic`, name: "\u0411\u0430\u0437\u043E\u0432\u0430\u044F \u0430\u0442\u0430\u043A\u0430", kind: "damage", power: 1, cost: 0 },
     active: { ...def.active, cost: 50 }
   };
+}
+function synergyFor(store, instanceIds, owned) {
+  const members = [];
+  for (const id of instanceIds) {
+    const cardId = owned.get(id);
+    if (!cardId)
+      continue;
+    const card = CARD_BY_ID.get(cardId);
+    if (!card)
+      continue;
+    members.push({ role: ROLE_OF[card.heroine] ?? "striker", series: card.heroine ? seriesOf(card.heroine) : "", tags: card.tags });
+  }
+  return synergyStatsMul(members);
+}
+function seriesOf(heroineId) {
+  const h = HEROINE_BY_ID.get(heroineId);
+  return h?.series ?? "";
 }
 function freshSeed(playerId) {
   let h = FIRST_SEED;
@@ -1291,28 +1692,44 @@ function freshSeed(playerId) {
     h = Math.imul(h ^ playerId.charCodeAt(i), 2654435761) >>> 0;
   return (h ^ Date.now()) >>> 0 || FIRST_SEED;
 }
+async function strongestInstances(store, playerId) {
+  const rows = await store.all(`SELECT i.id FROM instances i
+     LEFT JOIN card_progress cp ON cp.instance_id = i.id
+     LEFT JOIN card_ranks cr ON cr.player_id = i.player_id AND cr.card_id = i.card_id
+     WHERE i.player_id = ?1
+     ORDER BY COALESCE(cr.rank, 1) DESC, COALESCE(cp.level, 1) DESC, i.acquired_at ASC
+     LIMIT ${MAX_TEAM}`, playerId);
+  return rows.map((r) => r.id);
+}
 async function startBattleApi(store, playerId, stageId) {
   const stage = getStage(stageId);
   if (!stage)
     throw new ApiError(404, "\u042D\u0442\u0430\u043F \u043D\u0435 \u043D\u0430\u0439\u0434\u0435\u043D");
   const team = await getTeam(store, playerId);
-  const instanceIds = team.slots.filter((s) => !!s);
-  if (instanceIds.length === 0)
-    throw new ApiError(400, "\u0421\u043D\u0430\u0447\u0430\u043B\u0430 \u0441\u043E\u0431\u0435\u0440\u0438 \u043E\u0442\u0440\u044F\u0434");
+  let instanceIds = team.slots.filter((s) => !!s);
+  let defaultTeam = false;
+  if (instanceIds.length === 0) {
+    instanceIds = await strongestInstances(store, playerId);
+    if (instanceIds.length === 0)
+      throw new ApiError(400, "\u0421\u043D\u0430\u0447\u0430\u043B\u0430 \u0441\u043E\u0431\u0435\u0440\u0438 \u043E\u0442\u0440\u044F\u0434");
+    defaultTeam = true;
+  }
   const rows = await store.all(`SELECT id, card_id FROM instances WHERE player_id = ?1`, playerId);
   const owned = new Map(rows.map((r) => [r.id, r.card_id]));
-  const heroes = instanceIds.map((id, i) => {
+  const heroes = await Promise.all(instanceIds.map(async (id, i) => {
     const cardId = owned.get(id);
     if (!cardId)
       throw new ApiError(403, "\u041A\u0430\u0440\u0442\u043E\u0447\u043A\u0430 \u043D\u0435 \u0432 \u0438\u043D\u0432\u0435\u043D\u0442\u0430\u0440\u0435");
-    return heroSpec(id, cardId, i);
-  });
+    return heroSpec(store, playerId, id, cardId, i);
+  }));
   const seed = freshSeed(playerId);
-  const state = startBattle({ seed, team: heroes, enemies: enemySpecsFor(stage) });
+  await questEvent(store, playerId, "battle");
+  const synergy = synergyFor(store, instanceIds, owned);
+  const state = startBattle({ seed, team: heroes, enemies: enemySpecsFor(stage), synergy });
   const battleId = `b-${seed.toString(36)}-${Date.now().toString(36)}`;
   await store.run(`INSERT INTO battle_states (battle_id, player_id, stage_id, state, seq, status, created_at)
      VALUES (?1, ?2, ?3, ?4, 0, 'active', ?5)`, battleId, playerId, stageId, JSON.stringify(state), Date.now());
-  return { battleId, state, stageId };
+  return { battleId, state, stageId, defaultTeam };
 }
 async function battleView(store, playerId, battleId) {
   const row = await store.get("SELECT * FROM battle_states WHERE battle_id = ?1", battleId);
@@ -1331,6 +1748,8 @@ async function battleAction(store, playerId, battleId, action) {
     throw new ApiError(404, "\u0411\u043E\u0439 \u043D\u0435 \u043D\u0430\u0439\u0434\u0435\u043D");
   if (row.status !== "active")
     throw new ApiError(409, "\u0411\u043E\u0439 \u0443\u0436\u0435 \u0437\u0430\u0432\u0435\u0440\u0448\u0451\u043D");
+  const teamRow = await store.get("SELECT slots FROM teams WHERE player_id = ?1", playerId);
+  const battleInstanceIds = (teamRow ? JSON.parse(teamRow.slots) : []).filter((s) => !!s);
   const state = JSON.parse(row.state);
   let events;
   try {
@@ -1351,6 +1770,14 @@ async function battleAction(store, playerId, battleId, action) {
         await store.run("UPDATE players SET sparks = sparks + ?1 WHERE id = ?2", stage.reward, playerId);
         rewards = { sparks: stage.reward };
       }
+      const survivors = battleInstanceIds.filter((id, i) => {
+        const u = state.units.find((x) => x.uid === `h${i}`);
+        return u?.alive;
+      });
+      if (survivors.length > 0)
+        await addBattleXp(store, playerId, survivors, stage.chapter);
+      await questEvent(store, playerId, "win");
+      await achievementEvent(store, playerId, "win");
       await store.run(`INSERT INTO battle_results (battle_id, player_id, stage_id, win, rewards, at)
          VALUES (?1, ?2, ?3, 1, ?4, ?5)
          ON CONFLICT(battle_id) DO NOTHING`, battleId, playerId, stage.id, JSON.stringify(rewards ?? { sparks: 0 }), Date.now());
@@ -1382,13 +1809,147 @@ async function chaptersView(store, playerId) {
     }))
   };
 }
+async function synergiesView(store, playerId) {
+  const team = await getTeam(store, playerId);
+  const instanceIds = team.slots.filter((s) => !!s);
+  const rows = await store.all("SELECT id, card_id FROM instances WHERE player_id = ?1", playerId);
+  const owned = new Map(rows.map((r) => [r.id, r.card_id]));
+  const members = [];
+  const synMembers = [];
+  for (const id of instanceIds) {
+    const cardId = owned.get(id);
+    if (!cardId)
+      continue;
+    const card = CARD_BY_ID.get(cardId);
+    if (!card)
+      continue;
+    const role = ROLE_OF[card.heroine] ?? "striker";
+    members.push({ instanceId: id, cardId, name: card.name, role });
+    synMembers.push({ role, series: HEROINE_BY_ID.get(card.heroine)?.series ?? "", tags: card.tags });
+  }
+  const mul = synergyStatsMul(synMembers);
+  const lines = [];
+  const byRole = new Map;
+  for (const m of synMembers)
+    byRole.set(m.role, (byRole.get(m.role) ?? 0) + 1);
+  for (const [role, n] of byRole) {
+    if (n >= 3)
+      lines.push(`3 \xD7 ${ROLE_TITLES[role]}: +15% \u0430\u0442\u0430\u043A\u0430, +5% \u0437\u0434\u043E\u0440\u043E\u0432\u044C\u0435`);
+    else if (n === 2)
+      lines.push(`2 \xD7 ${ROLE_TITLES[role]}: +8% \u0430\u0442\u0430\u043A\u0430`);
+  }
+  const bySeries = new Map;
+  for (const m of synMembers)
+    bySeries.set(m.series, (bySeries.get(m.series) ?? 0) + 1);
+  for (const [series, n] of bySeries) {
+    if (n >= 3 && series)
+      lines.push(`3 \u043A\u0430\u0440\u0442\u044B \u0441\u0435\u0440\u0438\u0438 ${series}: +10% \u0430\u0442\u0430\u043A\u0430`);
+  }
+  return { members, atk: mul.atk, hp: mul.hp, lines };
+}
+var ROLE_TITLES = {
+  guard: "\u0441\u0442\u0440\u0430\u0436",
+  striker: "\u0443\u0434\u0430\u0440",
+  support: "\u043F\u043E\u0434\u0434\u0435\u0440\u0436\u043A\u0430",
+  controller: "\u043A\u043E\u043D\u0442\u0440\u043E\u043B\u044C",
+  sniper: "\u0441\u043D\u0430\u0439\u043F\u0435\u0440",
+  summoner: "\u043F\u0440\u0438\u0437\u044B\u0432"
+};
+
+// server/memory-game.ts
+var MEMORY_GAMES_PER_DAY = 3;
+var MS_PER_MOON = 400;
+var MOON_COUNT = 4;
+function mulberry322(seed) {
+  let a = seed >>> 0;
+  return () => {
+    a = a + 1831565813 >>> 0;
+    let t = Math.imul(a ^ a >>> 15, 1 | a);
+    t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t;
+    return ((t ^ t >>> 14) >>> 0) / 4294967296;
+  };
+}
+function seedFor(day, playerId, gameNo) {
+  const str = `${day}:${playerId}:${gameNo}`;
+  let h = 2654435769;
+  for (let i = 0;i < str.length; i++)
+    h = Math.imul(h ^ str.charCodeAt(i), 2654435761) >>> 0;
+  return h >>> 0 || 2654435769;
+}
+function moonsForGame(gameNo) {
+  return Math.min(10, 6 + 2 * (gameNo - 1));
+}
+function sequenceFor(day, playerId, gameNo) {
+  const rnd = mulberry322(seedFor(day, playerId, gameNo));
+  const len = moonsForGame(gameNo);
+  const seq = [];
+  for (let i = 0;i < len; i++)
+    seq.push(1 + Math.floor(rnd() * MOON_COUNT));
+  return seq;
+}
+function seqHash(seq) {
+  let h = 2166136261;
+  for (const n of seq)
+    h = Math.imul(h ^ n, 2654435761) >>> 0;
+  return h.toString(36);
+}
+async function gamesToday(store, playerId, day) {
+  return store.all("SELECT game_no, seq, started_at, status FROM memory_days WHERE player_id = ?1 AND day = ?2 ORDER BY game_no", playerId, day);
+}
+async function memoryStart(store, playerId, now = Date.now()) {
+  const day = dayKey();
+  const rows = await gamesToday(store, playerId, day);
+  if (rows.length >= MEMORY_GAMES_PER_DAY) {
+    throw new ApiError(409, "\u041B\u0438\u043C\u0438\u0442 \u0438\u0433\u0440 \u043D\u0430 \u0441\u0435\u0433\u043E\u0434\u043D\u044F \u0438\u0441\u0447\u0435\u0440\u043F\u0430\u043D");
+  }
+  const gameNo = rows.length + 1;
+  const seq = sequenceFor(day, playerId, gameNo);
+  await store.run("INSERT INTO memory_days (player_id, day, game_no, seq, started_at, status, score) VALUES (?1, ?2, ?3, ?4, ?5, 'active', 0)", playerId, day, gameNo, JSON.stringify(seq), now);
+  return {
+    day,
+    gameNo,
+    moons: seq,
+    hash: seqHash(seq),
+    gamesLeft: MEMORY_GAMES_PER_DAY - gameNo
+  };
+}
+async function memoryFinish(store, playerId, gameNo, input, now = Date.now()) {
+  if (!Number.isInteger(gameNo) || gameNo < 1 || gameNo > MEMORY_GAMES_PER_DAY) {
+    throw new ApiError(400, "\u041D\u0435\u043A\u043E\u0440\u0440\u0435\u043A\u0442\u043D\u044B\u0439 \u043D\u043E\u043C\u0435\u0440 \u0438\u0433\u0440\u044B");
+  }
+  if (!Array.isArray(input) || input.some((n) => !Number.isInteger(n) || n < 1 || n > MOON_COUNT)) {
+    throw new ApiError(400, "\u041D\u0435\u043A\u043E\u0440\u0440\u0435\u043A\u0442\u043D\u0430\u044F \u043F\u043E\u0441\u043B\u0435\u0434\u043E\u0432\u0430\u0442\u0435\u043B\u044C\u043D\u043E\u0441\u0442\u044C");
+  }
+  const day = dayKey();
+  const row = await store.get("SELECT game_no, seq, started_at, status FROM memory_days WHERE player_id = ?1 AND day = ?2 AND game_no = ?3", playerId, day, gameNo);
+  if (!row)
+    throw new ApiError(404, "\u0418\u0433\u0440\u0430 \u043D\u0435 \u043D\u0430\u0439\u0434\u0435\u043D\u0430 \u2014 \u0441\u043D\u0430\u0447\u0430\u043B\u0430 start");
+  if (row.status !== "active")
+    throw new ApiError(409, "\u0418\u0433\u0440\u0430 \u0443\u0436\u0435 \u0437\u0430\u0432\u0435\u0440\u0448\u0435\u043D\u0430");
+  const seq = JSON.parse(row.seq);
+  const elapsed = now - row.started_at;
+  if (elapsed < seq.length * MS_PER_MOON) {
+    throw new ApiError(400, "\u0421\u043B\u0438\u0448\u043A\u043E\u043C \u0431\u044B\u0441\u0442\u0440\u043E \u2014 \u0442\u0430\u043A \u043F\u043E\u0432\u0442\u043E\u0440\u0438\u0442\u044C \u043D\u0435\u0432\u043E\u0437\u043C\u043E\u0436\u043D\u043E");
+  }
+  const correct = input.length === seq.length && seq.every((n, i) => input[i] === n);
+  const score = correct ? seq.length * 10 : 0;
+  const sparks = correct ? Math.min(40, 10 + 2 * seq.length) : 0;
+  await store.run("UPDATE memory_days SET status = 'done', score = ?1 WHERE player_id = ?2 AND day = ?3 AND game_no = ?4", score, playerId, day, gameNo);
+  if (sparks > 0)
+    await addSparks(store, playerId, sparks);
+  const player = await store.get("SELECT sparks FROM players WHERE id = ?1", playerId);
+  const gamesLeft = MEMORY_GAMES_PER_DAY - (await gamesToday(store, playerId, day)).length;
+  return { correct, score, sparks, totalSparks: player?.sparks ?? 0, gamesLeft };
+}
 
 // server/d1-store.ts
+var CARDS_SQL = CARDS.map((c) => `('${c.id}','${c.heroine}')`).join(",");
+var HEROINES_SQL = [...HEROINE_BY_ID.values()].map((h) => `('${h.id}','${h.series}')`).join(",");
 var STATEMENTS = [
   `CREATE TABLE IF NOT EXISTS players (id TEXT PRIMARY KEY, name TEXT NOT NULL DEFAULT '\u0413\u043E\u0441\u0442\u044C', username TEXT, photo TEXT, sparks INTEGER NOT NULL DEFAULT 0, pigment INTEGER NOT NULL DEFAULT 0, created_at INTEGER NOT NULL, last_seal TEXT, pity_epic INTEGER NOT NULL DEFAULT 0, pity_legend INTEGER NOT NULL DEFAULT 0, pity_mythic INTEGER NOT NULL DEFAULT 0, chests INTEGER NOT NULL DEFAULT 0)`,
   `CREATE TABLE IF NOT EXISTS instances (id TEXT PRIMARY KEY, player_id TEXT NOT NULL, card_id TEXT NOT NULL, manifested INTEGER NOT NULL DEFAULT 0, acquired_at INTEGER NOT NULL, source TEXT NOT NULL DEFAULT 'chest')`,
   `CREATE INDEX IF NOT EXISTS idx_inst_player ON instances(player_id)`,
-  `CREATE TABLE IF NOT EXISTS album (player_id TEXT NOT NULL, card_id TEXT NOT NULL, first_at INTEGER NOT NULL, PRIMARY KEY (player_id, card_id))`,
+  `CREATE TABLE IF NOT EXISTS album (player_id TEXT NOT NULL, card_id TEXT NOT NULL, first_at INTEGER NOT NULL, source TEXT, PRIMARY KEY (player_id, card_id))`,
   `CREATE TABLE IF NOT EXISTS offers (id TEXT PRIMARY KEY, player_id TEXT NOT NULL, kind TEXT NOT NULL, cards TEXT NOT NULL, created_at INTEGER NOT NULL, used INTEGER NOT NULL DEFAULT 0)`,
   `CREATE INDEX IF NOT EXISTS idx_offers_player ON offers(player_id, used)`,
   `CREATE TABLE IF NOT EXISTS nights (id TEXT PRIMARY KEY, player_id TEXT NOT NULL, day TEXT NOT NULL, theme_id TEXT NOT NULL, cards TEXT NOT NULL, hits INTEGER NOT NULL, score INTEGER NOT NULL, best INTEGER NOT NULL DEFAULT 0, published_at INTEGER NOT NULL)`,
@@ -1399,7 +1960,18 @@ var STATEMENTS = [
   `CREATE TABLE IF NOT EXISTS battle_states (battle_id TEXT PRIMARY KEY, player_id TEXT NOT NULL, stage_id TEXT NOT NULL, state TEXT NOT NULL, seq INTEGER NOT NULL DEFAULT 0, status TEXT NOT NULL DEFAULT 'active', created_at INTEGER NOT NULL)`,
   `CREATE INDEX IF NOT EXISTS idx_battles_player ON battle_states(player_id, status)`,
   `CREATE TABLE IF NOT EXISTS battle_results (battle_id TEXT PRIMARY KEY, player_id TEXT NOT NULL, stage_id TEXT NOT NULL, win INTEGER NOT NULL, rewards TEXT NOT NULL, at INTEGER NOT NULL)`,
-  `CREATE INDEX IF NOT EXISTS idx_results_stage ON battle_results(player_id, stage_id)`
+  `CREATE INDEX IF NOT EXISTS idx_results_stage ON battle_results(player_id, stage_id)`,
+  `CREATE TABLE IF NOT EXISTS card_progress (instance_id TEXT PRIMARY KEY, player_id TEXT NOT NULL, card_id TEXT NOT NULL, level INTEGER NOT NULL DEFAULT 1, xp INTEGER NOT NULL DEFAULT 0)`,
+  `CREATE INDEX IF NOT EXISTS idx_card_progress_player ON card_progress(player_id)`,
+  `CREATE TABLE IF NOT EXISTS card_ranks (player_id TEXT NOT NULL, card_id TEXT NOT NULL, rank INTEGER NOT NULL DEFAULT 1, PRIMARY KEY (player_id, card_id))`,
+  `CREATE TABLE IF NOT EXISTS quest_days (player_id TEXT NOT NULL, day TEXT NOT NULL, progress TEXT NOT NULL DEFAULT '{}', PRIMARY KEY (player_id, day))`,
+  `CREATE TABLE IF NOT EXISTS quest_claims (player_id TEXT NOT NULL, day TEXT NOT NULL, quest_id TEXT NOT NULL, PRIMARY KEY (player_id, day, quest_id))`,
+  `CREATE TABLE IF NOT EXISTS account_xp (player_id TEXT PRIMARY KEY, level INTEGER NOT NULL DEFAULT 1, xp INTEGER NOT NULL DEFAULT 0)`,
+  `CREATE TABLE IF NOT EXISTS achievement_counters (player_id TEXT NOT NULL, metric TEXT NOT NULL, value INTEGER NOT NULL DEFAULT 0, PRIMARY KEY (player_id, metric))`,
+  `CREATE TABLE IF NOT EXISTS achievement_claims (player_id TEXT NOT NULL, achievement_id TEXT NOT NULL, at INTEGER NOT NULL, PRIMARY KEY (player_id, achievement_id))`,
+  `CREATE TABLE IF NOT EXISTS cards_meta (id TEXT PRIMARY KEY, heroine TEXT NOT NULL)`,
+  `CREATE TABLE IF NOT EXISTS heroines_meta (id TEXT PRIMARY KEY, series TEXT NOT NULL)`,
+  `CREATE TABLE IF NOT EXISTS memory_days (player_id TEXT NOT NULL, day TEXT NOT NULL, game_no INTEGER NOT NULL, seq TEXT NOT NULL, started_at INTEGER NOT NULL, status TEXT NOT NULL DEFAULT 'active', score INTEGER NOT NULL DEFAULT 0, PRIMARY KEY (player_id, day, game_no))`
 ];
 
 class D1Store {
@@ -1410,8 +1982,9 @@ class D1Store {
   }
   ensure() {
     if (!this.ready) {
-      this.ready = this.d1.batch(STATEMENTS.map((sql) => this.d1.prepare(sql))).then(() => {
-        return;
+      this.ready = this.d1.batch(STATEMENTS.map((sql) => this.d1.prepare(sql))).then(async () => {
+        await this.d1.prepare(`INSERT OR IGNORE INTO cards_meta (id, heroine) SELECT * FROM (VALUES ${CARDS_SQL})`).bind().run();
+        await this.d1.prepare(`INSERT OR IGNORE INTO heroines_meta (id, series) SELECT * FROM (VALUES ${HEROINES_SQL})`).bind().run();
       });
     }
     return this.ready;
@@ -1587,6 +2160,8 @@ var worker_default = {
       }
       if (path === "/api/chapters" && method === "GET")
         return json(await chaptersView(store, player.id));
+      if (path === "/api/synergies" && method === "GET")
+        return json(await synergiesView(store, player.id));
       if (path === "/api/battle/start" && method === "POST") {
         const body = await readJson(req);
         if (!body.stageId)
@@ -1649,6 +2224,41 @@ var worker_default = {
           return json({ error: "\u041D\u0443\u0436\u0435\u043D instanceId" }, 400);
         return json(await dismantle(store, player, body.instanceId));
       }
+      if (path === "/api/cards/merge" && method === "POST") {
+        const body = await readJson(req);
+        if (!body.cardId)
+          return json({ error: "\u041D\u0443\u0436\u0435\u043D cardId" }, 400);
+        const result = await mergeCard(store, player.id, body.cardId);
+        await achievementEvent(store, player.id, "merge");
+        return json(result);
+      }
+      if (path === "/api/cards/progress" && method === "GET") {
+        return json(await progressListView(store, player.id));
+      }
+      if (path === "/api/quests" && method === "GET")
+        return json(await questsView(store, player.id));
+      if (path === "/api/quests/claim" && method === "POST") {
+        const body = await readJson(req);
+        if (!body.questId)
+          return json({ error: "\u041D\u0443\u0436\u0435\u043D questId" }, 400);
+        return json(await claimQuest(store, player.id, body.questId));
+      }
+      if (path === "/api/achievements" && method === "GET")
+        return json(await achievementsView(store, player.id));
+      if (path === "/api/achievements/claim" && method === "POST") {
+        const body = await readJson(req);
+        if (!body.id)
+          return json({ error: "\u041D\u0443\u0436\u0435\u043D id" }, 400);
+        return json(await claimAchievement(store, player.id, body.id));
+      }
+      if (path === "/api/memory/start" && method === "POST")
+        return json(await memoryStart(store, player.id));
+      if (path === "/api/memory/finish" && method === "POST") {
+        const body = await readJson(req);
+        if (!body.gameNo)
+          return json({ error: "\u041D\u0443\u0436\u0435\u043D gameNo" }, 400);
+        return json(await memoryFinish(store, player.id, body.gameNo, body.seq));
+      }
       if (path === "/api/dev/reset" && method === "POST") {
         if (authMode === "telegram")
           return json({ error: "\u0422\u043E\u043B\u044C\u043A\u043E \u0432 \u043B\u043E\u043A\u0430\u043B\u044C\u043D\u043E\u043C \u0440\u0435\u0436\u0438\u043C\u0435" }, 403);
@@ -1662,6 +2272,10 @@ var worker_default = {
         return err;
       if (err instanceof ApiError)
         return json({ error: err.message }, err.status);
+      const status = err?.status;
+      if (typeof status === "number" && status >= 400 && status < 500 && err instanceof Error) {
+        return json({ error: err.message }, status);
+      }
       console.error("[api]", method, path, err);
       return json({ error: "\u0412\u043D\u0443\u0442\u0440\u0435\u043D\u043D\u044F\u044F \u043E\u0448\u0438\u0431\u043A\u0430" }, 500);
     }

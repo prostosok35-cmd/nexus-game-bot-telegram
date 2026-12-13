@@ -350,6 +350,169 @@ function ManifestOverlay({
 
 type Overlay = { kind: "offer" } | { kind: "manifest"; instanceId: string; card: CardInfo } | null;
 
+interface QuestRow {
+  id: string;
+  title: string;
+  goal: number;
+  progress: number;
+  claimed: boolean;
+  sparks: number;
+}
+
+interface AchieveRow {
+  id: string;
+  title: string;
+  goal: number;
+  progress: number;
+  claimed: boolean;
+  sparks: number;
+}
+
+function QuestsPanel({ reload }: { reload: () => void }) {
+  const [quests, setQuests] = useState<QuestRow[] | null>(null);
+  const [busy, setBusy] = useState(false);
+
+  useEffect(() => {
+    api
+      .get<{ quests: QuestRow[] }>("/api/quests")
+      .then((r) => setQuests(r.quests))
+      .catch(() => setQuests([]));
+  }, []);
+
+  const claim = async (id: string) => {
+    if (busy) return;
+    setBusy(true);
+    try {
+      const r = await api.post<{ sparks: number }>("/api/quests/claim", { questId: id });
+      haptic("success");
+      toast(`+${r.sparks} искр`, "good");
+      reload();
+      api
+        .get<{ quests: QuestRow[] }>("/api/quests")
+        .then((x) => setQuests(x.quests))
+        .catch(() => {});
+    } catch (e) {
+      toast(String((e as Error).message ?? e), "error");
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  if (!quests || quests.every((q) => q.claimed)) return null;
+  return (
+    <div className="pity">
+      <span className="eyebrow">Задания дня</span>
+      {quests.map((q) => {
+        const pct = Math.min(100, Math.round((q.progress / q.goal) * 100));
+        const ready = q.progress >= q.goal && !q.claimed;
+        return (
+          <div className="row-between quest-row" key={q.id}>
+            <span style={{ color: q.claimed ? "var(--muted-2)" : "var(--text)" }}>
+              {q.title}
+              {!q.claimed && (
+                <i className="muted" style={{ marginLeft: 6, fontStyle: "normal", fontSize: 11 }}>
+                  {q.progress}/{q.goal}
+                </i>
+              )}
+            </span>
+            {q.claimed ? (
+              <span className="muted">
+                <Icon name="check" />
+              </span>
+            ) : ready ? (
+              <button className="quest-claim" disabled={busy} onClick={() => claim(q.id)}>
+                +{q.sparks}
+              </button>
+            ) : (
+              <span className="muted" style={{ fontSize: 11 }}>
+                <Icon name="spark" /> {q.sparks}
+              </span>
+            )}
+          </div>
+        );
+      })}
+    </div>
+  );
+}
+
+function AchievementsPanel({ reload }: { reload: () => void }) {
+  const [open, setOpen] = useState(false);
+  const [list, setList] = useState<AchieveRow[] | null>(null);
+  const [busy, setBusy] = useState(false);
+
+  useEffect(() => {
+    if (!open || list) return;
+    api
+      .get<{ list: AchieveRow[] }>("/api/achievements")
+      .then((r) => setList(r.list))
+      .catch(() => setList([]));
+  }, [open, list]);
+
+  const claim = async (id: string) => {
+    if (busy) return;
+    setBusy(true);
+    try {
+      const r = await api.post<{ sparks: number }>("/api/achievements/claim", { id });
+      haptic("success");
+      toast(`+${r.sparks} искр`, "good");
+      setList(null);
+      reload();
+    } catch (e) {
+      toast(String((e as Error).message ?? e), "error");
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  if (!open) {
+    return (
+      <button className="linkish achievements-toggle" onClick={() => setOpen(true)}>
+        Достижения
+      </button>
+    );
+  }
+  return (
+    <div className="pity">
+      <div className="row-between">
+        <span className="eyebrow">Достижения</span>
+        <button className="linkish" onClick={() => setOpen(false)}>
+          свернуть
+        </button>
+      </div>
+      {!list && <span className="muted">Открывается…</span>}
+      {list?.map((a) => {
+        const pct = Math.min(100, Math.round((a.progress / a.goal) * 100));
+        const ready = a.progress >= a.goal && !a.claimed;
+        return (
+          <div className="achieve-row" key={a.id}>
+            <div className="row-between">
+              <span style={{ color: a.claimed ? "var(--muted-2)" : "var(--text)" }}>{a.title}</span>
+              {a.claimed ? (
+                <span className="muted">
+                  <Icon name="check" />
+                </span>
+              ) : ready ? (
+                <button className="quest-claim" disabled={busy} onClick={() => claim(a.id)}>
+                  +{a.sparks}
+                </button>
+              ) : (
+                <span className="muted" style={{ fontSize: 11 }}>
+                  <Icon name="spark" /> {a.sparks}
+                </span>
+              )}
+            </div>
+            {!a.claimed && (
+              <div className="pity-track">
+                <i style={{ width: `${pct}%` }} />
+              </div>
+            )}
+          </div>
+        );
+      })}
+    </div>
+  );
+}
+
 interface MetaLite {
   heroines: Record<string, string>;
   rarities: Record<string, { title: string; chance: number }>;
@@ -542,6 +705,9 @@ export function HomeScreen({ state, reload }: { state: StateView; reload: () => 
           <b style={{ color: "var(--gold-2)" }}>{state.featured.name}</b>
         </div>
       </div>
+
+      <QuestsPanel reload={reload} />
+      <AchievementsPanel reload={reload} />
 
       <div className="pity">
         <div className="row-between">

@@ -107,14 +107,35 @@ export interface BattleStartResult {
   battleId: string;
   state: EngineState;
   stageId: string;
+  defaultTeam?: boolean;
+}
+
+// Команда по умолчанию (задача 2.8): если игрок не собирал отряд, берём
+// сильнейших по рангу/уровню, не сохраняя выбор.
+async function strongestInstances(store: D1Store, playerId: string): Promise<string[]> {
+  const rows = await store.all<{ id: string }>(
+    `SELECT i.id FROM instances i
+     LEFT JOIN card_progress cp ON cp.instance_id = i.id
+     LEFT JOIN card_ranks cr ON cr.player_id = i.player_id AND cr.card_id = i.card_id
+     WHERE i.player_id = ?1
+     ORDER BY COALESCE(cr.rank, 1) DESC, COALESCE(cp.level, 1) DESC, i.acquired_at ASC
+     LIMIT ${MAX_TEAM}`,
+    playerId,
+  );
+  return rows.map((r) => r.id);
 }
 
 export async function startBattleApi(store: D1Store, playerId: string, stageId: string): Promise<BattleStartResult> {
   const stage = getStage(stageId);
   if (!stage) throw new ApiError(404, "Этап не найден");
   const team = await getTeam(store, playerId);
-  const instanceIds = team.slots.filter((s): s is string => !!s);
-  if (instanceIds.length === 0) throw new ApiError(400, "Сначала собери отряд");
+  let instanceIds = team.slots.filter((s): s is string => !!s);
+  let defaultTeam = false;
+  if (instanceIds.length === 0) {
+    instanceIds = await strongestInstances(store, playerId);
+    if (instanceIds.length === 0) throw new ApiError(400, "Сначала собери отряд");
+    defaultTeam = true;
+  }
 
   const rows = await store.all<{ id: string; card_id: string }>(
     `SELECT id, card_id FROM instances WHERE player_id = ?1`,
@@ -143,7 +164,7 @@ export async function startBattleApi(store: D1Store, playerId: string, stageId: 
     JSON.stringify(state),
     Date.now(),
   );
-  return { battleId, state, stageId };
+  return { battleId, state, stageId, defaultTeam };
 }
 
 export interface BattleView {
