@@ -831,6 +831,558 @@ async function dismantle(store, player, instanceId) {
   return { pigment, pigmentTotal: fresh.pigment };
 }
 
+// content/cards.ts
+var RARITY_BASE = {
+  common: { hp: 900, atk: 90 },
+  rare: { hp: 1000, atk: 100 },
+  epic: { hp: 1150, atk: 115 },
+  legendary: { hp: 1300, atk: 130 },
+  mythic: { hp: 1500, atk: 150 }
+};
+var ROLE_MULT = {
+  guard: { hp: 1.4, atk: 0.7, def: 1.5, spd: 0.95, crit: 1, res: 1 },
+  striker: { hp: 0.9, atk: 1.25, def: 1, spd: 1, crit: 1, res: 1 },
+  support: { hp: 1.05, atk: 0.75, def: 1, spd: 1, crit: 1, res: 1 },
+  controller: { hp: 1, atk: 0.85, def: 1, spd: 1.15, crit: 1, res: 1 },
+  sniper: { hp: 0.95, atk: 1.1, def: 1, spd: 1, crit: 2, res: 1 },
+  summoner: { hp: 1.1, atk: 0.9, def: 1, spd: 1, crit: 1, res: 1 }
+};
+var DEF = 50;
+var SPD = 100;
+var CRIT = 10;
+var RES = 10;
+function statsFor(rarity, role) {
+  const base = RARITY_BASE[rarity];
+  const m = ROLE_MULT[role];
+  return {
+    hp: Math.round(base.hp * m.hp),
+    atk: Math.round(base.atk * m.atk),
+    def: Math.round(DEF * m.def),
+    spd: Math.round(SPD * m.spd),
+    crit: Math.round(CRIT * m.crit),
+    res: Math.round(RES * m.res)
+  };
+}
+var ROLE_OF = {
+  raiden: "striker",
+  yume: "striker",
+  fischl: "summoner",
+  sucrose: "support",
+  arle: "controller",
+  iris: "support",
+  clorinde: "striker",
+  dehya: "guard",
+  furina: "summoner",
+  ganyu: "sniper",
+  mona: "controller",
+  skirk: "striker",
+  yae: "summoner",
+  yelan: "controller",
+  blackswan: "controller",
+  feixiao: "striker",
+  astra: "support",
+  caesar: "guard",
+  ellen: "striker",
+  evelyn: "sniper",
+  sunbringer: "guard",
+  trigger: "sniper",
+  zhuyuan: "sniper",
+  asuna: "striker",
+  echidna: "controller",
+  emilia: "support",
+  gura: "striker",
+  makima: "controller",
+  marin: "support",
+  rem: "striker",
+  yoruichi: "sniper"
+};
+function skillFor(role) {
+  switch (role) {
+    case "guard":
+      return { name: "\u0421\u0442\u0435\u043D\u0430 \u043D\u043E\u0447\u0438", kind: "shield", power: 1.2, cost: 50 };
+    case "striker":
+      return { name: "\u0413\u0440\u043E\u0437\u043E\u0432\u043E\u0439 \u0443\u0434\u0430\u0440", kind: "damage", power: 1.8, cost: 50 };
+    case "support":
+      return { name: "\u041B\u0443\u043D\u043D\u044B\u0439 \u0441\u0432\u0435\u0442", kind: "heal", power: 1.3, cost: 50 };
+    case "controller":
+      return { name: "\u041E\u043A\u043E\u0432\u044B \u0442\u044C\u043C\u044B", kind: "taunt", power: 0, cost: 50 };
+    case "sniper":
+      return { name: "\u0422\u043E\u0447\u043D\u044B\u0439 \u0432\u044B\u0441\u0442\u0440\u0435\u043B", kind: "damage", power: 2.2, cost: 50 };
+    case "summoner":
+      return { name: "\u0417\u043E\u0432 \u043D\u043E\u0447\u0438", kind: "buff", power: 0.25, cost: 50 };
+  }
+}
+var CARD_DEFS = CARDS.map((card) => {
+  const role = ROLE_OF[card.heroine] ?? "striker";
+  return {
+    id: card.id,
+    cardId: card.id,
+    role,
+    stats: statsFor(card.rarity, role),
+    active: { id: `${card.id}-active`, ...skillFor(role) }
+  };
+});
+function getCardDef(cardId) {
+  return CARD_DEFS.find((d) => d.cardId === cardId);
+}
+
+// content/enemies.ts
+function skill(id, name, kind, power, cost) {
+  return { id, name, kind, power, cost };
+}
+var NORMAL = { hp: 700, atk: 85, def: 50, spd: 100, crit: 5, res: 10 };
+var NORMAL_STRONG = { hp: 850, atk: 90, def: 55, spd: 100, crit: 5, res: 10 };
+var NORMAL_TOUGH = { hp: 950, atk: 95, def: 55, spd: 100, crit: 5, res: 10 };
+function normal(id, name, stats) {
+  return {
+    id,
+    name,
+    kind: "normal",
+    stats,
+    basic: skill(`${id}-basic`, "\u0423\u0434\u0430\u0440 \u0442\u044C\u043C\u044B", "damage", 1, 0),
+    active: skill(`${id}-active`, "\u0420\u044B\u0432\u043E\u043A", "damage", 1.5, 50)
+  };
+}
+var ENEMY_DEFS = {
+  "e-shadow": normal("e-shadow", "\u0422\u0435\u043D\u044C \u043F\u0435\u0440\u0435\u0443\u043B\u043A\u0430", NORMAL),
+  "e-whisper": normal("e-whisper", "\u0428\u0451\u043F\u043E\u0442", NORMAL),
+  "e-echo": normal("e-echo", "\u042D\u0445\u043E", NORMAL_STRONG),
+  "e-moth": normal("e-moth", "\u041C\u043E\u0442\u044B\u043B\u0451\u043A", NORMAL_STRONG),
+  "e-lantern": normal("e-lantern", "\u0424\u043E\u043D\u0430\u0440\u0449\u0438\u043A", NORMAL_TOUGH),
+  "e-ash": normal("e-ash", "\u041F\u0435\u043F\u0435\u043B", NORMAL_TOUGH),
+  "e-bulwark": {
+    id: "e-bulwark",
+    name: "\u0421\u0442\u0440\u0430\u0436 \u0432\u0438\u0442\u0440\u0430\u0436\u0430",
+    kind: "guard",
+    stats: { hp: 1400, atk: 70, def: 90, spd: 90, crit: 0, res: 25 },
+    basic: skill("e-bulwark-basic", "\u0429\u0438\u0442-\u0432\u044B\u043F\u0430\u0434", "damage", 0.8, 0),
+    active: skill("e-bulwark-active", "\u0421\u0442\u0435\u043D\u0430", "shield", 1.2, 50)
+  },
+  "e-choir": {
+    id: "e-choir",
+    name: "\u0425\u043E\u0440 \u0431\u0435\u0437 \u0433\u043E\u043B\u043E\u0441\u0430",
+    kind: "support",
+    stats: { hp: 900, atk: 60, def: 50, spd: 105, crit: 0, res: 20 },
+    basic: skill("e-choir-basic", "\u0414\u0438\u0441\u0433\u0430\u0440\u043C\u043E\u043D\u0438\u044F", "damage", 0.8, 0),
+    active: skill("e-choir-active", "\u0413\u0438\u043C\u043D \u0442\u044C\u043C\u044B", "heal", 1.2, 50)
+  },
+  "e-faceless": {
+    id: "e-faceless",
+    name: "\u042D\u043B\u0438\u0442\u043D\u044B\u0439 \u0441\u0438\u043B\u0443\u044D\u0442",
+    kind: "elite",
+    stats: { hp: 2200, atk: 130, def: 70, spd: 110, crit: 15, res: 15 },
+    basic: skill("e-faceless-basic", "\u041A\u043B\u0438\u043D\u043E\u043A \u0431\u0435\u0437 \u043B\u0438\u0446\u0430", "damage", 1, 0),
+    active: skill("e-faceless-active", "\u041E\u0442\u0441\u0435\u0447\u0435\u043D\u0438\u0435", "damage", 1.8, 50)
+  },
+  "e-guest": {
+    id: "e-guest",
+    name: "\u0413\u043E\u0441\u0442\u044C \u0431\u0435\u0437 \u043B\u0438\u0446\u0430",
+    kind: "boss",
+    stats: { hp: 3200, atk: 135, def: 75, spd: 108, crit: 10, res: 20 },
+    basic: skill("e-guest-basic", "\u041F\u0440\u0438\u0433\u043B\u0430\u0448\u0435\u043D\u0438\u0435", "damage", 1, 0),
+    active: skill("e-guest-active", "\u0422\u0430\u043D\u0435\u0446 \u043C\u0430\u0441\u043E\u043A", "damage", 1.6, 50),
+    active2: skill("e-guest-active2", "\u041F\u043E\u0441\u043B\u0435\u0434\u043D\u0438\u0439 \u043A\u0430\u0434\u0440", "damage", 2.4, 50)
+  }
+};
+
+// content/chapters.ts
+var CHAPTERS = [
+  {
+    id: "ch1",
+    title: "\u0413\u043B\u0430\u0432\u0430 1. \u041D\u043E\u0447\u044C, \u043A\u043E\u0442\u043E\u0440\u0430\u044F \u0441\u043C\u043E\u0442\u0440\u0438\u0442",
+    stages: [
+      { id: "ch1-1", chapter: 1, index: 1, title: "\u041F\u0435\u0440\u0432\u044B\u0435 \u0442\u0435\u043D\u0438", enemyIds: ["e-shadow", "e-whisper"], reward: 50 },
+      { id: "ch1-2", chapter: 1, index: 2, title: "\u0428\u0451\u043F\u043E\u0442\u044B \u0432 \u043F\u043E\u0434\u0432\u043E\u0440\u043E\u0442\u043D\u044F\u0445", enemyIds: ["e-echo", "e-moth", "e-whisper"], reward: 60 },
+      { id: "ch1-3", chapter: 1, index: 3, title: "\u0421\u0442\u0440\u0430\u0436 \u0432\u0438\u0442\u0440\u0430\u0436\u0430", enemyIds: ["e-bulwark", "e-shadow", "e-echo"], reward: 70 },
+      { id: "ch1-4", chapter: 1, index: 4, title: "\u0425\u043E\u0440 \u0431\u0435\u0437 \u0433\u043E\u043B\u043E\u0441\u0430", enemyIds: ["e-choir", "e-moth", "e-lantern"], reward: 80 },
+      { id: "ch1-5", chapter: 1, index: 5, title: "\u042D\u043B\u0438\u0442\u043D\u044B\u0439 \u0441\u0438\u043B\u0443\u044D\u0442", enemyIds: ["e-faceless", "e-ash", "e-lantern"], reward: 90 },
+      { id: "ch1-6", chapter: 1, index: 6, title: "\u0413\u043E\u0441\u0442\u044C \u0431\u0435\u0437 \u043B\u0438\u0446\u0430", enemyIds: ["e-guest"], reward: 150 }
+    ]
+  }
+];
+function getStage(stageId) {
+  for (const ch of CHAPTERS) {
+    const stage = ch.stages.find((s) => s.id === stageId);
+    if (stage)
+      return stage;
+  }
+  return;
+}
+function enemySpecsFor(stage) {
+  const specs = [];
+  for (const id of stage.enemyIds) {
+    const def = ENEMY_DEFS[id];
+    if (!def)
+      throw new Error(`\u0412\u0440\u0430\u0433 \u043D\u0435 \u043D\u0430\u0439\u0434\u0435\u043D: ${id}`);
+    specs.push({ uid: id, name: def.name, side: "enemy", kind: def.kind, stats: def.stats, basic: def.basic, active: def.active, active2: def.active2 });
+  }
+  return specs;
+}
+
+// server/battle-engine.ts
+class BattleRuleError extends Error {
+}
+var START_ENERGY = 50;
+var ENERGY_PER_TURN = 25;
+var MAX_ENERGY = 100;
+var CRIT_MULT = 1.75;
+var BUFF_MULT = 1.25;
+var RES_DIVISOR = 200;
+function rngNext(state) {
+  let a = state.rngState + 1831565813 >>> 0;
+  let t = Math.imul(a ^ a >>> 15, 1 | a);
+  t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t;
+  state.rngState = t >>> 0;
+  return state.rngState / 4294967296;
+}
+function startBattle(cfg) {
+  const all = [...cfg.team, ...cfg.enemies];
+  const specs = {};
+  for (const spec of all)
+    specs[spec.uid] = spec;
+  const units = all.map((u) => ({
+    uid: u.uid,
+    side: u.side,
+    kind: u.kind,
+    name: u.name,
+    maxHp: u.stats.hp,
+    hp: u.stats.hp,
+    energy: START_ENERGY,
+    shield: 0,
+    tauntTurns: 0,
+    atkBuffTurns: 0,
+    alive: true,
+    phase: 1
+  }));
+  const order = [...all].sort((a, b) => b.stats.spd - a.stats.spd || (a.side === "team" ? -1 : 1) - (b.side === "team" ? -1 : 1) || (a.uid < b.uid ? -1 : 1)).map((u) => u.uid);
+  return {
+    seed: cfg.seed,
+    rngState: cfg.seed >>> 0,
+    turn: 0,
+    units,
+    specs,
+    order,
+    cursor: 0,
+    status: "active"
+  };
+}
+function unitOf(state, uid) {
+  const u = state.units.find((x) => x.uid === uid);
+  if (!u)
+    throw new BattleRuleError("\u042E\u043D\u0438\u0442 \u043D\u0435 \u043D\u0430\u0439\u0434\u0435\u043D");
+  return u;
+}
+function effectiveAtk(actor, spec) {
+  return Math.round(spec.stats.atk * (actor.atkBuffTurns > 0 ? BUFF_MULT : 1));
+}
+function pickFoeTarget(state, actor) {
+  const foes = state.units.filter((u) => u.side !== actor.side && u.alive);
+  if (foes.length === 0)
+    throw new BattleRuleError("\u041D\u0435\u0442 \u0436\u0438\u0432\u044B\u0445 \u0446\u0435\u043B\u0435\u0439");
+  const taunter = foes.find((u) => u.tauntTurns > 0);
+  if (taunter)
+    return taunter;
+  return [...foes].sort((a, b) => a.hp / a.maxHp - b.hp / b.maxHp)[0];
+}
+function resolveSkill(state, actor, spec, skill, target, events, isAbility) {
+  const needEnemy = skill.kind === "damage" || skill.kind === "taunt";
+  if (needEnemy && target.side === actor.side)
+    throw new BattleRuleError("\u042D\u0442\u0430 \u0441\u043F\u043E\u0441\u043E\u0431\u043D\u043E\u0441\u0442\u044C \u0431\u044C\u0451\u0442 \u043F\u043E \u0432\u0440\u0430\u0433\u0443");
+  if (!needEnemy && target.side !== actor.side)
+    throw new BattleRuleError("\u042D\u0442\u0430 \u0441\u043F\u043E\u0441\u043E\u0431\u043D\u043E\u0441\u0442\u044C \u2014 \u0434\u043B\u044F \u0441\u043E\u044E\u0437\u043D\u0438\u043A\u0430");
+  switch (skill.kind) {
+    case "damage": {
+      const buff = actor.atkBuffTurns > 0 ? BUFF_MULT : 1;
+      const atk = Math.round(spec.stats.atk * buff);
+      const targetSpec = state.specs[target.uid];
+      let amount = Math.max(1, Math.round(atk * skill.power * 100 / (100 + targetSpec.stats.def)));
+      if (isAbility)
+        amount = Math.max(1, Math.round(amount * (1 - targetSpec.stats.res / RES_DIVISOR)));
+      let crit = false;
+      if (rngNext(state) * 100 < spec.stats.crit) {
+        amount = Math.round(amount * CRIT_MULT);
+        crit = true;
+      }
+      applyDamage(state, target, amount, crit, events);
+      break;
+    }
+    case "heal": {
+      const amount = Math.round(effectiveAtk(actor, spec) * skill.power);
+      const healed = Math.min(amount, target.maxHp - target.hp);
+      target.hp += healed;
+      events.push({ t: "heal", uid: actor.uid, target: target.uid, amount: healed, text: `${actor.name} \u043B\u0435\u0447\u0438\u0442 ${target.name} \u043D\u0430 ${healed}` });
+      break;
+    }
+    case "shield": {
+      const amount = Math.round(effectiveAtk(actor, spec) * skill.power * 1.2);
+      target.shield += amount;
+      events.push({ t: "shield", uid: actor.uid, target: target.uid, amount, text: `${actor.name} \u0441\u0442\u0430\u0432\u0438\u0442 \u0449\u0438\u0442 ${amount} \u043D\u0430 ${target.name}` });
+      break;
+    }
+    case "taunt": {
+      target.tauntTurns = 2;
+      events.push({ t: "taunt", uid: actor.uid, target: target.uid, text: `${actor.name} \u043F\u0440\u043E\u0432\u043E\u0446\u0438\u0440\u0443\u0435\u0442 ${target.name}` });
+      break;
+    }
+    case "buff": {
+      target.atkBuffTurns = 2;
+      events.push({ t: "buff", uid: actor.uid, target: target.uid, amount: 25, text: `${actor.name} \u0443\u0441\u0438\u043B\u0438\u0432\u0430\u0435\u0442 ${target.name} (+25% \u0430\u0442\u0430\u043A\u0438)` });
+      break;
+    }
+  }
+}
+function applyDamage(state, target, amount, crit, events) {
+  let rest = amount;
+  if (target.shield > 0) {
+    const absorbed = Math.min(target.shield, rest);
+    target.shield -= absorbed;
+    rest -= absorbed;
+    events.push({ t: "shield", target: target.uid, amount: -absorbed, text: `\u0429\u0438\u0442 ${target.name} \u043F\u043E\u0433\u043B\u043E\u0449\u0430\u0435\u0442 ${absorbed}` });
+  }
+  if (rest > 0) {
+    target.hp = Math.max(0, target.hp - rest);
+    events.push({ t: "damage", target: target.uid, amount: rest, crit, text: `${target.name} \u043F\u043E\u043B\u0443\u0447\u0430\u0435\u0442 ${rest}` });
+  }
+  if (target.hp === 0 && target.alive) {
+    target.alive = false;
+    events.push({ t: "death", target: target.uid, text: `${target.name} \u0443\u0445\u043E\u0434\u0438\u0442 \u0432 \u0442\u0435\u043C\u043D\u043E\u0442\u0443` });
+  }
+}
+function endOfTurn(state, actor, events) {
+  state.turn += 1;
+  actor.energy = Math.min(MAX_ENERGY, actor.energy + ENERGY_PER_TURN);
+  if (actor.tauntTurns > 0)
+    actor.tauntTurns -= 1;
+  if (actor.atkBuffTurns > 0)
+    actor.atkBuffTurns -= 1;
+  for (const u of state.units) {
+    if (u.kind === "boss" && u.alive && u.phase === 1 && u.hp <= u.maxHp / 2) {
+      u.phase = 2;
+      events.push({ t: "phase", uid: u.uid, text: `${u.name} \u043F\u0435\u0440\u0435\u0445\u043E\u0434\u0438\u0442 \u0432\u043E \u0432\u0442\u043E\u0440\u0443\u044E \u0444\u0430\u0437\u0443` });
+    }
+  }
+  const enemiesAlive = state.units.some((u) => u.side === "enemy" && u.alive);
+  const teamAlive = state.units.some((u) => u.side === "team" && u.alive);
+  if (!enemiesAlive) {
+    state.status = "win";
+    events.push({ t: "end", text: "\u041F\u043E\u0431\u0435\u0434\u0430" });
+  } else if (!teamAlive) {
+    state.status = "lose";
+    events.push({ t: "end", text: "\u041F\u043E\u0440\u0430\u0436\u0435\u043D\u0438\u0435" });
+  }
+  advanceCursor(state);
+}
+function advanceCursor(state) {
+  if (state.status !== "active")
+    return;
+  for (let i = 0;i < state.order.length; i++) {
+    const next = (state.cursor + 1 + i) % state.order.length;
+    if (unitOf(state, state.order[next]).alive) {
+      state.cursor = next;
+      return;
+    }
+  }
+}
+function enemyTurn(state, events) {
+  const actor = unitOf(state, state.order[state.cursor]);
+  const spec = state.specs[actor.uid];
+  const skill = actor.phase === 2 && spec.active2 ? spec.active2 : spec.active;
+  if (skill.kind === "heal" && actor.energy >= skill.cost) {
+    const injured = state.units.filter((u) => u.side === actor.side && u.alive && u.hp < u.maxHp * 0.6).sort((a, b) => a.hp / a.maxHp - b.hp / b.maxHp)[0];
+    if (injured) {
+      resolveSkill(state, actor, spec, skill, injured, events, true);
+      endOfTurn(state, actor, events);
+      return;
+    }
+  }
+  const target = pickFoeTarget(state, actor);
+  if (actor.energy >= skill.cost && skill.kind === "damage") {
+    actor.energy -= skill.cost;
+    resolveSkill(state, actor, spec, skill, target, events, true);
+  } else {
+    resolveSkill(state, actor, spec, spec.basic, target, events, false);
+  }
+  endOfTurn(state, actor, events);
+}
+function applyAction(state, action) {
+  if (state.status !== "active")
+    throw new BattleRuleError("\u0411\u043E\u0439 \u0443\u0436\u0435 \u0437\u0430\u0432\u0435\u0440\u0448\u0451\u043D");
+  const events = [];
+  const actorUid = state.order[state.cursor];
+  const actor = unitOf(state, actorUid);
+  if (actor.side === "enemy") {
+    enemyTurn(state, events);
+    return { state, events };
+  }
+  const claimed = state.order[action.unitIdx];
+  if (claimed !== actorUid)
+    throw new BattleRuleError("\u0421\u0435\u0439\u0447\u0430\u0441 \u0445\u043E\u0434 \u0434\u0440\u0443\u0433\u043E\u0433\u043E \u044E\u043D\u0438\u0442\u0430");
+  const targetUid = state.order[action.targetIdx];
+  if (!targetUid)
+    throw new BattleRuleError("\u041D\u0435\u0432\u0435\u0440\u043D\u0430\u044F \u0446\u0435\u043B\u044C");
+  const target = unitOf(state, targetUid);
+  if (!target.alive)
+    throw new BattleRuleError("\u0426\u0435\u043B\u044C \u043C\u0435\u0440\u0442\u0432\u0430");
+  const spec = state.specs[actorUid];
+  if (action.type === "ability") {
+    const skill = actor.phase === 2 && spec.active2 ? spec.active2 : spec.active;
+    if (actor.energy < skill.cost)
+      throw new BattleRuleError("\u041D\u0435 \u0445\u0432\u0430\u0442\u0430\u0435\u0442 \u044D\u043D\u0435\u0440\u0433\u0438\u0438");
+    actor.energy -= skill.cost;
+    resolveSkill(state, actor, spec, skill, target, events, true);
+  } else {
+    resolveSkill(state, actor, spec, spec.basic, target, events, false);
+  }
+  endOfTurn(state, actor, events);
+  return { state, events };
+}
+
+// server/battle-worker.ts
+var MAX_TEAM = 3;
+var FIRST_SEED = 1e6;
+async function getTeam(store, playerId) {
+  const row = await store.get("SELECT slots FROM teams WHERE player_id = ?1", playerId);
+  const slots = row ? JSON.parse(row.slots) : [null, null, null];
+  while (slots.length < MAX_TEAM)
+    slots.push(null);
+  return { slots: slots.slice(0, MAX_TEAM) };
+}
+async function setTeam(store, playerId, instanceIds) {
+  if (!Array.isArray(instanceIds))
+    throw new ApiError(400, "\u041D\u0443\u0436\u0435\u043D \u043C\u0430\u0441\u0441\u0438\u0432 instanceIds");
+  if (instanceIds.length === 0 || instanceIds.length > MAX_TEAM) {
+    throw new ApiError(400, `\u041E\u0442\u0440\u044F\u0434 \u2014 \u043E\u0442 1 \u0434\u043E ${MAX_TEAM} \u043A\u0430\u0440\u0442\u043E\u0447\u0435\u043A`);
+  }
+  if (new Set(instanceIds).size !== instanceIds.length)
+    throw new ApiError(400, "\u0414\u0443\u0431\u043B\u0438\u043A\u0430\u0442\u044B \u0432 \u043E\u0442\u0440\u044F\u0434\u0435");
+  const rows = await store.all(`SELECT id, card_id FROM instances WHERE player_id = ?1`, playerId);
+  const owned = new Map(rows.map((r) => [r.id, r.card_id]));
+  for (const id of instanceIds) {
+    if (!owned.has(id))
+      throw new ApiError(403, "\u041A\u0430\u0440\u0442\u043E\u0447\u043A\u0430 \u043D\u0435 \u0432 \u0438\u043D\u0432\u0435\u043D\u0442\u0430\u0440\u0435");
+    if (!getCardDef(owned.get(id)))
+      throw new ApiError(400, "\u0423 \u043A\u0430\u0440\u0442\u043E\u0447\u043A\u0438 \u043D\u0435\u0442 \u0431\u043E\u0435\u0432\u044B\u0445 \u0441\u0442\u0430\u0442\u043E\u0432");
+  }
+  const slots = [...instanceIds];
+  while (slots.length < MAX_TEAM)
+    slots.push(null);
+  await store.run(`INSERT INTO teams (player_id, slots) VALUES (?1, ?2)
+     ON CONFLICT(player_id) DO UPDATE SET slots = excluded.slots`, playerId, JSON.stringify(slots));
+  return { slots };
+}
+function heroSpec(instanceId, cardId, i) {
+  const def = getCardDef(cardId);
+  if (!def)
+    throw new ApiError(400, `\u041D\u0435\u0442 \u0441\u0442\u0430\u0442\u043E\u0432 \u0434\u043B\u044F \u043A\u0430\u0440\u0442\u043E\u0447\u043A\u0438 ${cardId}`);
+  const card = CARD_BY_ID.get(cardId);
+  return {
+    uid: `h${i}`,
+    name: card?.name ?? def.id,
+    side: "team",
+    kind: "hero",
+    stats: def.stats,
+    basic: { id: `${def.id}-basic`, name: "\u0411\u0430\u0437\u043E\u0432\u0430\u044F \u0430\u0442\u0430\u043A\u0430", kind: "damage", power: 1, cost: 0 },
+    active: { ...def.active, cost: 50 }
+  };
+}
+function freshSeed(playerId) {
+  let h = FIRST_SEED;
+  for (let i = 0;i < playerId.length; i++)
+    h = Math.imul(h ^ playerId.charCodeAt(i), 2654435761) >>> 0;
+  return (h ^ Date.now()) >>> 0 || FIRST_SEED;
+}
+async function startBattleApi(store, playerId, stageId) {
+  const stage = getStage(stageId);
+  if (!stage)
+    throw new ApiError(404, "\u042D\u0442\u0430\u043F \u043D\u0435 \u043D\u0430\u0439\u0434\u0435\u043D");
+  const team = await getTeam(store, playerId);
+  const instanceIds = team.slots.filter((s) => !!s);
+  if (instanceIds.length === 0)
+    throw new ApiError(400, "\u0421\u043D\u0430\u0447\u0430\u043B\u0430 \u0441\u043E\u0431\u0435\u0440\u0438 \u043E\u0442\u0440\u044F\u0434");
+  const rows = await store.all(`SELECT id, card_id FROM instances WHERE player_id = ?1`, playerId);
+  const owned = new Map(rows.map((r) => [r.id, r.card_id]));
+  const heroes = instanceIds.map((id, i) => {
+    const cardId = owned.get(id);
+    if (!cardId)
+      throw new ApiError(403, "\u041A\u0430\u0440\u0442\u043E\u0447\u043A\u0430 \u043D\u0435 \u0432 \u0438\u043D\u0432\u0435\u043D\u0442\u0430\u0440\u0435");
+    return heroSpec(id, cardId, i);
+  });
+  const seed = freshSeed(playerId);
+  const state = startBattle({ seed, team: heroes, enemies: enemySpecsFor(stage) });
+  const battleId = `b-${seed.toString(36)}-${Date.now().toString(36)}`;
+  await store.run(`INSERT INTO battle_states (battle_id, player_id, stage_id, state, seq, status, created_at)
+     VALUES (?1, ?2, ?3, ?4, 0, 'active', ?5)`, battleId, playerId, stageId, JSON.stringify(state), Date.now());
+  return { battleId, state, stageId };
+}
+async function battleView(store, playerId, battleId) {
+  const row = await store.get("SELECT * FROM battle_states WHERE battle_id = ?1", battleId);
+  if (!row || row.player_id !== playerId)
+    throw new ApiError(404, "\u0411\u043E\u0439 \u043D\u0435 \u043D\u0430\u0439\u0434\u0435\u043D");
+  return {
+    battleId: row.battle_id,
+    stageId: row.stage_id,
+    status: row.status,
+    state: JSON.parse(row.state)
+  };
+}
+async function battleAction(store, playerId, battleId, action) {
+  const row = await store.get("SELECT * FROM battle_states WHERE battle_id = ?1", battleId);
+  if (!row || row.player_id !== playerId)
+    throw new ApiError(404, "\u0411\u043E\u0439 \u043D\u0435 \u043D\u0430\u0439\u0434\u0435\u043D");
+  if (row.status !== "active")
+    throw new ApiError(409, "\u0411\u043E\u0439 \u0443\u0436\u0435 \u0437\u0430\u0432\u0435\u0440\u0448\u0451\u043D");
+  const state = JSON.parse(row.state);
+  let events;
+  try {
+    const r = applyAction(state, action);
+    events = r.events;
+  } catch (err) {
+    if (err instanceof BattleRuleError)
+      throw new ApiError(400, err.message);
+    throw err;
+  }
+  const stage = getStage(row.stage_id);
+  let rewards;
+  const win = state.status === "win";
+  if (state.status !== "active") {
+    if (win) {
+      const cleared = await store.get("SELECT 1 AS x FROM battle_results WHERE player_id = ?1 AND stage_id = ?2 AND win = 1", playerId, stage.id);
+      if (!cleared) {
+        await store.run("UPDATE players SET sparks = sparks + ?1 WHERE id = ?2", stage.reward, playerId);
+        rewards = { sparks: stage.reward };
+      }
+      await store.run(`INSERT INTO battle_results (battle_id, player_id, stage_id, win, rewards, at)
+         VALUES (?1, ?2, ?3, 1, ?4, ?5)
+         ON CONFLICT(battle_id) DO NOTHING`, battleId, playerId, stage.id, JSON.stringify(rewards ?? { sparks: 0 }), Date.now());
+    }
+    await store.run("UPDATE battle_states SET state = ?1, seq = seq + 1, status = ?2 WHERE battle_id = ?3", JSON.stringify(state), state.status, battleId);
+    return { battleId, stageId: row.stage_id, status: state.status, state, events, rewards };
+  }
+  await store.run("UPDATE battle_states SET state = ?1, seq = seq + 1 WHERE battle_id = ?2", JSON.stringify(state), battleId);
+  return { battleId, stageId: row.stage_id, status: state.status, state, events };
+}
+async function chaptersView(store, playerId) {
+  const rows = await store.all("SELECT DISTINCT stage_id FROM battle_results WHERE player_id = ?1 AND win = 1", playerId);
+  const cleared = new Set(rows.map((r) => r.stage_id));
+  return {
+    chapters: CHAPTERS.map((ch) => ({
+      id: ch.id,
+      title: ch.title,
+      stages: ch.stages.map((s) => ({
+        id: s.id,
+        index: s.index,
+        title: s.title,
+        enemyKinds: s.enemyIds.map((id) => {
+          const spec = enemySpecsFor(s).find((e) => e.uid === id);
+          return spec?.kind ?? "normal";
+        }),
+        reward: s.reward,
+        cleared: cleared.has(s.id)
+      }))
+    }))
+  };
+}
+
 // server/d1-store.ts
 var STATEMENTS = [
   `CREATE TABLE IF NOT EXISTS players (id TEXT PRIMARY KEY, name TEXT NOT NULL DEFAULT '\u0413\u043E\u0441\u0442\u044C', username TEXT, photo TEXT, sparks INTEGER NOT NULL DEFAULT 0, pigment INTEGER NOT NULL DEFAULT 0, created_at INTEGER NOT NULL, last_seal TEXT, pity_epic INTEGER NOT NULL DEFAULT 0, pity_legend INTEGER NOT NULL DEFAULT 0, pity_mythic INTEGER NOT NULL DEFAULT 0, chests INTEGER NOT NULL DEFAULT 0)`,
@@ -842,7 +1394,12 @@ var STATEMENTS = [
   `CREATE TABLE IF NOT EXISTS nights (id TEXT PRIMARY KEY, player_id TEXT NOT NULL, day TEXT NOT NULL, theme_id TEXT NOT NULL, cards TEXT NOT NULL, hits INTEGER NOT NULL, score INTEGER NOT NULL, best INTEGER NOT NULL DEFAULT 0, published_at INTEGER NOT NULL)`,
   `CREATE UNIQUE INDEX IF NOT EXISTS idx_nights_day ON nights(player_id, day)`,
   `CREATE TABLE IF NOT EXISTS hall_seals (player_id TEXT NOT NULL, hall_id TEXT NOT NULL, day TEXT NOT NULL, at INTEGER NOT NULL, PRIMARY KEY (player_id, hall_id, day))`,
-  `CREATE TABLE IF NOT EXISTS log (id INTEGER PRIMARY KEY AUTOINCREMENT, player_id TEXT NOT NULL, kind TEXT NOT NULL, amount INTEGER NOT NULL DEFAULT 0, meta TEXT, at INTEGER NOT NULL)`
+  `CREATE TABLE IF NOT EXISTS log (id INTEGER PRIMARY KEY AUTOINCREMENT, player_id TEXT NOT NULL, kind TEXT NOT NULL, amount INTEGER NOT NULL DEFAULT 0, meta TEXT, at INTEGER NOT NULL)`,
+  `CREATE TABLE IF NOT EXISTS teams (player_id TEXT PRIMARY KEY, slots TEXT NOT NULL)`,
+  `CREATE TABLE IF NOT EXISTS battle_states (battle_id TEXT PRIMARY KEY, player_id TEXT NOT NULL, stage_id TEXT NOT NULL, state TEXT NOT NULL, seq INTEGER NOT NULL DEFAULT 0, status TEXT NOT NULL DEFAULT 'active', created_at INTEGER NOT NULL)`,
+  `CREATE INDEX IF NOT EXISTS idx_battles_player ON battle_states(player_id, status)`,
+  `CREATE TABLE IF NOT EXISTS battle_results (battle_id TEXT PRIMARY KEY, player_id TEXT NOT NULL, stage_id TEXT NOT NULL, win INTEGER NOT NULL, rewards TEXT NOT NULL, at INTEGER NOT NULL)`,
+  `CREATE INDEX IF NOT EXISTS idx_results_stage ON battle_results(player_id, stage_id)`
 ];
 
 class D1Store {
@@ -1022,6 +1579,37 @@ var worker_default = {
       });
       if (path === "/api/state" && method === "GET")
         return json(await stateView(store, player, authMode));
+      if (path === "/api/battle/team" && method === "GET")
+        return json(await getTeam(store, player.id));
+      if (path === "/api/battle/team" && method === "POST") {
+        const body = await readJson(req);
+        return json(await setTeam(store, player.id, body.instanceIds ?? []));
+      }
+      if (path === "/api/chapters" && method === "GET")
+        return json(await chaptersView(store, player.id));
+      if (path === "/api/battle/start" && method === "POST") {
+        const body = await readJson(req);
+        if (!body.stageId)
+          return json({ error: "\u041D\u0443\u0436\u0435\u043D stageId" }, 400);
+        return json(await startBattleApi(store, player.id, body.stageId));
+      }
+      if (path === "/api/battle/action" && method === "POST") {
+        const body = await readJson(req);
+        if (!body.battleId || !body.action)
+          return json({ error: "\u041D\u0443\u0436\u043D\u044B battleId \u0438 action" }, 400);
+        const type = body.action.type === "ability" ? "ability" : "basic";
+        return json(await battleAction(store, player.id, body.battleId, {
+          type,
+          unitIdx: Number(body.action.unitIdx ?? 0),
+          targetIdx: Number(body.action.targetIdx ?? 0)
+        }));
+      }
+      if (path === "/api/battle/view" && method === "GET") {
+        const battleId = url.searchParams.get("battleId") ?? "";
+        if (!battleId)
+          return json({ error: "\u041D\u0443\u0436\u0435\u043D battleId" }, 400);
+        return json(await battleView(store, player.id, battleId));
+      }
       if (path === "/api/album" && method === "GET")
         return json(await albumView(store, player.id));
       if (path === "/api/halls" && method === "GET")

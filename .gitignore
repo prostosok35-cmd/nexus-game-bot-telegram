@@ -1,6 +1,9 @@
 node_modules/
 data/
 .preview-tmp/
+.superpowers/
+.wrangler/
+wrangler.local.jsonc
 .cloud-attachments/
 *.log
 .DS_Store
