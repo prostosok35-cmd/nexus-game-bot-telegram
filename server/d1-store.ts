@@ -49,7 +49,7 @@ const STATEMENTS = [
   `CREATE TABLE IF NOT EXISTS players (id TEXT PRIMARY KEY, name TEXT NOT NULL DEFAULT 'Гость', username TEXT, photo TEXT, sparks INTEGER NOT NULL DEFAULT 0, pigment INTEGER NOT NULL DEFAULT 0, created_at INTEGER NOT NULL, last_seal TEXT, pity_epic INTEGER NOT NULL DEFAULT 0, pity_legend INTEGER NOT NULL DEFAULT 0, pity_mythic INTEGER NOT NULL DEFAULT 0, chests INTEGER NOT NULL DEFAULT 0)`,
   `CREATE TABLE IF NOT EXISTS instances (id TEXT PRIMARY KEY, player_id TEXT NOT NULL, card_id TEXT NOT NULL, manifested INTEGER NOT NULL DEFAULT 0, acquired_at INTEGER NOT NULL, source TEXT NOT NULL DEFAULT 'chest')`,
   `CREATE INDEX IF NOT EXISTS idx_inst_player ON instances(player_id)`,
-  `CREATE TABLE IF NOT EXISTS album (player_id TEXT NOT NULL, card_id TEXT NOT NULL, first_at INTEGER NOT NULL, PRIMARY KEY (player_id, card_id))`,
+  `CREATE TABLE IF NOT EXISTS album (player_id TEXT NOT NULL, card_id TEXT NOT NULL, first_at INTEGER NOT NULL, source TEXT, PRIMARY KEY (player_id, card_id))`,
   `CREATE TABLE IF NOT EXISTS offers (id TEXT PRIMARY KEY, player_id TEXT NOT NULL, kind TEXT NOT NULL, cards TEXT NOT NULL, created_at INTEGER NOT NULL, used INTEGER NOT NULL DEFAULT 0)`,
   `CREATE INDEX IF NOT EXISTS idx_offers_player ON offers(player_id, used)`,
   `CREATE TABLE IF NOT EXISTS nights (id TEXT PRIMARY KEY, player_id TEXT NOT NULL, day TEXT NOT NULL, theme_id TEXT NOT NULL, cards TEXT NOT NULL, hits INTEGER NOT NULL, score INTEGER NOT NULL, best INTEGER NOT NULL DEFAULT 0, published_at INTEGER NOT NULL)`,

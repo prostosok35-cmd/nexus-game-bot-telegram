@@ -6,6 +6,7 @@ import {
   ECONOMY,
   HALL_AUTHORS,
   HEROINES,
+  HEROINE_BY_ID,
   RARITIES,
   SERIES,
   SHOP,
@@ -22,6 +23,7 @@ import {
 } from "./content";
 import type { D1Store, InstanceRow, NightRow, OfferRow, Player } from "./d1-store";
 import { questEvent } from "./quests";
+import { ROLE_OF } from "../content/cards";
 
 export class ApiError extends Error {
   status: number;
@@ -171,23 +173,74 @@ async function ownedAlbumIds(store: D1Store, playerId: string): Promise<Map<stri
   return new Map(rows.map((r) => [r.card_id, r.first_at]));
 }
 
+export type AlbumStatus = "unknown" | "known" | "owned" | "registered";
+
+// Источник в человеческом виде (GDD 29: альбом помнит, откуда карточка).
+const SOURCE_TITLES: Record<string, string> = {
+  chest: "шкатулка",
+  night: "ночь",
+  manifest: "проявка",
+  test: "тест",
+  shop: "магазин",
+  reward: "награда",
+};
+
 export async function albumView(store: D1Store, playerId: string) {
   const owned = await ownedAlbumIds(store, playerId);
   const instances = await instancesOf(store, playerId);
+  const albumRows = await store.all<{ card_id: string; source: string | null }>(
+    "SELECT card_id, source FROM album WHERE player_id = ?1",
+    playerId,
+  );
+  const albumSource = new Map(albumRows.map((r) => [r.card_id, r.source]));
+  const progRows = await store.all<{ instance_id: string; level: number }>(
+    "SELECT instance_id, level FROM card_progress WHERE player_id = ?1",
+    playerId,
+  );
+  const levelOf = new Map(progRows.map((r) => [r.instance_id, r.level]));
+  const rankRows = await store.all<{ card_id: string; rank: number }>(
+    "SELECT card_id, rank FROM card_ranks WHERE player_id = ?1",
+    playerId,
+  );
+  const rankOfCard = new Map(rankRows.map((r) => [r.card_id, r.rank]));
 
   return {
     total: CARDS.length,
     owned: owned.size,
+    series: SERIES.map((s) => ({ id: s.id, title: s.title, accent: s.accent })),
     cards: CARDS.map((card) => {
       const mine = instances.filter((i) => i.card_id === card.id);
+      const sources = [...new Set(mine.map((i) => i.source))];
+      if (sources.length === 0) {
+        const s = albumSource.get(card.id);
+        if (s) sources.push(s);
+      }
+      const firstAt = owned.get(card.id) ?? null;
+      const manifested = mine.some((i) => i.manifested === 1);
+      // unknown — ни записи в альбоме, ни копий; known — известна (запись альбома
+      // без живых копий); owned — есть копия; registered — проявлена в зале ночи.
+      let status: AlbumStatus;
+      if (mine.length > 0) status = manifested ? "registered" : "owned";
+      else if (firstAt !== null) status = "known";
+      else status = "unknown";
+      const series = HEROINE_BY_ID.get(card.heroine)?.series ?? null;
+      const base = cardData(card, status === "registered" || (status === "owned" && manifested));
+      // Неизвестная карточка: имя и серия скрыты на сервере (силуэт рисует клиент).
+      const visible = status !== "unknown";
       return {
-        ...cardData(card, mine.some((i) => i.manifested === 1)),
-        owned: owned.has(card.id),
-        firstAt: owned.get(card.id) ?? null,
+        ...base,
+        name: visible ? base.name : "???",
+        status,
+        sources: sources.map((s) => SOURCE_TITLES[s] ?? s),
+        firstAt,
         copies: mine.length,
         instanceIds: mine.map((i) => i.id),
-        manifested: mine.some((i) => i.manifested === 1),
+        manifested,
         unmanifestedIds: mine.filter((i) => i.manifested === 0).map((i) => i.id),
+        role: ROLE_OF[card.heroine] ?? "striker",
+        series: visible ? series : null,
+        rank: rankOfCard.get(card.id) ?? 1,
+        level: mine.length > 0 ? Math.max(...mine.map((i) => levelOf.get(i.id) ?? 1)) : null,
       };
     }),
   };
@@ -444,10 +497,11 @@ export async function pickFromOffer(store: D1Store, player: Player, offerId: str
       Date.now(),
     );
     await store.run(
-      "INSERT OR IGNORE INTO album (player_id, card_id, first_at) VALUES (?1, ?2, ?3)",
+      "INSERT OR IGNORE INTO album (player_id, card_id, first_at, source) VALUES (?1, ?2, ?3, ?4)",
       player.id,
       cardId,
       Date.now(),
+      "chest",
     );
     await log(store, player.id, "card", 0, cardId);
   }

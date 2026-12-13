@@ -40,6 +40,7 @@ CREATE TABLE IF NOT EXISTS album (
   player_id TEXT NOT NULL,
   card_id   TEXT NOT NULL,
   first_at  INTEGER NOT NULL,
+  source    TEXT,
   PRIMARY KEY (player_id, card_id)
 );
 
