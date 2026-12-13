@@ -5,6 +5,7 @@ import { dayKey } from "./content";
 import * as G from "./game-worker";
 import * as B from "./battle-worker";
 import * as P from "./progression";
+import * as Q from "./quests";
 import { D1Store } from "./d1-store";
 import { checkWebhookSecret, handleUpdate, setupBot, webhookSecret } from "./telegram-worker";
 
@@ -170,6 +171,13 @@ export default {
 
       if (path === "/api/cards/progress" && method === "GET") {
         return json(await P.progressListView(store, player.id));
+      }
+
+      if (path === "/api/quests" && method === "GET") return json(await Q.questsView(store, player.id));
+      if (path === "/api/quests/claim" && method === "POST") {
+        const body = await readJson<{ questId?: string }>(req);
+        if (!body.questId) return json({ error: "Нужен questId" }, 400);
+        return json(await Q.claimQuest(store, player.id, body.questId));
       }
 
       if (path === "/api/dev/reset" && method === "POST") {

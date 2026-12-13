@@ -8,6 +8,7 @@ import { applyAction, BattleRuleError, startBattle, synergyStatsMul, type Battle
 import type { D1Store } from "./d1-store";
 import { ApiError } from "./game-worker";
 import { addBattleXp, rankOf } from "./progression";
+import { questEvent } from "./quests";
 
 const MAX_TEAM = 3;
 const FIRST_SEED = 1_000_000;
@@ -128,6 +129,7 @@ export async function startBattleApi(store: D1Store, playerId: string, stageId: 
   );
 
   const seed = freshSeed(playerId);
+  await questEvent(store, playerId, "battle");
   const synergy = synergyFor(store, instanceIds, owned);
   const state = startBattle({ seed, team: heroes, enemies: enemySpecsFor(stage), synergy });
   const battleId = `b-${seed.toString(36)}-${Date.now().toString(36)}`;
@@ -218,6 +220,7 @@ export async function battleAction(
         return u?.alive;
       });
       if (survivors.length > 0) await addBattleXp(store, playerId, survivors, stage.chapter);
+      await questEvent(store, playerId, "win");
       await store.run(
         `INSERT INTO battle_results (battle_id, player_id, stage_id, win, rewards, at)
          VALUES (?1, ?2, ?3, 1, ?4, ?5)

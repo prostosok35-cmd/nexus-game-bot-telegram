@@ -64,6 +64,9 @@ const STATEMENTS = [
   `CREATE TABLE IF NOT EXISTS card_progress (instance_id TEXT PRIMARY KEY, player_id TEXT NOT NULL, card_id TEXT NOT NULL, level INTEGER NOT NULL DEFAULT 1, xp INTEGER NOT NULL DEFAULT 0)`,
   `CREATE INDEX IF NOT EXISTS idx_card_progress_player ON card_progress(player_id)`,
   `CREATE TABLE IF NOT EXISTS card_ranks (player_id TEXT NOT NULL, card_id TEXT NOT NULL, rank INTEGER NOT NULL DEFAULT 1, PRIMARY KEY (player_id, card_id))`,
+  `CREATE TABLE IF NOT EXISTS quest_days (player_id TEXT NOT NULL, day TEXT NOT NULL, progress TEXT NOT NULL DEFAULT '{}', PRIMARY KEY (player_id, day))`,
+  `CREATE TABLE IF NOT EXISTS quest_claims (player_id TEXT NOT NULL, day TEXT NOT NULL, quest_id TEXT NOT NULL, PRIMARY KEY (player_id, day, quest_id))`,
+  `CREATE TABLE IF NOT EXISTS account_xp (player_id TEXT PRIMARY KEY, level INTEGER NOT NULL DEFAULT 1, xp INTEGER NOT NULL DEFAULT 0)`,
 ];
 
 export class D1Store {

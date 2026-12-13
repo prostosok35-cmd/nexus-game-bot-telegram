@@ -31,6 +31,30 @@ export function xpPerWin(chapter: number): number {
 // Копий-экземпляров нужно списать, чтобы поднять ранг до N (merge, задача 2.2).
 export const COPIES_FOR_RANK: Record<number, number> = { 2: 2, 3: 4, 4: 8, 5: 16 };
 
+/* ── задания и XP аккаунта (задача 2.5) ───────────────────── */
+
+// Дневные задания: цель за день и награда (искры, XP аккаунта).
+export interface QuestDef {
+  id: string;
+  title: string;
+  goal: number;
+  sparks: number;
+  xp: number;
+}
+
+export const DAILY_QUESTS: QuestDef[] = [
+  { id: "chest", title: "Открыть шкатулку", goal: 1, sparks: 30, xp: 20 },
+  { id: "battle", title: "Провести бой", goal: 1, sparks: 30, xp: 20 },
+  { id: "win", title: "Победить в бою", goal: 1, sparks: 50, xp: 40 },
+  { id: "manifest", title: "Проявить туман", goal: 1, sparks: 30, xp: 20 },
+  { id: "dismantle", title: "Разобрать копию на пигмент", goal: 1, sparks: 20, xp: 10 },
+];
+
+// XP аккаунта до следующего уровня: 50 × level^1.4.
+export function accountXpForLevel(level: number): number {
+  return Math.round(50 * Math.pow(Math.max(1, level), 1.4));
+}
+
 import type { Stats } from "../server/battle-engine";
 
 export function statsWithProgress(stats: Stats, level: number, rank: number): Stats {

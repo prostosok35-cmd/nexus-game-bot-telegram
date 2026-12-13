@@ -21,6 +21,7 @@ import {
   type Theme,
 } from "./content";
 import type { D1Store, InstanceRow, NightRow, OfferRow, Player } from "./d1-store";
+import { questEvent } from "./quests";
 
 export class ApiError extends Error {
   status: number;
@@ -364,6 +365,7 @@ function sampleUnique(pool: Card[], count: number, weightOf: (c: Card) => number
 }
 
 export async function openChest(store: D1Store, player: Player, kind: "spark" | "stars", authMode: string) {
+  await questEvent(store, player.id, "chest");
   if (kind === "stars") {
     throw new ApiError(400, "Оплата Stars ещё не подключена к боту");
   }
@@ -477,6 +479,7 @@ export async function manifestCard(store: D1Store, player: Player, instanceId: s
   await store.run("UPDATE instances SET manifested = 1 WHERE id = ?1", instanceId);
   await addSparks(store, player.id, ECONOMY.manifestSparks);
   await log(store, player.id, "manifest", ECONOMY.manifestSparks, card.id);
+  await questEvent(store, player.id, "manifest");
 
   const fresh = (await getPlayer(store, player.id))!;
   return {
@@ -719,6 +722,7 @@ export async function dismantle(store: D1Store, player: Player, instanceId: stri
   await store.run("DELETE FROM instances WHERE id = ?1", instanceId);
   await addPigment(store, player.id, pigment);
   await log(store, player.id, "pigment", pigment, `разбор ${card.id}`);
+  await questEvent(store, player.id, "dismantle");
   const fresh = (await getPlayer(store, player.id))!;
   return { pigment, pigmentTotal: fresh.pigment };
 }
