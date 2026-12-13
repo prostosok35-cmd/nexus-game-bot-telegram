@@ -277,7 +277,7 @@ export function AdventureScreen() {
           <div className="stage-list">
             {ch.stages.map((s) => (
               <button key={s.id} className={s.cleared ? "stage-card cleared" : "stage-card"} onClick={() => startStage(s.id)} disabled={busy}>
-                <span className="stage-name">{s.index + 1}. {s.title}</span>
+                <span className="stage-name">{s.index}. {s.title}</span>
                 <span className="stage-kinds">{s.enemyKinds.map((k) => KIND_RU[k] ?? k).join(" · ")}</span>
                 <span className="stage-reward">{s.cleared ? "✓ " : ""}+{s.reward} ✦</span>
               </button>
