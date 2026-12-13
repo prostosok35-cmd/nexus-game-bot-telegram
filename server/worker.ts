@@ -7,6 +7,7 @@ import * as B from "./battle-worker";
 import * as P from "./progression";
 import * as Q from "./quests";
 import * as A from "./achievements";
+import * as M from "./memory-game";
 import { D1Store } from "./d1-store";
 import { checkWebhookSecret, handleUpdate, setupBot, webhookSecret } from "./telegram-worker";
 
@@ -188,6 +189,13 @@ export default {
         const body = await readJson<{ id?: string }>(req);
         if (!body.id) return json({ error: "Нужен id" }, 400);
         return json(await A.claimAchievement(store, player.id, body.id));
+      }
+
+      if (path === "/api/memory/start" && method === "POST") return json(await M.memoryStart(store, player.id));
+      if (path === "/api/memory/finish" && method === "POST") {
+        const body = await readJson<{ gameNo?: number; seq?: unknown }>(req);
+        if (!body.gameNo) return json({ error: "Нужен gameNo" }, 400);
+        return json(await M.memoryFinish(store, player.id, body.gameNo, body.seq));
       }
 
       if (path === "/api/dev/reset" && method === "POST") {

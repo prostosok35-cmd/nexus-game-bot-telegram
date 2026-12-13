@@ -78,6 +78,7 @@ const STATEMENTS = [
   `CREATE TABLE IF NOT EXISTS achievement_claims (player_id TEXT NOT NULL, achievement_id TEXT NOT NULL, at INTEGER NOT NULL, PRIMARY KEY (player_id, achievement_id))`,
   `CREATE TABLE IF NOT EXISTS cards_meta (id TEXT PRIMARY KEY, heroine TEXT NOT NULL)`,
   `CREATE TABLE IF NOT EXISTS heroines_meta (id TEXT PRIMARY KEY, series TEXT NOT NULL)`,
+  `CREATE TABLE IF NOT EXISTS memory_days (player_id TEXT NOT NULL, day TEXT NOT NULL, game_no INTEGER NOT NULL, seq TEXT NOT NULL, started_at INTEGER NOT NULL, status TEXT NOT NULL DEFAULT 'active', score INTEGER NOT NULL DEFAULT 0, PRIMARY KEY (player_id, day, game_no))`,
 ];
 
 export class D1Store {
