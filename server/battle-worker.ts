@@ -9,6 +9,7 @@ import type { D1Store } from "./d1-store";
 import { ApiError } from "./game-worker";
 import { addBattleXp, rankOf } from "./progression";
 import { questEvent } from "./quests";
+import { achievementEvent } from "./achievements";
 
 const MAX_TEAM = 3;
 const FIRST_SEED = 1_000_000;
@@ -221,6 +222,7 @@ export async function battleAction(
       });
       if (survivors.length > 0) await addBattleXp(store, playerId, survivors, stage.chapter);
       await questEvent(store, playerId, "win");
+      await achievementEvent(store, playerId, "win");
       await store.run(
         `INSERT INTO battle_results (battle_id, player_id, stage_id, win, rewards, at)
          VALUES (?1, ?2, ?3, 1, ?4, ?5)

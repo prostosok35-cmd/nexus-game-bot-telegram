@@ -91,7 +91,7 @@ export async function ensurePlayer(
   return (await getPlayer(store, id))!;
 }
 
-async function addSparks(store: D1Store, id: string, delta: number) {
+export async function addSparks(store: D1Store, id: string, delta: number) {
   await store.run(
     "UPDATE players SET sparks = MAX(0, sparks + ?1) WHERE id = ?2",
     Math.round(delta),

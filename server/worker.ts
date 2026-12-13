@@ -6,6 +6,7 @@ import * as G from "./game-worker";
 import * as B from "./battle-worker";
 import * as P from "./progression";
 import * as Q from "./quests";
+import * as A from "./achievements";
 import { D1Store } from "./d1-store";
 import { checkWebhookSecret, handleUpdate, setupBot, webhookSecret } from "./telegram-worker";
 
@@ -166,7 +167,9 @@ export default {
       if (path === "/api/cards/merge" && method === "POST") {
         const body = await readJson<{ cardId?: string }>(req);
         if (!body.cardId) return json({ error: "Нужен cardId" }, 400);
-        return json(await P.mergeCard(store, player.id, body.cardId));
+        const result = await P.mergeCard(store, player.id, body.cardId);
+        await A.achievementEvent(store, player.id, "merge");
+        return json(result);
       }
 
       if (path === "/api/cards/progress" && method === "GET") {
@@ -180,6 +183,13 @@ export default {
         return json(await Q.claimQuest(store, player.id, body.questId));
       }
 
+      if (path === "/api/achievements" && method === "GET") return json(await A.achievementsView(store, player.id));
+      if (path === "/api/achievements/claim" && method === "POST") {
+        const body = await readJson<{ id?: string }>(req);
+        if (!body.id) return json({ error: "Нужен id" }, 400);
+        return json(await A.claimAchievement(store, player.id, body.id));
+      }
+
       if (path === "/api/dev/reset" && method === "POST") {
         if (authMode === "telegram") return json({ error: "Только в локальном режиме" }, 403);
         return json({ error: "На облаке сброс недоступен" }, 403);
@@ -191,6 +201,10 @@ export default {
     } catch (err) {
       if (err instanceof Response) return err;
       if (err instanceof G.ApiError) return json({ error: err.message }, err.status);
+      const status = (err as { status?: number } | null)?.status;
+      if (typeof status === "number" && status >= 400 && status < 500 && err instanceof Error) {
+        return json({ error: err.message }, status);
+      }
       console.error("[api]", method, path, err);
       return json({ error: "Внутренняя ошибка" }, 500);
     }

@@ -55,6 +55,31 @@ export function accountXpForLevel(level: number): number {
   return Math.round(50 * Math.pow(Math.max(1, level), 1.4));
 }
 
+/* ── достижения (задача 2.6) ─────────────────────────────── */
+
+// Порог считается по счётчику achievement_counters (wins, merges, maxRank,
+// maxLevel, stagesDone, seriesOwned).
+export interface AchievementDef {
+  id: string;
+  title: string;
+  metric: "wins" | "merges" | "maxRank" | "maxLevel" | "stagesDone" | "seriesOwned";
+  goal: number;
+  sparks: number;
+}
+
+export const ACHIEVEMENTS: AchievementDef[] = [
+  { id: "first-win", title: "Первая победа", metric: "wins", goal: 1, sparks: 50 },
+  { id: "wins-10", title: "10 побед", metric: "wins", goal: 10, sparks: 100 },
+  { id: "wins-50", title: "50 побед", metric: "wins", goal: 50, sparks: 300 },
+  { id: "merge-10", title: "10 слияний", metric: "merges", goal: 10, sparks: 100 },
+  { id: "rank-3", title: "Первая ★3", metric: "maxRank", goal: 3, sparks: 150 },
+  { id: "rank-5", title: "Пять звёзд", metric: "maxRank", goal: 5, sparks: 400 },
+  { id: "level-10", title: "5 карточек 10 уровня", metric: "maxLevel", goal: 5, sparks: 200 },
+  { id: "stages-6", title: "Глава 1 пройдена", metric: "stagesDone", goal: 6, sparks: 300 },
+  { id: "series-2", title: "2 серии в альбоме", metric: "seriesOwned", goal: 2, sparks: 150 },
+  { id: "series-4", title: "Все серии в альбоме", metric: "seriesOwned", goal: 4, sparks: 500 },
+];
+
 import type { Stats } from "../server/battle-engine";
 
 export function statsWithProgress(stats: Stats, level: number, rank: number): Stats {

@@ -1,5 +1,12 @@
 // Слой D1 для облачной версии. Тот же интерфейс, что у bun:sqlite,
 // но каждый вызов — await. Схему создаём при первом обращении.
+import { CARDS } from "./content";
+import { HEROINE_BY_ID } from "./content";
+
+// VALUES-списки справочников: карточка → героиня, героиня → серия (для SQL-джойнов).
+const CARDS_SQL = CARDS.map((c) => `('${c.id}','${c.heroine}')`).join(",");
+const HEROINES_SQL = [...HEROINE_BY_ID.values()].map((h) => `('${h.id}','${h.series}')`).join(",");
+
 export interface Player {
   id: string;
   name: string;
@@ -67,6 +74,10 @@ const STATEMENTS = [
   `CREATE TABLE IF NOT EXISTS quest_days (player_id TEXT NOT NULL, day TEXT NOT NULL, progress TEXT NOT NULL DEFAULT '{}', PRIMARY KEY (player_id, day))`,
   `CREATE TABLE IF NOT EXISTS quest_claims (player_id TEXT NOT NULL, day TEXT NOT NULL, quest_id TEXT NOT NULL, PRIMARY KEY (player_id, day, quest_id))`,
   `CREATE TABLE IF NOT EXISTS account_xp (player_id TEXT PRIMARY KEY, level INTEGER NOT NULL DEFAULT 1, xp INTEGER NOT NULL DEFAULT 0)`,
+  `CREATE TABLE IF NOT EXISTS achievement_counters (player_id TEXT NOT NULL, metric TEXT NOT NULL, value INTEGER NOT NULL DEFAULT 0, PRIMARY KEY (player_id, metric))`,
+  `CREATE TABLE IF NOT EXISTS achievement_claims (player_id TEXT NOT NULL, achievement_id TEXT NOT NULL, at INTEGER NOT NULL, PRIMARY KEY (player_id, achievement_id))`,
+  `CREATE TABLE IF NOT EXISTS cards_meta (id TEXT PRIMARY KEY, heroine TEXT NOT NULL)`,
+  `CREATE TABLE IF NOT EXISTS heroines_meta (id TEXT PRIMARY KEY, series TEXT NOT NULL)`,
 ];
 
 export class D1Store {
@@ -78,7 +89,21 @@ export class D1Store {
     if (!this.ready) {
       this.ready = this.d1
         .batch(STATEMENTS.map((sql) => this.d1.prepare(sql)))
-        .then(() => undefined);
+        .then(async () => {
+          // Справочники для SQL-джойнов (серии в достижениях): заливаются один раз.
+          await this.d1
+            .prepare(
+              `INSERT OR IGNORE INTO cards_meta (id, heroine) SELECT * FROM (VALUES ${CARDS_SQL})`,
+            )
+            .bind()
+            .run();
+          await this.d1
+            .prepare(
+              `INSERT OR IGNORE INTO heroines_meta (id, series) SELECT * FROM (VALUES ${HEROINES_SQL})`,
+            )
+            .bind()
+            .run();
+        });
     }
     return this.ready;
   }
