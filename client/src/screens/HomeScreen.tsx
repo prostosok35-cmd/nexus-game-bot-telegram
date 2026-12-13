@@ -1,10 +1,12 @@
 import { api } from "../api";
-import { useState } from "react";
+import { tg } from "../tg";
+import { useEffect, useRef, useState } from "react";
+import { createPortal } from "react-dom";
 import type { StateView, CardInfo } from "../App";
 
-const CHEST_COST = 200; // ECONOMY.chestSpark
+const CHEST_COST_FALLBACK = 200;
 
-const RARITY_LABEL: Record<string, string> = {
+const RARITY_TITLES: Record<string, string> = {
   common: "Обычная",
   rare: "Редкая",
   epic: "Эпическая",
@@ -12,88 +14,594 @@ const RARITY_LABEL: Record<string, string> = {
   mythic: "Мифическая",
 };
 
-// Главный экран: шкатулка (выбор из 3 карт), печать ночи, кошелёк.
+// Фолбэк шансов — те же числа, что в server/content.ts (RARITIES).
+// Живые значения подтягиваются из /api/meta.
+const ODDS_FALLBACK: Array<[string, number]> = [
+  ["common", 62],
+  ["rare", 25],
+  ["epic", 10],
+  ["legendary", 2.5],
+  ["mythic", 0.5],
+];
+
+const PITY_ROWS: Array<{
+  key: "epic" | "legend" | "mythic";
+  label: string;
+  maxKey: "pityEpic" | "pityLegendary" | "pityMythic";
+  color: string;
+}> = [
+  { key: "epic", label: "Эпическая", maxKey: "pityEpic", color: "#b06bff" },
+  { key: "legend", label: "Легендарная", maxKey: "pityLegendary", color: "#f0a636" },
+  { key: "mythic", label: "Мифическая", maxKey: "pityMythic", color: "#ff4f7d" },
+];
+
+const ICONS: Record<string, string> = {
+  spark: '<path d="M12 3l2.1 6.4L20.5 11l-6.4 2.1L12 19.5l-2.1-6.4L3.5 11l6.4-1.6Z"/>',
+  moon: '<path d="M20.5 14.5A8.5 8.5 0 1 1 9.5 3.5a6.8 6.8 0 0 0 11 11Z"/>',
+  chest:
+    '<path d="M3.5 8.5h17V18a2 2 0 0 1-2 2h-13a2 2 0 0 1-2-2Z"/><path d="M3.5 8.5A3.5 3.5 0 0 1 7 5h10a3.5 3.5 0 0 1 3.5 3.5"/><path d="M12 8.5v5"/>',
+  album:
+    '<rect x="3.5" y="4.5" width="17" height="15" rx="2.5"/><path d="M3.5 15l4.5-4.5 3.5 3.5 3-3 5.5 5.5"/>',
+  user: '<circle cx="12" cy="8" r="3.8"/><path d="M4.8 20.5a7.2 7.2 0 0 1 14.4 0"/>',
+  star: '<path d="M12 3.8l2.5 5.2 5.7.8-4.1 4 1 5.7-5.1-2.7-5.1 2.7 1-5.7-4.1-4 5.7-.8Z"/>',
+  close: '<path d="M6.5 6.5l11 11M17.5 6.5l-11 11"/>',
+  check: '<path d="M4.5 12.5l5 5L19.5 6.5"/>',
+};
+
+export function Icon({ name, cls = "" }: { name: string; cls?: string }) {
+  return (
+    <svg
+      className={cls}
+      viewBox="0 0 24 24"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth={1.6}
+      strokeLinecap="round"
+      strokeLinejoin="round"
+      aria-hidden="true"
+      dangerouslySetInnerHTML={{ __html: ICONS[name] ?? ICONS.spark }}
+    />
+  );
+}
+
+export function haptic(kind: "light" | "success" | "error" = "light") {
+  const app = tg() as unknown as
+    | { HapticFeedback?: { impactOccurred?(s: string): void; notificationOccurred?(s: string): void } }
+    | null;
+  try {
+    if (kind === "success") app?.HapticFeedback?.notificationOccurred?.("success");
+    else if (kind === "error") app?.HapticFeedback?.notificationOccurred?.("error");
+    else app?.HapticFeedback?.impactOccurred?.("light");
+  } catch {
+    /* не в Telegram */
+  }
+}
+
+export function toast(message: string, kind: "" | "good" | "error" = "") {
+  const layer = document.getElementById("toasts");
+  if (!layer) return;
+  const el = document.createElement("div");
+  el.className = `toast ${kind ? `is-${kind}` : ""}`;
+  el.textContent = message;
+  layer.append(el);
+  setTimeout(() => {
+    el.style.transition = "opacity 240ms, transform 240ms";
+    el.style.opacity = "0";
+    el.style.transform = "translateY(6px)";
+    setTimeout(() => el.remove(), 260);
+  }, 2600);
+}
+
+function lookClass(cardId: string) {
+  const n = Number(String(cardId).split("-").pop());
+  return Number.isFinite(n) ? `look-${((n - 1) % 4) + 1}` : "look-1";
+}
+
+function CardFace({
+  card,
+  heroineName,
+  rarityTitle,
+  stateClass = "",
+  onClick,
+}: {
+  card: CardInfo;
+  heroineName: string;
+  rarityTitle: string;
+  stateClass?: string;
+  onClick?: () => void;
+}) {
+  return (
+    <article
+      className={`card r-${card.rarity} offer-card ${stateClass}`}
+      onClick={onClick}
+      role={onClick ? "button" : undefined}
+    >
+      <div className={`card-art ${lookClass(card.id)}`}>
+        <img src={card.art} alt={card.name} loading="lazy" />
+        <div className="veil" />
+      </div>
+      <span className="rarity-chip">{rarityTitle}</span>
+      <div className="card-meta">
+        <span className="card-name">{card.name}</span>
+        <span className="card-sub">{heroineName}</span>
+      </div>
+    </article>
+  );
+}
+
+/* ── проявка: стираем туман с портрета ─────────────────── */
+
+function ManifestOverlay({
+  instanceId,
+  card,
+  onClose,
+}: {
+  instanceId: string;
+  card: CardInfo;
+  onClose: () => void;
+}) {
+  const stageRef = useRef<HTMLDivElement>(null);
+  const canvasRef = useRef<HTMLCanvasElement>(null);
+  const meterRef = useRef<HTMLElement>(null);
+  const [finished, setFinished] = useState(false);
+  const [saving, setSaving] = useState(false);
+  const [lines, setLines] = useState<string[]>([]);
+  const [gained, setGained] = useState<number | null>(null);
+  const engine = useRef({
+    grid: new Uint8Array(18 * 26),
+    marks: 0,
+    last: null as null | { x: number; y: number },
+    drawing: false,
+    done: false,
+    width: 0,
+    height: 0,
+  });
+
+  useEffect(() => {
+    const canvas = canvasRef.current;
+    const stage = stageRef.current;
+    if (!canvas || !stage) return;
+    const ctx2d = canvas.getContext("2d");
+    if (!ctx2d) return;
+    const st = engine.current;
+
+    const paintFog = () => {
+      const g = ctx2d.createLinearGradient(0, 0, st.width * 0.6, st.height);
+      g.addColorStop(0, "rgba(9, 8, 16, 0.985)");
+      g.addColorStop(0.55, "rgba(14, 12, 26, 0.965)");
+      g.addColorStop(1, "rgba(7, 6, 12, 0.99)");
+      ctx2d.globalCompositeOperation = "source-over";
+      ctx2d.fillStyle = g;
+      ctx2d.fillRect(0, 0, st.width, st.height);
+      for (let i = 0; i < 900; i++) {
+        const x = Math.random() * st.width;
+        const y = Math.random() * st.height;
+        ctx2d.fillStyle = `rgba(231, 192, 124, ${Math.random() * 0.06})`;
+        ctx2d.fillRect(x, y, 1, 1);
+      }
+      ctx2d.globalCompositeOperation = "destination-out";
+    };
+
+    let tries = 0;
+    const start = () => {
+      const rect = stage.getBoundingClientRect();
+      if ((!rect.width || !rect.height) && tries++ < 30) {
+        requestAnimationFrame(start);
+        return;
+      }
+      st.width = rect.width;
+      st.height = rect.height;
+      const dpr = Math.min(2, window.devicePixelRatio || 1);
+      canvas.width = Math.round(rect.width * dpr);
+      canvas.height = Math.round(rect.height * dpr);
+      ctx2d.setTransform(dpr, 0, 0, dpr, 0, 0);
+      paintFog();
+    };
+    requestAnimationFrame(start);
+
+    const RADIUS = 46;
+    const COLS = 18;
+    const ROWS = 26;
+    const TARGET = 0.6;
+
+    const finish = () => {
+      if (st.done) return;
+      st.done = true;
+      haptic("success");
+      setFinished(true);
+      canvas.style.transition = "opacity 700ms ease";
+      canvas.style.opacity = "0";
+      if (meterRef.current) meterRef.current.style.width = "100%";
+    };
+
+    const brush = (x: number, y: number) => {
+      if (st.done) return;
+      ctx2d.globalCompositeOperation = "destination-out";
+      ctx2d.lineWidth = RADIUS * 2;
+      ctx2d.lineCap = "round";
+      ctx2d.lineJoin = "round";
+      ctx2d.strokeStyle = "rgba(0,0,0,1)";
+      ctx2d.fillStyle = "rgba(0,0,0,1)";
+      if (st.last) {
+        ctx2d.beginPath();
+        ctx2d.moveTo(st.last.x, st.last.y);
+        ctx2d.lineTo(x, y);
+        ctx2d.stroke();
+      }
+      ctx2d.beginPath();
+      ctx2d.arc(x, y, RADIUS, 0, Math.PI * 2);
+      ctx2d.fill();
+      st.last = { x, y };
+
+      const cw = st.width / COLS;
+      const chh = st.height / ROWS;
+      for (let row = 0; row < ROWS; row++) {
+        for (let col = 0; col < COLS; col++) {
+          const idx = row * COLS + col;
+          if (st.grid[idx]) continue;
+          const cx = (col + 0.5) * cw;
+          const cy = (row + 0.5) * chh;
+          if ((cx - x) ** 2 + (cy - y) ** 2 < RADIUS * RADIUS * 0.85) {
+            st.grid[idx] = 1;
+            st.marks += 1;
+          }
+        }
+      }
+      const pct = st.marks / (COLS * ROWS);
+      if (meterRef.current)
+        meterRef.current.style.width = `${Math.min(100, Math.round((pct / TARGET) * 100))}%`;
+      if (pct >= TARGET) finish();
+    };
+
+    const pointFrom = (event: PointerEvent) => {
+      const rect = canvas.getBoundingClientRect();
+      return { x: event.clientX - rect.left, y: event.clientY - rect.top };
+    };
+
+    const down = (event: PointerEvent) => {
+      if (st.done) return;
+      st.drawing = true;
+      st.last = null;
+      try {
+        canvas.setPointerCapture(event.pointerId);
+      } catch {
+        /* ок */
+      }
+      const p = pointFrom(event);
+      brush(p.x, p.y);
+    };
+    const move = (event: PointerEvent) => {
+      if (!st.drawing || st.done) return;
+      const p = pointFrom(event);
+      brush(p.x, p.y);
+    };
+    const stop = () => {
+      st.drawing = false;
+      st.last = null;
+    };
+
+    canvas.addEventListener("pointerdown", down);
+    canvas.addEventListener("pointermove", move);
+    canvas.addEventListener("pointerup", stop);
+    canvas.addEventListener("pointercancel", stop);
+    canvas.addEventListener("pointerleave", stop);
+    return () => {
+      canvas.removeEventListener("pointerdown", down);
+      canvas.removeEventListener("pointermove", move);
+      canvas.removeEventListener("pointerup", stop);
+      canvas.removeEventListener("pointercancel", stop);
+      canvas.removeEventListener("pointerleave", stop);
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
+  const save = async () => {
+    if (!finished || saving) return;
+    setSaving(true);
+    try {
+      const res = await api.post<{ card?: { lines?: string[] }; gained?: number }>("/api/manifest", {
+        instanceId,
+      });
+      setLines(res.card?.lines ?? []);
+      setGained(res.gained ?? 0);
+      if (res.gained) toast(`+${res.gained} искр за проявку`, "good");
+      onClose();
+    } catch (e) {
+      toast(String((e as Error).message ?? e), "error");
+    } finally {
+      setSaving(false);
+    }
+  };
+
+    return createPortal(
+    <div className={`manifest${finished ? " is-done" : ""}`}>
+      <div className="manifest-top">
+        <span className="eyebrow">Проявка · {card.name}</span>
+        <button className="icon-btn" onClick={onClose} aria-label="Закрыть">
+          <Icon name="close" />
+        </button>
+      </div>
+      <div className="manifest-stage" ref={stageRef}>
+        <img src={card.art} alt={card.name} />
+        <canvas ref={canvasRef} />
+        <div className="manifest-glow" />
+      </div>
+      <div className="manifest-bottom">
+        <h2>{card.name}</h2>
+        <div className="brush-meter">
+          <i ref={meterRef} />
+        </div>
+        <p className="manifest-hint">{finished ? "Проявлено" : "Проведи по портрету — туман сойдёт"}</p>
+        <div className="manifest-lines">
+          {lines.map((line, i) => (
+            <p key={i}>{line}</p>
+          ))}
+        </div>
+        <button className="btn btn-primary" disabled={!finished || saving} onClick={save}>
+          {saving ? "Записываю в альбом…" : gained ? `В альбом · +${gained} искр` : "В альбом"}
+        </button>
+      </div>
+    </div>,
+    document.body,
+  );
+}
+
+/* ── главный экран: шкатулка ───────────────────────────── */
+
+type Overlay = { kind: "offer" } | { kind: "manifest"; instanceId: string; card: CardInfo } | null;
+
+interface MetaLite {
+  heroines: Record<string, string>;
+  rarities: Record<string, { title: string; chance: number }>;
+}
+
 export function HomeScreen({ state, reload }: { state: StateView; reload: () => void }) {
   const [busy, setBusy] = useState(false);
-  const [msg, setMsg] = useState<string | null>(null);
-  const [rarity, setRarity] = useState<string | null>(null);
+  const [pickedId, setPickedId] = useState<string | null>(null);
+  const [overlay, setOverlay] = useState<Overlay>(null);
+  const [meta, setMeta] = useState<MetaLite | null>(null);
 
-  const act = async (path: string, body?: unknown) => {
-    setBusy(true);
-    setMsg(null);
-    try {
-      await api.post(path, body);
-      reload();
-    } catch (e) {
-      setMsg(String((e as Error).message ?? e));
-    } finally {
-      setBusy(false);
-    }
+  const econ = state.constants ?? {
+    chestSpark: CHEST_COST_FALLBACK,
+    pityEpic: 10,
+    pityLegendary: 40,
+    pityMythic: 120,
   };
+  const cost = econ.chestSpark ?? CHEST_COST_FALLBACK;
+  const sparks = state.player.sparks;
+  const canPay = sparks >= cost;
+  const offer = state.pendingOffer;
+
+  useEffect(() => {
+    api
+      .get<{ heroines: Array<{ id: string; name: string }>; rarities: Record<string, { title: string; chance: number }> }>(
+        "/api/meta",
+      )
+      .then((m) =>
+        setMeta({
+          heroines: Object.fromEntries(m.heroines.map((h) => [h.id, h.name])),
+          rarities: m.rarities,
+        }),
+      )
+      .catch(() => {});
+  }, []);
 
   const openChest = async () => {
+    if (busy || offer) return;
+    if (!canPay) {
+      toast("Не хватает искр", "error");
+      return;
+    }
     setBusy(true);
-    setMsg(null);
     try {
-      const r = await api.post<{ rarity?: string }>("/api/chest/open", { kind: "spark" });
-      setRarity(r.rarity ?? null);
+      await api.post("/api/chest/open", { kind: "spark" });
+      haptic("success");
       reload();
+      setOverlay({ kind: "offer" });
     } catch (e) {
-      setMsg(String((e as Error).message ?? e));
+      toast(String((e as Error).message ?? e), "error");
     } finally {
       setBusy(false);
     }
   };
 
-  const pickCard = async (cardId: string) => {
-    if (!state.pendingOffer) return;
-    await act("/api/chest/pick", { offerId: state.pendingOffer.id, cardId });
-    setRarity(null);
+  const pickCard = async (card: CardInfo) => {
+    if (!offer || pickedId || busy) return;
+    setPickedId(card.id);
+    setBusy(true);
+    try {
+      const res = await api.post<{
+        converted?: boolean;
+        pigment?: number;
+        instanceId?: string | null;
+      }>("/api/chest/pick", { offerId: offer.id, cardId: card.id });
+      haptic("success");
+      reload();
+      if (res.converted) {
+        toast(`Копий уже три — +${res.pigment} пигмента`, "good");
+        setOverlay(null);
+        setPickedId(null);
+      } else if (res.instanceId) {
+        setOverlay({ kind: "manifest", instanceId: res.instanceId, card });
+      } else {
+        setOverlay(null);
+        setPickedId(null);
+      }
+    } catch (e) {
+      toast(String((e as Error).message ?? e), "error");
+      setPickedId(null);
+    } finally {
+      setBusy(false);
+    }
   };
 
-  const offer = state.pendingOffer;
+  const seal = async () => {
+    if (busy) return;
+    setBusy(true);
+    try {
+      await api.post("/api/seal");
+      haptic("success");
+      reload();
+    } catch (e) {
+      toast(String((e as Error).message ?? e), "error");
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const odds: Array<[string, number]> = meta
+    ? Object.entries(meta.rarities)
+        .sort((a, b) => b[1].chance - a[1].chance)
+        .map(([id, r]) => [id, r.chance])
+    : ODDS_FALLBACK;
+
+  const rarityTitle = (id: string) => meta?.rarities?.[id]?.title ?? RARITY_TITLES[id] ?? id;
 
   return (
     <section className="screen">
-      <h2 className="screen-title">Ночной альбом</h2>
-      <div className="wallet">
-        <span>✦ {state.player.sparks} искр</span>
-        <span>◈ {state.player.pigment} пигмента</span>
-        <span>▣ {state.album.owned}/{state.album.total}</span>
+      <div className="chest-stage">
+        <div className="chest-glow" />
+        <div className="chest">
+          <div className="chest-lid" />
+          <div className="chest-body">
+            <div className="chest-crest">月</div>
+          </div>
+        </div>
       </div>
 
-      {offer && (
-        <div className="offer">
-          {rarity && <div className="offer-rarity">{RARITY_LABEL[rarity] ?? rarity} — выбери одну</div>}
-          <div className="offer-cards">
-            {offer.cards.map((c: CardInfo) => (
-              <button key={c.id} className="offer-card" disabled={busy} onClick={() => pickCard(c.id)}>
-                <img src={c.art} alt={c.name} loading="lazy" />
-                <span className="offer-name">{c.name}</span>
-              </button>
-            ))}
-          </div>
+      <div className="center">
+        <h1 style={{ fontSize: 30 }}>Шкатулка</h1>
+        <p className="muted" style={{ margin: "6px 0 0" }}>
+          Сначала вспышка, потом выбор одной карты из трёх.
+        </p>
+      </div>
+
+      {offer ? (
+        <button className="btn btn-primary" onClick={() => setOverlay({ kind: "offer" })}>
+          Продолжить открытие
+        </button>
+      ) : (
+        <button className="btn btn-primary" disabled={busy || !canPay} onClick={openChest}>
+          Открыть шкатулку{" "}
+          <span className="count">
+            <Icon name="spark" /> {cost}
+          </span>
+        </button>
+      )}
+      {!canPay && !offer && (
+        <p className="muted center">Не хватает {cost - sparks} искр. Печать и ночь добавят.</p>
+      )}
+
+      {state.seal.available ? (
+        <button className="btn btn-ghost" disabled={busy} onClick={seal}>
+          <Icon name="moon" /> Забрать печать <span className="count">+{state.seal.amount}</span>
+        </button>
+      ) : (
+        <div className="row-between" style={{ padding: "4px 2px" }}>
+          <span className="muted">Печать сегодня уже стоит</span>
+          <span className="muted">
+            <Icon name="check" />
+          </span>
         </div>
       )}
 
-      <button
-        className="card-btn"
-        disabled={busy || state.player.sparks < CHEST_COST || Boolean(offer)}
-        onClick={openChest}
-      >
-        {offer
-          ? "Сначала выбери карту из шкатулки"
-          : state.player.sparks < CHEST_COST
-            ? `Шкатулка — не хватает ${CHEST_COST - state.player.sparks} искр`
-            : `Открыть шкатулку (${CHEST_COST} искр)`}
-      </button>
+      <div className="pity">
+        <div className="row-between" style={{ marginBottom: 2 }}>
+          <span className="eyebrow">Шкала гарантий</span>
+          <span className="muted" style={{ fontSize: 11 }}>
+            не сбрасывается
+          </span>
+        </div>
+        {PITY_ROWS.map((row) => {
+          const value = state.pity[row.key];
+          const max = (econ as unknown as Record<string, number>)[row.maxKey] ?? 1;
+          const pct = Math.min(100, Math.round((value / max) * 100));
+          return (
+            <div className="pity-row" key={row.key}>
+              <span>{row.label}</span>
+              <div className="pity-track">
+                <i style={{ width: `${pct}%`, ["--pity-color" as string]: row.color }} />
+              </div>
+              <b>{Math.max(1, max - value)}</b>
+            </div>
+          );
+        })}
+      </div>
 
-      <button className="card-btn" disabled={busy} onClick={() => act("/api/seal")}>
-        {state.seal.available ? `Печать ночи +${state.seal.amount}` : "Печать уже стоит"}
-      </button>
+      <div className="pity">
+        <span className="eyebrow">Шансы до оплаты</span>
+        {odds.map(([id, chance]) => (
+          <div className="row-between" key={id}>
+            <span style={{ color: `var(--r-${id})` }}>{rarityTitle(id)}</span>
+            <b>{chance}%</b>
+          </div>
+        ))}
+        <div className="hr" />
+        <div className="row-between">
+          <span className="muted">Героиня луны</span>
+          <b style={{ color: "var(--gold-2)" }}>{state.featured.name}</b>
+        </div>
+      </div>
 
-      {msg && <div className="note error">{msg}</div>}
-      <div className="note">Тема ночи: {state.theme.title}. «{state.theme.line}»</div>
+      <div className="pity">
+        <div className="row-between">
+          <div>
+            <h3 style={{ fontFamily: "var(--font-ui)", fontSize: 13, fontWeight: 700 }}>Шкатулка за Stars</h3>
+            <p className="muted" style={{ margin: "2px 0 0" }}>
+              75 Stars · тот же пул и та же шкала. Не больше трёх в сутки.
+            </p>
+          </div>
+          <span className="price is-off">через бота</span>
+        </div>
+      </div>
+
+      <p className="muted">
+        Случайность остаётся, но выбор — за тобой. Поэтому «мне выпал мусор» здесь не бывает.
+      </p>
+
+      {overlay?.kind === "offer" && offer &&
+        createPortal(
+          <div className="overlay">
+            <div className="offer">
+              <h2>Вспышка</h2>
+              <p className="offer-sub">Выбери одну карточку. Остальные вернутся в пул.</p>
+              <div className="offer-cards">
+                {offer.cards.map((c) => (
+                  <CardFace
+                    key={c.id}
+                    card={c}
+                    heroineName={meta?.heroines?.[c.heroine] ?? c.heroine}
+                    rarityTitle={rarityTitle(c.rarity)}
+                    stateClass={pickedId == null ? "" : pickedId === c.id ? "is-picked" : "is-faded"}
+                    onClick={() => pickCard(c)}
+                  />
+                ))}
+              </div>
+              <button
+                className="linkish"
+                onClick={() => {
+                  setOverlay(null);
+                  setPickedId(null);
+                }}
+              >
+                вернуться позже
+              </button>
+            </div>
+          </div>,
+          document.body,
+        )}
+
+      {overlay?.kind === "manifest" && (
+        <ManifestOverlay
+          instanceId={overlay.instanceId}
+          card={overlay.card}
+          onClose={() => {
+            setOverlay(null);
+            setPickedId(null);
+            reload();
+          }}
+        />
+      )}
     </section>
   );
 }

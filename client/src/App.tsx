@@ -1,7 +1,7 @@
 import { useEffect, useState } from "react";
 import { api } from "./api";
 import { initTelegram } from "./tg";
-import { HomeScreen } from "./screens/HomeScreen";
+import { HomeScreen, Icon } from "./screens/HomeScreen";
 import { AlbumScreen } from "./screens/AlbumScreen";
 import { TeamScreen } from "./screens/TeamScreen";
 import { AdventureScreen } from "./screens/AdventureScreen";
@@ -26,6 +26,14 @@ export interface StateView {
   album: { owned: number; total: number };
   hallSeals: { used: number; limit: number };
   authMode: string;
+  constants?: {
+    chestSpark: number;
+    manifestSparks: number;
+    sealSparks: number;
+    pityEpic: number;
+    pityLegendary: number;
+    pityMythic: number;
+  };
 }
 
 export interface CardInfo {
@@ -39,11 +47,11 @@ export interface CardInfo {
 
 type Tab = "home" | "album" | "team" | "adventure";
 
-const TABS: { id: Tab; title: string }[] = [
-  { id: "home", title: "Домой" },
-  { id: "album", title: "Альбом" },
-  { id: "team", title: "Команда" },
-  { id: "adventure", title: "Приключения" },
+const TABS: Array<{ id: Tab; label: string; icon: string }> = [
+  { id: "home", label: "Шкатулка", icon: "chest" },
+  { id: "album", label: "Альбом", icon: "album" },
+  { id: "team", label: "Команда", icon: "user" },
+  { id: "adventure", label: "Приключения", icon: "star" },
 ];
 
 export function App() {
@@ -72,20 +80,42 @@ export function App() {
   }
 
   return (
-    <div className="app">
-      <main className="app-body">
-        {tab === "home" && <HomeScreen state={state} reload={reload} />}
-        {tab === "album" && <AlbumScreen />}
-        {tab === "team" && <TeamScreen />}
-        {tab === "adventure" && <AdventureScreen />}
-      </main>
-      <nav className="tabbar">
-        {TABS.map((t) => (
-          <button key={t.id} className={tab === t.id ? "tab active" : "tab"} onClick={() => setTab(t.id)}>
-            {t.title}
-          </button>
-        ))}
-      </nav>
-    </div>
+    <>
+      <div className="ambient" aria-hidden="true" />
+      <div className="shell">
+        <header className="topbar">
+          <div className="brand">
+            <b>NoYume</b>
+            <i>永暮</i>
+          </div>
+          <div className="top-actions">
+            <span className="sparks" title="Искры">
+              <Icon name="spark" />
+              {state.player.sparks}
+            </span>
+          </div>
+        </header>
+        <main className="view" tabIndex={-1}>
+          {tab === "home" && <HomeScreen state={state} reload={reload} />}
+          {tab === "album" && <AlbumScreen />}
+          {tab === "team" && <TeamScreen />}
+          {tab === "adventure" && <AdventureScreen />}
+        </main>
+        <nav className="tabs" aria-label="Разделы">
+          {TABS.map((t) => (
+            <button
+              key={t.id}
+              className={`tab ${tab === t.id ? "is-active" : ""}`}
+              onClick={() => setTab(t.id)}
+              aria-current={tab === t.id ? "page" : "false"}
+            >
+              <Icon name={t.icon} />
+              <span>{t.label}</span>
+            </button>
+          ))}
+        </nav>
+      </div>
+      <div id="toasts" className="toasts" aria-live="polite" />
+    </>
   );
 }

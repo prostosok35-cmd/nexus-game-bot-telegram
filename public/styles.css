@@ -74,6 +74,12 @@ img {
   max-width: 100%;
 }
 
+svg {
+  width: 18px;
+  height: 18px;
+  flex: none;
+}
+
 /* ── фон ─────────────────────────────────────────────── */
 
 .ambient {
