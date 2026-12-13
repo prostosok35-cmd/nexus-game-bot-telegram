@@ -66,7 +66,7 @@ export function statsFor(rarity: Rarity, role: Role): CardStats {
 }
 
 // Роли по характеру героини (GDD 43: шесть специализаций, у карточки одна основная).
-const ROLE_OF: Record<string, Role> = {
+export const ROLE_OF: Record<string, Role> = {
   raiden: "striker", // Сёгун грома — мощный урон
   yume: "striker", // боксирует с тенью
   fischl: "summoner", // ворон-спутник

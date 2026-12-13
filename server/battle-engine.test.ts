@@ -3,6 +3,7 @@ import {
   applyAction,
   startBattle,
   BattleRuleError,
+  synergyStatsMul,
   type EngineState,
   type SkillDef,
   type UnitSpec,
@@ -178,5 +179,60 @@ describe("боевой движок", () => {
     const bossTurn = applyAction(s, { type: "basic", unitIdx: 0, targetIdx: 0 });
     const dmg = bossTurn.events.find((e) => e.t === "damage" && e.target === "a");
     expect(dmg?.amount).toBeGreaterThan(100);
+  });
+
+  test("синергии: 2 одной роли +8% ATK, 3 одной роли +15% ATK +5% HP, 3 одной серии +10% ATK, 2 общего тега +5% HP", () => {
+    const mk = (role: string, series: string, tags: string[]) => ({ role, series, tags });
+    // 2 striker → ATK ×1.08 у обоих striker; HP без изменений.
+    let m = synergyStatsMul([mk("striker", "genshin", []), mk("striker", "genshin", []), mk("guard", "hsr", [])]);
+    expect(m.atk).toBeCloseTo(1.08);
+    expect(m.hp).toBeCloseTo(1);
+
+    // 3 striker → ATK ×1.15 + HP ×1.05.
+    m = synergyStatsMul([mk("striker", "genshin", []), mk("striker", "hsr", []), mk("striker", "zzz", [])]);
+    expect(m.atk).toBeCloseTo(1.15);
+    expect(m.hp).toBeCloseTo(1.05);
+
+    // 3 одной серии → ATK ×1.10 суммируется с ролевой.
+    m = synergyStatsMul([mk("striker", "genshin", []), mk("striker", "genshin", []), mk("striker", "genshin", [])]);
+    expect(m.atk).toBeCloseTo(1.25);
+    expect(m.hp).toBeCloseTo(1.05);
+
+    // 2 общего тега → HP +5% (роли разные, чтобы не мешать ролевую синергию).
+    m = synergyStatsMul([mk("guard", "hsr", ["moon", "rain"]), mk("sniper", "zzz", ["moon", "rain"]), mk("support", "anime", ["ink"])]);
+    expect(m.hp).toBeCloseTo(1.05);
+    expect(m.atk).toBeCloseTo(1);
+  });
+
+  test("синергии в бою: команда с синергией бьёт ровно по формуле", () => {
+    // Герой: atk 130, враг def 50 → max(1, round(130*100/150)) = 87.
+    const noSyn = startBattle({
+      seed: 9,
+      team: [hero("a"), hero("b")],
+      enemies: [enemy("e1")],
+    });
+    const dmgPlain = applyAction(noSyn, { type: "basic", unitIdx: noSyn.order.indexOf("a"), targetIdx: noSyn.order.indexOf("e1") });
+    // Два striker с синергией ×1.08 ATK: round(130*1.08)=140 → round(140*100/150) = 93.
+    const syn = startBattle({
+      seed: 9,
+      team: [hero("a"), hero("b")],
+      enemies: [enemy("e1")],
+      synergy: { atk: 1.08, hp: 1 },
+    });
+    const dmgSyn = applyAction(syn, { type: "basic", unitIdx: syn.order.indexOf("a"), targetIdx: syn.order.indexOf("e1") });
+    const d1 = dmgPlain.events.find((e) => e.t === "damage" && e.target === "e1");
+    const d2 = dmgSyn.events.find((e) => e.t === "damage" && e.target === "e1");
+    expect(d1?.amount).toBe(87);
+    expect(d2?.amount).toBe(93);
+  });
+
+  test("синергия +5% HP даёт maxHp = round(hp*1.05)", () => {
+    const s = startBattle({
+      seed: 9,
+      team: [hero("a"), hero("b", { spd: 90 })],
+      enemies: [enemy("e1")],
+      synergy: { atk: 1, hp: 1.05 },
+    });
+    expect(u(s, "a").maxHp).toBe(Math.round(1200 * 1.05));
   });
 });

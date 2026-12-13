@@ -1,10 +1,10 @@
 // Боевой API-слой (D1): состав отряда, старт/ход/просмотр боя, главы.
 // Вся игровая логика — здесь и в battle-engine; клиент только выбирает действия.
-import { CARD_BY_ID } from "./content";
-import { CARD_DEFS, getCardDef } from "../content/cards";
+import { CARD_BY_ID, HEROINE_BY_ID } from "./content";
+import { CARD_DEFS, getCardDef, ROLE_OF } from "../content/cards";
 import { statsWithProgress } from "../content/balance";
 import { CHAPTERS, enemySpecsFor, getStage } from "../content/chapters";
-import { applyAction, BattleRuleError, startBattle, type BattleAction, type EngineState, type UnitSpec } from "./battle-engine";
+import { applyAction, BattleRuleError, startBattle, synergyStatsMul, type BattleAction, type EngineState, type SynergyMember, type UnitSpec } from "./battle-engine";
 import type { D1Store } from "./d1-store";
 import { ApiError } from "./game-worker";
 import { addBattleXp, rankOf } from "./progression";
@@ -71,6 +71,29 @@ async function heroSpec(store: D1Store, playerId: string, instanceId: string, ca
   };
 }
 
+// Состав синергий отряда: роли и серии — по cardId, теги — по определению карточки.
+function synergyFor(
+  store: D1Store,
+  instanceIds: string[],
+  owned: Map<string, string>,
+): { atk: number; hp: number } {
+  const members: SynergyMember[] = [];
+  for (const id of instanceIds) {
+    const cardId = owned.get(id);
+    if (!cardId) continue;
+    const card = CARD_BY_ID.get(cardId);
+    if (!card) continue;
+    members.push({ role: ROLE_OF[card.heroine] ?? "striker", series: card.heroine ? seriesOf(card.heroine) : "", tags: card.tags });
+  }
+  return synergyStatsMul(members);
+}
+
+function seriesOf(heroineId: string): string {
+  // Серия = «вселенная» героини; хранится в content.ts (HEROINES).
+  const h = HEROINE_BY_ID.get(heroineId);
+  return h?.series ?? "";
+}
+
 function freshSeed(playerId: string): number {
   // Детерминированный, но уникальный на бой: хэш игрока + тики.
   let h = FIRST_SEED;
@@ -105,7 +128,8 @@ export async function startBattleApi(store: D1Store, playerId: string, stageId: 
   );
 
   const seed = freshSeed(playerId);
-  const state = startBattle({ seed, team: heroes, enemies: enemySpecsFor(stage) });
+  const synergy = synergyFor(store, instanceIds, owned);
+  const state = startBattle({ seed, team: heroes, enemies: enemySpecsFor(stage), synergy });
   const battleId = `b-${seed.toString(36)}-${Date.now().toString(36)}`;
   await store.run(
     `INSERT INTO battle_states (battle_id, player_id, stage_id, state, seq, status, created_at)
@@ -254,6 +278,58 @@ export async function chaptersView(store: D1Store, playerId: string): Promise<Ch
     })),
   };
 }
+
+export interface SynergyPreview {
+  members: { instanceId: string; cardId: string; name: string; role: string }[];
+  atk: number;
+  hp: number;
+  lines: string[];
+}
+
+// Превью синергий текущего отряда (для экрана команды).
+export async function synergiesView(store: D1Store, playerId: string): Promise<SynergyPreview> {
+  const team = await getTeam(store, playerId);
+  const instanceIds = team.slots.filter((s): s is string => !!s);
+  const rows = await store.all<{ id: string; card_id: string }>(
+    "SELECT id, card_id FROM instances WHERE player_id = ?1",
+    playerId,
+  );
+  const owned = new Map(rows.map((r) => [r.id, r.card_id]));
+  const members: SynergyPreview["members"] = [];
+  const synMembers: SynergyMember[] = [];
+  for (const id of instanceIds) {
+    const cardId = owned.get(id);
+    if (!cardId) continue;
+    const card = CARD_BY_ID.get(cardId);
+    if (!card) continue;
+    const role = ROLE_OF[card.heroine] ?? "striker";
+    members.push({ instanceId: id, cardId, name: card.name, role });
+    synMembers.push({ role, series: HEROINE_BY_ID.get(card.heroine)?.series ?? "", tags: card.tags });
+  }
+  const mul = synergyStatsMul(synMembers);
+  const lines: string[] = [];
+  const byRole = new Map<string, number>();
+  for (const m of synMembers) byRole.set(m.role, (byRole.get(m.role) ?? 0) + 1);
+  for (const [role, n] of byRole) {
+    if (n >= 3) lines.push(`3 × ${ROLE_TITLES[role]}: +15% атака, +5% здоровье`);
+    else if (n === 2) lines.push(`2 × ${ROLE_TITLES[role]}: +8% атака`);
+  }
+  const bySeries = new Map<string, number>();
+  for (const m of synMembers) bySeries.set(m.series, (bySeries.get(m.series) ?? 0) + 1);
+  for (const [series, n] of bySeries) {
+    if (n >= 3 && series) lines.push(`3 карты серии ${series}: +10% атака`);
+  }
+  return { members, atk: mul.atk, hp: mul.hp, lines };
+}
+
+const ROLE_TITLES: Record<string, string> = {
+  guard: "страж",
+  striker: "удар",
+  support: "поддержка",
+  controller: "контроль",
+  sniper: "снайпер",
+  summoner: "призыв",
+};
 
 // Реэкспорт для клиента: defs карточек идут открытыми статами (GDD: честные числа).
 export const allCardDefs = CARD_DEFS;

@@ -74,10 +74,17 @@ export interface BattleAction {
   targetIdx: number;
 }
 
+// Синергии отряда (считает battle-worker по ролям/тегам/сериям карточек).
+export interface SynergyMul {
+  atk: number;
+  hp: number;
+}
+
 export interface BattleConfig {
   seed: number;
   team: UnitSpec[];
   enemies: UnitSpec[];
+  synergy?: SynergyMul;
 }
 
 // ── числа v1 ────────────────────────────────────────────────
@@ -99,10 +106,65 @@ function rngNext(state: EngineState): number {
   return state.rngState / 4294967296;
 }
 
+// ── синергии (числа v1, правка — только через задачу баланса) ──
+
+export interface SynergyMember {
+  role: string;
+  series: string;
+  tags: string[];
+}
+
+const SYN_ROLE2_ATK = 0.08;
+const SYN_ROLE3_ATK = 0.15;
+const SYN_ROLE3_HP = 0.05;
+const SYN_SERIES3_ATK = 0.1;
+const SYN_TAGS2_HP = 0.05;
+
+// Множители статов ОТРЯДА: каждый герой получает одинаковые atk/hp-множители.
+export function synergyStatsMul(members: SynergyMember[]): SynergyMul {
+  let atk = 1;
+  let hp = 1;
+  const byRole = new Map<string, number>();
+  for (const m of members) byRole.set(m.role, (byRole.get(m.role) ?? 0) + 1);
+  for (const n of byRole.values()) {
+    if (n >= 3) {
+      atk += SYN_ROLE3_ATK;
+      hp += SYN_ROLE3_HP;
+    } else if (n === 2) {
+      atk += SYN_ROLE2_ATK;
+    }
+  }
+  const bySeries = new Map<string, number>();
+  for (const m of members) bySeries.set(m.series, (bySeries.get(m.series) ?? 0) + 1);
+  for (const n of bySeries.values()) {
+    if (n >= 3) atk += SYN_SERIES3_ATK;
+  }
+  // Общие теги: пары «карта A × карта B» с 2+ общими тегами.
+  for (let i = 0; i < members.length; i++) {
+    for (let j = i + 1; j < members.length; j++) {
+      const shared = members[i].tags.filter((t) => members[j].tags.includes(t)).length;
+      if (shared >= 2) hp += SYN_TAGS2_HP;
+    }
+  }
+  return { atk, hp };
+}
+
 // ── старт боя ───────────────────────────────────────────────
 
 export function startBattle(cfg: BattleConfig): EngineState {
-  const all = [...cfg.team, ...cfg.enemies];
+  const syn = cfg.synergy ?? { atk: 1, hp: 1 };
+  const scaled = (stats: Stats, side: "team" | "enemy"): Stats => {
+    if (side !== "team") return stats;
+    return {
+      ...stats,
+      hp: Math.round(stats.hp * syn.hp),
+      atk: Math.round(stats.atk * syn.atk),
+    };
+  };
+
+  const all = [...cfg.team, ...cfg.enemies].map((u) =>
+    u.side === "team" ? { ...u, stats: scaled(u.stats, "team") } : u,
+  );
   const specs: Record<string, UnitSpec> = {};
   for (const spec of all) specs[spec.uid] = spec;
 
