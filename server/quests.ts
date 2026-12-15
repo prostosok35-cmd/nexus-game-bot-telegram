@@ -3,6 +3,7 @@
 import { DAILY_QUESTS, accountXpForLevel, type QuestDef } from "../content/balance";
 import { dayKey } from "./content";
 import { ApiError } from "./game-worker";
+import { creditSparks } from "./economy";
 import type { D1Store } from "./d1-store";
 
 export interface QuestState {
@@ -125,7 +126,7 @@ export async function claimQuest(store: D1Store, playerId: string, questId: stri
     day,
     questId,
   );
-  await store.run("UPDATE players SET sparks = sparks + ?1 WHERE id = ?2", def.sparks, playerId);
+  await creditSparks(store, playerId, def.sparks, "quest", questId);
   await addAccountXp(store, playerId, def.xp);
 
   const fresh = await store.get<{ sparks: number }>("SELECT sparks FROM players WHERE id = ?1", playerId);

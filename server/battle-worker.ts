@@ -16,7 +16,7 @@ import { getTowerStage, towerEnemySpecs, towerFloor, towerFloors, TOWER_FLOORS, 
 import { dayKey } from "./content";
 import { applyAction, BattleRuleError, startBattle, synergyStatsMul, type BattleAction, type EngineState, type SynergyMember, type UnitSpec } from "./battle-engine";
 import type { D1Store } from "./d1-store";
-import { ApiError } from "./game-worker";
+import { ApiError, addSparks } from "./game-worker";
 import { addBattleXp, rankOf } from "./progression";
 import { questEvent } from "./quests";
 import { achievementEvent } from "./achievements";
@@ -310,7 +310,7 @@ export async function battleAction(
           tower.floor,
           Date.now(),
         );
-        await store.run("UPDATE players SET sparks = sparks + ?1 WHERE id = ?2", amount, playerId);
+        await addSparks(store, playerId, amount, "tower", `tower-${tower.floor}`);
         rewards = { sparks: amount, firstClear: true };
         if (tower.checkpointBonus > 0) rewards.checkpointBonus = tower.checkpointBonus;
       } else {
@@ -334,7 +334,7 @@ export async function battleAction(
           diff.id,
           Date.now(),
         );
-        await store.run("UPDATE players SET sparks = sparks + ?1 WHERE id = ?2", amount, playerId);
+        await addSparks(store, playerId, amount, "stage", `${stage.id}:${diff.id}`);
         rewards = { sparks: amount, firstClear: true };
       } else {
         const day = dayKey();
@@ -355,7 +355,7 @@ export async function battleAction(
             stage.id,
             diff.id,
           );
-          await store.run("UPDATE players SET sparks = sparks + ?1 WHERE id = ?2", amount, playerId);
+          await addSparks(store, playerId, amount, "farm", `${stage.id}:${diff.id}`);
           rewards = { sparks: amount, repeat: true };
         } else {
           rewards = { sparks: 0, farmLimit: true };

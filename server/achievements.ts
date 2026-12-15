@@ -113,7 +113,7 @@ export async function claimAchievement(store: D1Store, playerId: string, id: str
     id,
     Date.now(),
   );
-  await addSparks(store, playerId, def.sparks);
+  await addSparks(store, playerId, def.sparks, "achievement", id);
   const fresh = await store.get<{ sparks: number }>("SELECT sparks FROM players WHERE id = ?1", playerId);
   return { id, sparks: def.sparks, totalSparks: fresh?.sparks ?? 0 };
 }

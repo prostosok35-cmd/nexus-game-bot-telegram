@@ -23,6 +23,7 @@ import {
 } from "./content";
 import type { D1Store, InstanceRow, NightRow, OfferRow, Player } from "./d1-store";
 import { questEvent } from "./quests";
+import { creditSparks } from "./economy";
 import { ROLE_OF } from "../content/cards";
 
 export class ApiError extends Error {
@@ -79,24 +80,20 @@ export async function ensurePlayer(
 
   await store.run(
     `INSERT INTO players (id, name, username, photo, sparks, pigment, created_at)
-     VALUES (?1, ?2, ?3, ?4, ?5, 0, ?6)`,
+     VALUES (?1, ?2, ?3, ?4, 0, 0, ?5)`,
     id,
     profile.name || "Гость",
     profile.username ?? null,
     profile.photo ?? null,
-    ECONOMY.startSparks,
     Date.now(),
   );
+  await creditSparks(store, id, ECONOMY.startSparks, "start", "стартовый капитал");
   await log(store, id, "start", ECONOMY.startSparks, "стартовый капитал");
   return (await getPlayer(store, id))!;
 }
 
-export async function addSparks(store: D1Store, id: string, delta: number) {
-  await store.run(
-    "UPDATE players SET sparks = MAX(0, sparks + ?1) WHERE id = ?2",
-    Math.round(delta),
-    id,
-  );
+export async function addSparks(store: D1Store, id: string, delta: number, source = "other", ref = "") {
+  await creditSparks(store, id, delta, source, ref);
 }
 
 async function addPigment(store: D1Store, id: string, delta: number) {
@@ -445,7 +442,7 @@ export async function openChest(store: D1Store, player: Player, kind: "spark" | 
   );
 
   await applyPity(store, player, rarity);
-  await addSparks(store, player.id, -cost);
+  await addSparks(store, player.id, -cost, "chest", rarity);
   await store.run("UPDATE players SET chests = chests + 1 WHERE id = ?1", player.id);
   await log(store, player.id, "chest", -cost, rarity);
 
@@ -531,7 +528,7 @@ export async function manifestCard(store: D1Store, player: Player, instanceId: s
   }
 
   await store.run("UPDATE instances SET manifested = 1 WHERE id = ?1", instanceId);
-  await addSparks(store, player.id, ECONOMY.manifestSparks);
+  await addSparks(store, player.id, ECONOMY.manifestSparks, "manifest", card.id);
   await log(store, player.id, "manifest", ECONOMY.manifestSparks, card.id);
   await questEvent(store, player.id, "manifest");
 
@@ -613,7 +610,7 @@ export async function publishNight(store: D1Store, player: Player, instanceIds: 
   }
 
   if (gained > 0) {
-    await addSparks(store, player.id, gained);
+    await addSparks(store, player.id, gained, "night", theme.id);
     await log(store, player.id, "night", gained, `${theme.id} ${hits}/6`);
   }
 
@@ -733,7 +730,7 @@ export async function sealHall(store: D1Store, player: Player, hallId: string, d
     day,
     Date.now(),
   );
-  await addSparks(store, player.id, ECONOMY.hallSealSparks);
+  await addSparks(store, player.id, ECONOMY.hallSealSparks, "hall_seal", hallId);
   await log(store, player.id, "hall_seal", ECONOMY.hallSealSparks, hallId);
 
   const fresh = (await getPlayer(store, player.id))!;
@@ -751,7 +748,7 @@ export async function dailySeal(store: D1Store, player: Player) {
   const day = dayKey();
   if (player.lastSeal === day) throw new ApiError(409, "Печать за сегодня уже стоит");
   await store.run("UPDATE players SET last_seal = ?1 WHERE id = ?2", day, player.id);
-  await addSparks(store, player.id, ECONOMY.sealSparks);
+  await addSparks(store, player.id, ECONOMY.sealSparks, "seal", day);
   await log(store, player.id, "seal", ECONOMY.sealSparks, day);
   const fresh = (await getPlayer(store, player.id))!;
   return { gained: ECONOMY.sealSparks, sparks: fresh.sparks };

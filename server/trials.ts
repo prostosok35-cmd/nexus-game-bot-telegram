@@ -2,6 +2,7 @@
 // в бою, только для текущего (первого незакрытого) шага героини.
 import { TRIALS, getTrial, type TrialMetric } from "../content/trials";
 import { ApiError } from "./game-worker";
+import { creditSparks } from "./economy";
 import type { D1Store } from "./d1-store";
 
 export interface TrialStepView {
@@ -147,7 +148,7 @@ export async function claimTrial(store: D1Store, playerId: string, heroineId: st
     step,
     def.goal,
   );
-  await store.run("UPDATE players SET sparks = sparks + ?1 WHERE id = ?2", def.sparks, playerId);
+  await creditSparks(store, playerId, def.sparks, "trial", `${heroineId}:${step}`);
   const fresh = await store.get<{ sparks: number }>("SELECT sparks FROM players WHERE id = ?1", playerId);
   return { heroineId, step, sparks: def.sparks, totalSparks: fresh?.sparks ?? 0 };
 }

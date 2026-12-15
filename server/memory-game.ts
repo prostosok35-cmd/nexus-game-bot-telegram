@@ -144,7 +144,7 @@ export async function memoryFinish(
     day,
     gameNo,
   );
-  if (sparks > 0) await addSparks(store, playerId, sparks);
+  if (sparks > 0) await addSparks(store, playerId, sparks, "memory", `game-${gameNo}`);
   const player = await store.get<{ sparks: number }>("SELECT sparks FROM players WHERE id = ?1", playerId);
   const gamesLeft = MEMORY_GAMES_PER_DAY - (await gamesToday(store, playerId, day)).length;
   return { correct, score, sparks, totalSparks: player?.sparks ?? 0, gamesLeft };

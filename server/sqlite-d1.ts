@@ -15,8 +15,8 @@ export class SqliteD1 {
         all: async <T>() => ({ results: this.db.prepare(query).all(...(params as never[])) as T[] }),
         first: async <T>() => ((this.db.prepare(query).get(...(params as never[])) as T) ?? null),
         run: async () => {
-          this.db.prepare(query).run(...(params as never[]));
-          return { success: true };
+          const info = this.db.prepare(query).run(...(params as never[]));
+          return { success: true, meta: { changes: Number(info.changes), last_row_id: Number(info.lastInsertRowid) } };
         },
       }),
     };

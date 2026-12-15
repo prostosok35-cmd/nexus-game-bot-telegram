@@ -83,6 +83,19 @@ const STATEMENTS = [
   `CREATE TABLE IF NOT EXISTS pve_farm (player_id TEXT NOT NULL, day TEXT NOT NULL, stage_id TEXT NOT NULL, difficulty TEXT NOT NULL, count INTEGER NOT NULL DEFAULT 0, PRIMARY KEY (player_id, day, stage_id, difficulty))`,
   `CREATE TABLE IF NOT EXISTS tower_progress (player_id TEXT PRIMARY KEY, floor INTEGER NOT NULL DEFAULT 0, updated_at INTEGER NOT NULL DEFAULT 0)`,
   `CREATE TABLE IF NOT EXISTS trial_progress (player_id TEXT NOT NULL, heroine_id TEXT NOT NULL, step INTEGER NOT NULL, progress INTEGER NOT NULL DEFAULT 0, claimed INTEGER NOT NULL DEFAULT 0, PRIMARY KEY (player_id, heroine_id, step))`,
+  // Итерация 4: экономика — журнал искр, эхо, магазин, Stars-платежи.
+  `CREATE TABLE IF NOT EXISTS spark_ledger (id INTEGER PRIMARY KEY AUTOINCREMENT, player_id TEXT NOT NULL, delta INTEGER NOT NULL, source TEXT NOT NULL, ref TEXT NOT NULL DEFAULT '', balance_after INTEGER NOT NULL DEFAULT 0, at INTEGER NOT NULL)`,
+  `CREATE INDEX IF NOT EXISTS idx_ledger_player ON spark_ledger(player_id, id)`,
+  `CREATE TABLE IF NOT EXISTS player_echo (player_id TEXT PRIMARY KEY, echo INTEGER NOT NULL DEFAULT 0)`,
+  `CREATE TABLE IF NOT EXISTS shop_purchases (id INTEGER PRIMARY KEY AUTOINCREMENT, player_id TEXT NOT NULL, item_kind TEXT NOT NULL, item_id TEXT NOT NULL, day TEXT NOT NULL, price INTEGER NOT NULL, currency TEXT NOT NULL, at INTEGER NOT NULL)`,
+  `CREATE UNIQUE INDEX IF NOT EXISTS idx_shop_daily ON shop_purchases(player_id, item_kind, item_id, day)`,
+  `CREATE TABLE IF NOT EXISTS stars_invoices (id TEXT PRIMARY KEY, player_id TEXT NOT NULL, product_id TEXT NOT NULL, card_id TEXT, stars INTEGER NOT NULL, status TEXT NOT NULL DEFAULT 'pending', created_at INTEGER NOT NULL)`,
+  `CREATE TABLE IF NOT EXISTS stars_payments (charge_id TEXT PRIMARY KEY, invoice_id TEXT NOT NULL, player_id TEXT NOT NULL, product_id TEXT NOT NULL, card_id TEXT, title TEXT NOT NULL, stars INTEGER NOT NULL, status TEXT NOT NULL DEFAULT 'paid', at INTEGER NOT NULL, refunded_at INTEGER)`,
+  `CREATE INDEX IF NOT EXISTS idx_stars_player ON stars_payments(player_id, at)`,
+  `CREATE TABLE IF NOT EXISTS player_passes (player_id TEXT PRIMARY KEY, until INTEGER NOT NULL DEFAULT 0, bought_at INTEGER NOT NULL)`,
+  `CREATE TABLE IF NOT EXISTS pass_days (player_id TEXT NOT NULL, day TEXT NOT NULL, PRIMARY KEY (player_id, day))`,
+  `CREATE TABLE IF NOT EXISTS player_cosmetics (player_id TEXT NOT NULL, item_id TEXT NOT NULL, at INTEGER NOT NULL, PRIMARY KEY (player_id, item_id))`,
+  `CREATE TABLE IF NOT EXISTS player_portraits (player_id TEXT NOT NULL, card_id TEXT NOT NULL, at INTEGER NOT NULL, PRIMARY KEY (player_id, card_id))`,
 ];
 
 export class D1Store {
@@ -116,6 +129,22 @@ export class D1Store {
             )
             .bind()
             .run();
+          // Журнал искр (итерация 4): один раз переносим старые операции из log.
+          const ledgerCount = await this.d1
+            .prepare("SELECT COUNT(*) AS n FROM spark_ledger")
+            .bind()
+            .first<{ n: number }>();
+          if (!ledgerCount?.n) {
+            await this.d1
+              .prepare(
+                `INSERT INTO spark_ledger (player_id, delta, source, ref, balance_after, at)
+                 SELECT player_id, amount, kind, COALESCE(meta, ''), 0, at FROM log
+                 WHERE kind IN ('start','chest','manifest','night','hall_seal','seal')
+                 ORDER BY at ASC, id ASC`,
+              )
+              .bind()
+              .run();
+          }
         });
     }
     return this.ready;
@@ -147,6 +176,17 @@ export class D1Store {
         .bind(...params)
         .run()
         .then(() => undefined),
+    );
+  }
+
+  // Как run, но возвращает число изменённых строк (нужно для идемпотентных вставок).
+  runChanges(sql: string, ...params: unknown[]): Promise<number> {
+    return this.ensure().then(() =>
+      this.d1
+        .prepare(sql)
+        .bind(...params)
+        .run()
+        .then((r) => Number((r as { meta?: { changes?: number } } | null)?.meta?.changes ?? 0)),
     );
   }
 }
