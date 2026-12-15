@@ -31,6 +31,43 @@ export function xpPerWin(chapter: number): number {
 // Копий-экземпляров нужно списать, чтобы поднять ранг до N (merge, задача 2.2).
 export const COPIES_FOR_RANK: Record<number, number> = { 2: 2, 3: 4, 4: 8, 5: 16 };
 
+/* ── PvE: главы 2–4, сложности, фарм, башня, испытания (итерация 3) ── */
+
+// Награда за первое прохождение этапа по номеру главы (искры, обычная сложность).
+export const CHAPTER_REWARDS: Record<number, number[]> = {
+  1: [50, 60, 70, 80, 90, 150],
+  2: [70, 80, 90, 100, 110, 200],
+  3: [90, 100, 110, 120, 130, 250],
+  4: [110, 120, 130, 140, 150, 300],
+};
+
+export type DifficultyId = "normal" | "hard" | "expert" | "master";
+
+export interface DifficultyDef {
+  id: DifficultyId;
+  title: string;
+  order: number;
+  enemyMul: number;
+  rewardMul: number;
+}
+
+// Сложности (GDD 32): статы врагов растут, награда за первое прохождение тоже.
+export const DIFFICULTIES: DifficultyDef[] = [
+  { id: "normal", title: "Обычный", order: 1, enemyMul: 1, rewardMul: 1 },
+  { id: "hard", title: "Сложный", order: 2, enemyMul: 1.35, rewardMul: 1.3 },
+  { id: "expert", title: "Эксперт", order: 3, enemyMul: 1.75, rewardMul: 1.7 },
+  { id: "master", title: "Мастер", order: 4, enemyMul: 2.25, rewardMul: 2.2 },
+];
+
+export function difficultyDef(id: string): DifficultyDef | undefined {
+  return DIFFICULTIES.find((d) => d.id === id);
+}
+
+// Повтор этапа даёт уменьшенную награду N раз в день (серверная дата).
+export const DAILY_FARM_LIMIT = 5;
+export const REPEAT_REWARD_MUL = 0.3;
+export const REPEAT_REWARD_MIN = 10;
+
 /* ── задания и XP аккаунта (задача 2.5) ───────────────────── */
 
 // Дневные задания: цель за день и награда (искры, XP аккаунта).

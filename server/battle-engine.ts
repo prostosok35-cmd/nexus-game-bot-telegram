@@ -405,7 +405,24 @@ function enemyTurn(state: EngineState, events: BattleEvent[]) {
     return;
   }
 
-  const skill = actor.phase >= 3 && spec.active3 ? spec.active3 : actor.phase === 2 && spec.active2 ? spec.active2 : spec.active;
+  // Не-босс с active2 (элиты, часть обычных) копит энергию и бьёт усиленным ударом.
+  if (actor.phase === 1 && actor.kind !== "boss" && spec.active2) {
+    if (actor.energy >= spec.active2.cost) {
+      actor.energy -= spec.active2.cost;
+      resolveSkill(state, actor, spec, spec.active2, pickFoeTarget(state, actor), events, true);
+    } else {
+      resolveSkill(state, actor, spec, spec.basic, pickFoeTarget(state, actor), events, false);
+    }
+    endOfTurn(state, actor, events);
+    return;
+  }
+
+  const skill =
+    actor.phase >= 3 && spec.active3
+      ? spec.active3
+      : actor.phase === 2 && spec.active2
+        ? spec.active2
+        : spec.active;
 
   // Поддержка лечит раненого союзника (<60% hp), если есть кому лечить.
   if (skill.kind === "heal" && actor.energy >= skill.cost) {

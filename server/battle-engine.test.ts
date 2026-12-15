@@ -302,4 +302,28 @@ describe("боевой движок", () => {
     }
     expect(u(s, "boss").phase).toBe(3);
   });
+
+  test("элита с active2 копит энергию и бьёт усиленным ударом (cost 75)", () => {
+    const elite: UnitSpec = {
+      ...enemy("e1", { hp: 5000, atk: 100, spd: 200 }, "elite"),
+      active: skill("damage", 1.1, 50),
+      active2: skill("damage", 2.2, 75),
+    };
+    let s = startBattle({ seed: 21, team: [hero("a", { spd: 50, hp: 5000, def: 0 })], enemies: [elite] });
+    const dmg: number[] = [];
+    for (let i = 0; i < 5 && s.status === "active"; i++) {
+      const actor = u(s, s.order[s.cursor]);
+      const r =
+        actor.side === "team"
+          ? applyAction(s, { type: "basic", unitIdx: s.cursor, targetIdx: s.order.indexOf("e1") })
+          : applyAction(s, { type: "basic", unitIdx: s.cursor, targetIdx: s.cursor });
+      const hit = r.events.find((e) => e.t === "damage" && e.target === "a");
+      if (hit?.amount) dmg.push(hit.amount);
+      s = r.state;
+    }
+    // Базовая атака: round(100*100/100) = 100 (энергия 50 < 75);
+    // затем active2 (×2.2) с резистом 10: round(220 × 0.95) = 209.
+    expect(dmg[0]).toBe(100);
+    expect(dmg[1]).toBe(209);
+  });
 });
