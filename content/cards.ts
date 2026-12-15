@@ -16,10 +16,12 @@ export interface CardStats {
   res: number;
 }
 
+export type SkillKind = "damage" | "heal" | "shield" | "taunt" | "buff" | "stun" | "charm" | "damageAll" | "healAll";
+
 export interface CardSkill {
   id: string;
   name: string;
-  kind: "damage" | "heal" | "shield" | "taunt" | "buff";
+  kind: SkillKind;
   power: number;
   cost: number;
 }
@@ -109,7 +111,7 @@ function skillFor(role: Role) {
     case "support":
       return { name: "Лунный свет", kind: "heal", power: 1.3, cost: 50 };
     case "controller":
-      return { name: "Оковы тьмы", kind: "taunt", power: 0, cost: 50 };
+      return { name: "Оковы тьмы", kind: "stun", power: 0, cost: 50 };
     case "sniper":
       return { name: "Точный выстрел", kind: "damage", power: 2.2, cost: 50 };
     case "summoner":

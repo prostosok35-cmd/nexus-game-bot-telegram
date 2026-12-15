@@ -8,7 +8,7 @@ export class BattleRuleError extends Error {}
 export interface SkillDef {
   id: string;
   name: string;
-  kind: "damage" | "heal" | "shield" | "taunt" | "buff";
+  kind: "damage" | "heal" | "shield" | "taunt" | "buff" | "stun" | "charm" | "damageAll" | "healAll";
   power: number;
   cost: number;
 }
@@ -31,6 +31,8 @@ export interface UnitSpec {
   basic: SkillDef;
   active: SkillDef;
   active2?: SkillDef;
+  active3?: SkillDef;
+  phase3At?: number;
 }
 
 export interface UnitState {
@@ -46,10 +48,12 @@ export interface UnitState {
   atkBuffTurns: number;
   alive: boolean;
   phase: number;
+  stunTurns: number;
+  charmTurns: number;
 }
 
 export interface BattleEvent {
-  t: "damage" | "heal" | "shield" | "buff" | "taunt" | "phase" | "death" | "end";
+  t: "damage" | "heal" | "shield" | "buff" | "taunt" | "stun" | "charm" | "phase" | "death" | "end";
   uid?: string;
   target?: string;
   amount?: number;
@@ -181,6 +185,8 @@ export function startBattle(cfg: BattleConfig): EngineState {
     atkBuffTurns: 0,
     alive: true,
     phase: 1,
+    stunTurns: 0,
+    charmTurns: 0,
   }));
 
   // Порядок ходов: SPD по убыванию; ничья — команда раньше врага, затем по uid.
@@ -236,22 +242,13 @@ function resolveSkill(
   events: BattleEvent[],
   isAbility: boolean,
 ) {
-  const needEnemy = skill.kind === "damage" || skill.kind === "taunt";
+  const needEnemy = skill.kind === "damage" || skill.kind === "taunt" || skill.kind === "stun" || skill.kind === "charm";
   if (needEnemy && target.side === actor.side) throw new BattleRuleError("Эта способность бьёт по врагу");
   if (!needEnemy && target.side !== actor.side) throw new BattleRuleError("Эта способность — для союзника");
 
   switch (skill.kind) {
     case "damage": {
-      const buff = actor.atkBuffTurns > 0 ? BUFF_MULT : 1;
-      const atk = Math.round(spec.stats.atk * buff);
-      const targetSpec = state.specs[target.uid];
-      let amount = Math.max(1, Math.round((atk * skill.power * 100) / (100 + targetSpec.stats.def)));
-      if (isAbility) amount = Math.max(1, Math.round(amount * (1 - targetSpec.stats.res / RES_DIVISOR)));
-      let crit = false;
-      if (rngNext(state) * 100 < spec.stats.crit) {
-        amount = Math.round(amount * CRIT_MULT);
-        crit = true;
-      }
+      const { amount, crit } = calcDamage(state, effectiveAtk(actor, spec), spec.stats.crit, target, skill.power, isAbility);
       applyDamage(state, target, amount, crit, events);
       break;
     }
@@ -278,7 +275,55 @@ function resolveSkill(
       events.push({ t: "buff", uid: actor.uid, target: target.uid, amount: 25, text: `${actor.name} усиливает ${target.name} (+25% атаки)` });
       break;
     }
+    case "stun": {
+      target.stunTurns = 1;
+      events.push({ t: "stun", uid: actor.uid, target: target.uid, text: `${actor.name} оглушает ${target.name}` });
+      break;
+    }
+    case "charm": {
+      target.charmTurns = 1;
+      events.push({ t: "charm", uid: actor.uid, target: target.uid, text: `${actor.name} берёт под контроль ${target.name}` });
+      break;
+    }
+    case "damageAll": {
+      const foes = state.units.filter((u) => u.side !== actor.side && u.alive);
+      for (const foe of foes) {
+        const { amount, crit } = calcDamage(state, effectiveAtk(actor, spec), spec.stats.crit, foe, skill.power, isAbility);
+        applyDamage(state, foe, amount, crit, events);
+      }
+      break;
+    }
+    case "healAll": {
+      const allies = state.units.filter((u) => u.side === actor.side && u.alive);
+      for (const ally of allies) {
+        const amount = Math.round(effectiveAtk(actor, spec) * skill.power);
+        const healed = Math.min(amount, ally.maxHp - ally.hp);
+        ally.hp += healed;
+        events.push({ t: "heal", uid: actor.uid, target: ally.uid, amount: healed, text: `${actor.name} лечит ${ally.name} на ${healed}` });
+      }
+      break;
+    }
   }
+}
+
+// Урон по формуле v1: max(1, round(atk × power × 100 / (100 + def))), резист делит на 200, крит ×1.75.
+function calcDamage(
+  state: EngineState,
+  atk: number,
+  critChance: number,
+  target: UnitState,
+  power: number,
+  isAbility: boolean,
+): { amount: number; crit: boolean } {
+  const targetSpec = state.specs[target.uid];
+  let amount = Math.max(1, Math.round((atk * power * 100) / (100 + targetSpec.stats.def)));
+  if (isAbility) amount = Math.max(1, Math.round(amount * (1 - targetSpec.stats.res / RES_DIVISOR)));
+  let crit = false;
+  if (rngNext(state) * 100 < critChance) {
+    amount = Math.round(amount * CRIT_MULT);
+    crit = true;
+  }
+  return { amount, crit };
 }
 
 function applyDamage(state: EngineState, target: UnitState, amount: number, crit: boolean, events: BattleEvent[]) {
@@ -307,11 +352,17 @@ function endOfTurn(state: EngineState, actor: UnitState, events: BattleEvent[]) 
   if (actor.tauntTurns > 0) actor.tauntTurns -= 1;
   if (actor.atkBuffTurns > 0) actor.atkBuffTurns -= 1;
 
-  // Фаза босса: hp ≤ 50% → фаза 2.
+  // Фазы босса: hp ≤ 50% → фаза 2; hp ≤ phase3At (25%) и есть active3 → фаза 3.
   for (const u of state.units) {
-    if (u.kind === "boss" && u.alive && u.phase === 1 && u.hp <= u.maxHp / 2) {
+    if (u.kind !== "boss" || !u.alive) continue;
+    if (u.phase === 1 && u.hp <= u.maxHp / 2) {
       u.phase = 2;
       events.push({ t: "phase", uid: u.uid, text: `${u.name} переходит во вторую фазу` });
+    }
+    const spec = state.specs[u.uid];
+    if (u.phase === 2 && spec?.active3 && u.hp <= u.maxHp * (spec.phase3At ?? 0.25)) {
+      u.phase = 3;
+      events.push({ t: "phase", uid: u.uid, text: `${u.name} переходит в третью фазу` });
     }
   }
 
@@ -344,7 +395,17 @@ function advanceCursor(state: EngineState) {
 function enemyTurn(state: EngineState, events: BattleEvent[]) {
   const actor = unitOf(state, state.order[state.cursor]);
   const spec = state.specs[actor.uid];
-  const skill = actor.phase === 2 && spec.active2 ? spec.active2 : spec.active;
+
+  // Оглушение или контроль: враг пропускает ход.
+  if ((actor.stunTurns ?? 0) > 0 || (actor.charmTurns ?? 0) > 0) {
+    if ((actor.stunTurns ?? 0) > 0) actor.stunTurns -= 1;
+    if ((actor.charmTurns ?? 0) > 0) actor.charmTurns -= 1;
+    events.push({ t: "stun", uid: actor.uid, text: `${actor.name} пропускает ход` });
+    endOfTurn(state, actor, events);
+    return;
+  }
+
+  const skill = actor.phase >= 3 && spec.active3 ? spec.active3 : actor.phase === 2 && spec.active2 ? spec.active2 : spec.active;
 
   // Поддержка лечит раненого союзника (<60% hp), если есть кому лечить.
   if (skill.kind === "heal" && actor.energy >= skill.cost) {
@@ -356,6 +417,47 @@ function enemyTurn(state: EngineState, events: BattleEvent[]) {
       endOfTurn(state, actor, events);
       return;
     }
+  }
+
+  // Массовое лечение — когда ранен хотя бы один союзник.
+  if (skill.kind === "healAll" && actor.energy >= skill.cost) {
+    const injured = state.units.some((u) => u.side === actor.side && u.alive && u.hp < u.maxHp * 0.6);
+    if (injured) {
+      actor.energy -= skill.cost;
+      resolveSkill(state, actor, spec, skill, actor, events, true);
+      endOfTurn(state, actor, events);
+      return;
+    }
+  }
+
+  // Массовый урон по всем героиням.
+  if (skill.kind === "damageAll" && actor.energy >= skill.cost) {
+    actor.energy -= skill.cost;
+    resolveSkill(state, actor, spec, skill, actor, events, true);
+    endOfTurn(state, actor, events);
+    return;
+  }
+
+  // Контроль: раз в 3 хода (cost 75) босс забирает героиню.
+  if (skill.kind === "charm" && actor.energy >= skill.cost) {
+    const foes = state.units
+      .filter((u) => u.side !== actor.side && u.alive)
+      .sort((a, b) => (a.uid < b.uid ? -1 : 1));
+    if (foes.length > 0) {
+      const target = foes[Math.floor(rngNext(state) * foes.length)];
+      actor.energy -= skill.cost;
+      resolveSkill(state, actor, spec, skill, target, events, true);
+      endOfTurn(state, actor, events);
+      return;
+    }
+  }
+
+  if (skill.kind === "stun" && actor.energy >= skill.cost) {
+    const target = pickFoeTarget(state, actor);
+    actor.energy -= skill.cost;
+    resolveSkill(state, actor, spec, skill, target, events, true);
+    endOfTurn(state, actor, events);
+    return;
   }
 
   const target = pickFoeTarget(state, actor);
@@ -383,6 +485,15 @@ export function applyAction(
   // Ход врага — автомат: параметры действия игнорируются.
   if (actor.side === "enemy") {
     enemyTurn(state, events);
+    return { state, events };
+  }
+
+  // Героиня под оглушением или контролем пропускает ход.
+  if ((actor.stunTurns ?? 0) > 0 || (actor.charmTurns ?? 0) > 0) {
+    if ((actor.stunTurns ?? 0) > 0) actor.stunTurns -= 1;
+    if ((actor.charmTurns ?? 0) > 0) actor.charmTurns -= 1;
+    events.push({ t: "charm", uid: actorUid, text: `${actor.name} не может действовать` });
+    endOfTurn(state, actor, events);
     return { state, events };
   }
 

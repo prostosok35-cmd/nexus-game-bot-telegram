@@ -235,4 +235,71 @@ describe("боевой движок", () => {
     });
     expect(u(s, "a").maxHp).toBe(Math.round(1200 * 1.05));
   });
+
+  test("оглушение: враг пропускает следующий ход и получает событие stun", () => {
+    const stunner: UnitSpec = { ...hero("c", { spd: 200 }), active: skill("stun", 0, 50) };
+    let s = startBattle({ seed: 3, team: [stunner, hero("a", { spd: 90, hp: 1200 })], enemies: [enemy("e1", { spd: 150 })] });
+    s = applyAction(s, { type: "ability", unitIdx: s.order.indexOf("c"), targetIdx: s.order.indexOf("e1") }).state;
+    expect(u(s, "e1").stunTurns).toBe(1);
+    const skip = applyAction(s, { type: "basic", unitIdx: s.order.indexOf("e1"), targetIdx: s.order.indexOf("e1") });
+    s = skip.state;
+    expect(skip.events.some((e) => e.t === "stun" && e.uid === "e1")).toBe(true);
+    expect(skip.events.some((e) => e.t === "damage" && e.target === "a")).toBe(false);
+    expect(u(s, "e1").stunTurns).toBe(0);
+  });
+
+  test("контроль: очарованная героиня пропускает ход", () => {
+    const charmer: UnitSpec = {
+      ...enemy("boss", { hp: 3000, atk: 100, spd: 200 }, "boss"),
+      active: skill("charm", 0, 50),
+    };
+    const s = startBattle({ seed: 4, team: [hero("a", { spd: 100 })], enemies: [charmer] });
+    const r = applyAction(s, { type: "basic", unitIdx: 0, targetIdx: 0 });
+    expect(u(r.state, "a").charmTurns).toBe(1);
+    const before = u(r.state, "boss").hp;
+    const skip = applyAction(r.state, { type: "ability", unitIdx: r.state.order.indexOf("a"), targetIdx: r.state.order.indexOf("boss") });
+    expect(skip.events.some((e) => e.t === "charm" && e.uid === "a")).toBe(true);
+    expect(u(skip.state, "boss").hp).toBe(before);
+    expect(u(skip.state, "a").charmTurns).toBe(0);
+  });
+
+  test("damageAll: босс бьёт по всем героиням сразу", () => {
+    const mage: UnitSpec = { ...enemy("boss", { atk: 100, spd: 200 }, "boss"), active: skill("damageAll", 1, 50) };
+    const s0 = startBattle({ seed: 6, team: [hero("a", { spd: 100 }), hero("b", { spd: 90 })], enemies: [mage] });
+    const r = applyAction(s0, { type: "basic", unitIdx: 0, targetIdx: 0 });
+    const targets = r.events.filter((e) => e.t === "damage").map((e) => e.target).sort();
+    expect(targets).toEqual(["a", "b"]);
+  });
+
+  test("healAll: враг лечит всех раненых союзников", () => {
+    const healer: UnitSpec = {
+      ...enemy("e0", { hp: 900, atk: 100, spd: 200 }, "boss"),
+      active: skill("healAll", 1, 50),
+    };
+    const s0 = startBattle({ seed: 7, team: [hero("a", { atk: 300, spd: 300 })], enemies: [healer, enemy("e1", { hp: 250, spd: 90 })] });
+    const s = applyAction(s0, { type: "basic", unitIdx: s0.order.indexOf("a"), targetIdx: s0.order.indexOf("e1") }).state;
+    expect(u(s, "e1").hp).toBeLessThan(250 * 0.6);
+    const bossTurn = applyAction(s, { type: "basic", unitIdx: 0, targetIdx: 0 });
+    expect(bossTurn.events.some((e) => e.t === "heal" && e.target === "e1")).toBe(true);
+    expect(u(bossTurn.state, "e1").hp).toBeGreaterThan(50);
+  });
+
+  test("финальный босс: третья фаза при hp ≤ 25% и active3", () => {
+    const finalBoss: UnitSpec = {
+      ...enemy("boss", { hp: 1000, atk: 100, spd: 100 }, "boss"),
+      active2: skill("damage", 2.4, 50),
+      active3: skill("damage", 3.2, 50),
+      phase3At: 0.25,
+    };
+    let s = startBattle({ seed: 12, team: [hero("a", { atk: 400, spd: 200, hp: 5000 })], enemies: [finalBoss] });
+    for (let i = 0; i < 8 && u(s, "boss").phase < 3; i++) {
+      const actor = u(s, s.order[s.cursor]);
+      const r =
+        actor.side === "team"
+          ? applyAction(s, { type: "basic", unitIdx: s.cursor, targetIdx: s.order.indexOf("boss") })
+          : applyAction(s, { type: "basic", unitIdx: s.cursor, targetIdx: s.cursor });
+      s = r.state;
+    }
+    expect(u(s, "boss").phase).toBe(3);
+  });
 });
