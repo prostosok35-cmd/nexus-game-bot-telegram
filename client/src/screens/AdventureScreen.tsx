@@ -1,14 +1,82 @@
-// Приключения: этапы главы 1 и бой (задача 1.6).
-// Клиент только показывает состояние и выбирает действия; вся логика — на сервере.
+// Приключения (итерация 3): главы 1–4 со сложностями, башня 50 этажей,
+// испытания 12 героинь и бой. Клиент только показывает; вся логика — на сервере.
 import { useCallback, useEffect, useRef, useState } from "react";
 import { api } from "../api";
+
+type DifficultyId = "normal" | "hard" | "expert" | "master";
+
+interface StageDifficulty {
+  id: DifficultyId;
+  title: string;
+  enemyMul: number;
+  reward: number;
+  repeatReward: number;
+  repeatLeft: number;
+  unlocked: boolean;
+  cleared: boolean;
+}
+
+interface StageInfo {
+  id: string;
+  index: number;
+  title: string;
+  enemyKinds: string[];
+  reward: number;
+  cleared: boolean;
+  difficulties: StageDifficulty[];
+}
 
 interface ChaptersView {
   chapters: {
     id: string;
     title: string;
-    stages: { id: string; index: number; title: string; enemyKinds: string[]; reward: number; cleared: boolean }[];
+    stages: StageInfo[];
   }[];
+}
+
+interface TowerFloor {
+  id: string;
+  floor: number;
+  title: string;
+  enemyKinds: string[];
+  statMul: number;
+  reward: number;
+  checkpointBonus: number;
+  cleared: boolean;
+  unlocked: boolean;
+}
+
+interface TowerView {
+  floors: TowerFloor[];
+  cleared: number;
+  nextFloor: number | null;
+  totalFloors: number;
+  checkpointEvery: number;
+}
+
+interface TrialStep {
+  step: number;
+  title: string;
+  metric: string;
+  goal: number;
+  progress: number;
+  sparks: number;
+  claimed: boolean;
+  unlocked: boolean;
+}
+
+interface TrialInfo {
+  heroineId: string;
+  name: string;
+  role: string;
+  theme: string;
+  steps: TrialStep[];
+  done: boolean;
+}
+
+interface TrialsView {
+  trials: TrialInfo[];
+  done: number;
 }
 
 interface UnitState {
@@ -24,11 +92,15 @@ interface UnitState {
   atkBuffTurns: number;
   alive: boolean;
   phase: number;
+  stunTurns?: number;
+  charmTurns?: number;
 }
+
+type SkillKind = "damage" | "heal" | "shield" | "taunt" | "buff" | "stun" | "charm" | "damageAll" | "healAll";
 
 interface SkillInfo {
   name: string;
-  kind: "damage" | "heal" | "shield" | "taunt" | "buff";
+  kind: SkillKind;
   power: number;
   cost: number;
 }
@@ -36,7 +108,7 @@ interface SkillInfo {
 interface EngineState {
   turn: number;
   units: UnitState[];
-  specs: Record<string, { uid: string; name: string; side: "team" | "enemy"; kind: string; basic: SkillInfo; active: SkillInfo; active2?: SkillInfo }>;
+  specs: Record<string, { uid: string; name: string; side: "team" | "enemy"; kind: string; basic: SkillInfo; active: SkillInfo; active2?: SkillInfo; active3?: SkillInfo }>;
   order: string[];
   cursor: number;
   status: "active" | "win" | "lose";
@@ -49,9 +121,17 @@ interface BattleView {
   state: EngineState;
 }
 
+interface BattleRewards {
+  sparks: number;
+  firstClear?: boolean;
+  repeat?: boolean;
+  farmLimit?: boolean;
+  checkpointBonus?: number;
+}
+
 interface BattleStepResult extends BattleView {
   events: { text: string }[];
-  rewards?: { sparks: number };
+  rewards?: BattleRewards;
 }
 
 const KIND_RU: Record<string, string> = {
@@ -63,32 +143,76 @@ const KIND_RU: Record<string, string> = {
   boss: "Босс",
 };
 
+const ROLE_RU: Record<string, string> = {
+  guard: "Страж",
+  striker: "Боец",
+  support: "Поддержка",
+  controller: "Контролёр",
+  sniper: "Снайпер",
+  summoner: "Призыватель",
+};
+
 interface StepAction {
   type: "basic" | "ability";
   unitIdx: number;
   targetIdx: number;
 }
 
+type SubTab = "chapters" | "tower" | "trials";
+
 function actorOf(state: EngineState): UnitState | undefined {
   return state.units.find((u) => u.uid === state.order[state.cursor]);
 }
 
+function rewardText(r: BattleRewards): string {
+  if (r.farmLimit) return "Лимит наград за сегодня исчерпан — бой без искр.";
+  const parts: string[] = [`+${r.sparks} ✦`];
+  if (r.firstClear) parts.push("первое прохождение");
+  if (r.repeat) parts.push("повтор");
+  if (r.checkpointBonus) parts.push(`чекпоинт +${r.checkpointBonus} ✦`);
+  return `Награда: ${parts.join(" · ")}`;
+}
+
 export function AdventureScreen() {
+  const [subTab, setSubTab] = useState<SubTab>("chapters");
   const [chapters, setChapters] = useState<ChaptersView | null>(null);
+  const [tower, setTower] = useState<TowerView | null>(null);
+  const [trials, setTrials] = useState<TrialsView | null>(null);
+  const [diffChoice, setDiffChoice] = useState<Record<string, DifficultyId>>({});
   const [battle, setBattle] = useState<BattleView | null>(null);
   const [log, setLog] = useState<string[]>([]);
   const [pending, setPending] = useState<{ type: "basic" | "ability"; targetSide: "team" | "enemy" } | null>(null);
   const [busy, setBusy] = useState(false);
   const [msg, setMsg] = useState<string | null>(null);
-  const [rewards, setRewards] = useState<number | null>(null);
+  const [rewards, setRewards] = useState<BattleRewards | null>(null);
   const busyRef = useRef(false);
 
-  useEffect(() => {
+  const loadChapters = useCallback(() => {
     api
       .get<ChaptersView>("/api/chapters")
       .then(setChapters)
       .catch((e) => setMsg(String((e as Error).message ?? e)));
   }, []);
+
+  const loadTower = useCallback(() => {
+    api
+      .get<TowerView>("/api/tower")
+      .then(setTower)
+      .catch((e) => setMsg(String((e as Error).message ?? e)));
+  }, []);
+
+  const loadTrials = useCallback(() => {
+    api
+      .get<TrialsView>("/api/trials")
+      .then(setTrials)
+      .catch((e) => setMsg(String((e as Error).message ?? e)));
+  }, []);
+
+  useEffect(() => {
+    loadChapters();
+    loadTower();
+    loadTrials();
+  }, [loadChapters, loadTower, loadTrials]);
 
   const pushLog = (events: { text: string }[]) => {
     if (events.length === 0) return;
@@ -108,7 +232,7 @@ export function AdventureScreen() {
       });
       setBattle({ battleId: r.battleId, stageId: r.stageId, status: r.status, state: r.state });
       pushLog(r.events);
-      if (r.rewards) setRewards(r.rewards.sparks);
+      if (r.rewards) setRewards(r.rewards);
       while (r.status === "active" && actorOf(r.state)?.side === "enemy") {
         r = await api.post<BattleStepResult>("/api/battle/action", {
           battleId: r.battleId,
@@ -116,6 +240,7 @@ export function AdventureScreen() {
         });
         setBattle({ battleId: r.battleId, stageId: r.stageId, status: r.status, state: r.state });
         pushLog(r.events);
+        if (r.rewards) setRewards(r.rewards);
       }
       setPending(null);
     } catch (e) {
@@ -127,13 +252,16 @@ export function AdventureScreen() {
     }
   }, []);
 
-  const startStage = async (stageId: string) => {
+  const startStage = async (stageId: string, difficulty: DifficultyId = "normal") => {
     setMsg(null);
     setRewards(null);
     setLog([]);
     setPending(null);
     try {
-      const r = await api.post<{ battleId: string; stageId: string; state: EngineState }>("/api/battle/start", { stageId });
+      const r = await api.post<{ battleId: string; stageId: string; state: EngineState }>("/api/battle/start", {
+        stageId,
+        difficulty,
+      });
       const view: BattleView = { battleId: r.battleId, stageId: r.stageId, status: "active", state: r.state };
       setBattle(view);
       // Если самый быстрый — враг, первый ход происходит сам.
@@ -147,11 +275,10 @@ export function AdventureScreen() {
     setBattle(null);
     setPending(null);
     setRewards(null);
-    setChapters(null);
-    api
-      .get<ChaptersView>("/api/chapters")
-      .then(setChapters)
-      .catch((e) => setMsg(String((e as Error).message ?? e)));
+    setMsg(null);
+    loadChapters();
+    loadTower();
+    loadTrials();
   };
 
   const onUnitClick = (u: UnitState) => {
@@ -159,11 +286,27 @@ export function AdventureScreen() {
     void step(battle, { type: pending.type, unitIdx: battle.state.cursor, targetIdx: battle.state.order.indexOf(u.uid) });
   };
 
+  const claimStep = async (heroineId: string, stepNo: number) => {
+    setMsg(null);
+    try {
+      await api.post<{ sparks: number }>("/api/trials/claim", { heroineId, step: stepNo });
+      loadTrials();
+    } catch (e) {
+      setMsg(String((e as Error).message ?? e));
+    }
+  };
+
   if (battle) {
     const state = battle.state;
     const actor = actorOf(state);
     const spec = actor ? state.specs[actor.uid] : undefined;
-    const skill = spec ? (actor!.phase === 2 && spec.active2 ? spec.active2 : spec.active) : undefined;
+    const skill = spec
+      ? actor!.phase >= 3 && spec.active3
+        ? spec.active3
+        : actor!.phase === 2 && spec.active2
+          ? spec.active2
+          : spec.active
+      : undefined;
     const enemies = state.units.filter((u) => u.side === "enemy");
     const team = state.units.filter((u) => u.side === "team");
     const ended = state.status !== "active";
@@ -199,11 +342,19 @@ export function AdventureScreen() {
             {u.side === "team" ? `⚡${u.energy}` : ""}
             {u.tauntTurns > 0 ? " 😠" : ""}
             {u.atkBuffTurns > 0 ? " 💪" : ""}
+            {(u.stunTurns ?? 0) > 0 || (u.charmTurns ?? 0) > 0 ? " 💫" : ""}
             {u.phase === 2 ? " 🔥фаза 2" : ""}
+            {u.phase === 3 ? " ☠️фаза 3" : ""}
           </span>
         </button>
       );
     };
+
+    const isMass = skill?.kind === "damageAll" || skill?.kind === "healAll";
+    const abilitySide: "team" | "enemy" =
+      skill && (skill.kind === "heal" || skill.kind === "shield" || skill.kind === "buff" || skill.kind === "healAll")
+        ? "team"
+        : "enemy";
 
     return (
       <section className="screen">
@@ -231,9 +382,14 @@ export function AdventureScreen() {
                   <button
                     className="card-btn"
                     disabled={busy || actor.energy < skill.cost}
-                    onClick={() =>
-                      setPending({ type: "ability", targetSide: skill.kind === "heal" || skill.kind === "shield" || skill.kind === "buff" ? "team" : "enemy" })
-                    }
+                    onClick={() => {
+                      if (isMass) {
+                        // Массовые способности не требуют выбора цели.
+                        void step(battle, { type: "ability", unitIdx: state.cursor, targetIdx: state.cursor });
+                      } else {
+                        setPending({ type: "ability", targetSide: abilitySide });
+                      }
+                    }}
                   >
                     {skill.name} (⚡{skill.cost})
                   </button>
@@ -255,10 +411,10 @@ export function AdventureScreen() {
         {ended && (
           <div className="battle-end">
             {state.status === "win" ? "Победа!" : "Поражение…"}
-            {state.status === "win" && rewards !== null && <div className="note">Награда: +{rewards} искр</div>}
+            {state.status === "win" && rewards !== null && <div className="note">{rewardText(rewards)}</div>}
             {state.status === "win" && rewards === null && <div className="note">Этап уже пройден — без награды.</div>}
             <button className="card-btn" onClick={backToStages}>
-              К этапам
+              Назад
             </button>
           </div>
         )}
@@ -269,23 +425,154 @@ export function AdventureScreen() {
   return (
     <section className="screen">
       <h2 className="screen-title">Приключения</h2>
-      {!chapters && <div className="note">Открывается…</div>}
+      <div className="sub-tabs">
+        <button className={"sub-tab" + (subTab === "chapters" ? " active" : "")} onClick={() => setSubTab("chapters")}>
+          Главы
+        </button>
+        <button className={"sub-tab" + (subTab === "tower" ? " active" : "")} onClick={() => setSubTab("tower")}>
+          Башня
+        </button>
+        <button className={"sub-tab" + (subTab === "trials" ? " active" : "")} onClick={() => setSubTab("trials")}>
+          Испытания
+        </button>
+      </div>
       {msg && <div className="note error">{msg}</div>}
-      {chapters?.chapters.map((ch) => (
-        <div key={ch.id}>
-          <h3 className="chapter-title">{ch.title}</h3>
-          <div className="stage-list">
-            {ch.stages.map((s) => (
-              <button key={s.id} className={s.cleared ? "stage-card cleared" : "stage-card"} onClick={() => startStage(s.id)} disabled={busy}>
-                <span className="stage-name">{s.index}. {s.title}</span>
-                <span className="stage-kinds">{s.enemyKinds.map((k) => KIND_RU[k] ?? k).join(" · ")}</span>
-                <span className="stage-reward">{s.cleared ? "✓ " : ""}+{s.reward} ✦</span>
-              </button>
-            ))}
-          </div>
-        </div>
-      ))}
-      <div className="note">Состав отряда меняется на вкладке «Команда».</div>
+
+      {subTab === "chapters" && (
+        <>
+          {!chapters && <div className="note">Открывается…</div>}
+          {chapters?.chapters.map((ch) => (
+            <div key={ch.id}>
+              <h3 className="chapter-title">{ch.title}</h3>
+              <div className="stage-list">
+                {ch.stages.map((s) => {
+                  const chosen = diffChoice[s.id] ?? "normal";
+                  const diff = s.difficulties.find((d) => d.id === chosen) ?? s.difficulties[0];
+                  return (
+                    <div key={s.id} className={s.cleared ? "stage-card cleared" : "stage-card"}>
+                      <span className="stage-name">{s.index}. {s.title}</span>
+                      <span className="stage-kinds">{s.enemyKinds.map((k) => KIND_RU[k] ?? k).join(" · ")}</span>
+                      <div className="diff-row">
+                        {s.difficulties.map((d) => (
+                          <button
+                            key={d.id}
+                            className={"diff-btn" + (d.id === diff.id ? " active" : "") + (d.cleared ? " done" : "")}
+                            disabled={!d.unlocked || busy}
+                            onClick={() => setDiffChoice((prev) => ({ ...prev, [s.id]: d.id }))}
+                            title={d.unlocked ? `Враги ×${d.enemyMul}` : "Сначала пройди предыдущую сложность"}
+                          >
+                            {d.title}
+                            {d.cleared ? " ✓" : ""}
+                          </button>
+                        ))}
+                      </div>
+                      <span className="stage-reward">
+                        {s.cleared ? "✓ " : ""}+{diff.reward} ✦{diff.cleared ? ` · повтор +${diff.repeatReward} ✦ (осталось ${diff.repeatLeft}/5)` : ""}
+                      </span>
+                      <button className="card-btn" onClick={() => startStage(s.id, diff.id)} disabled={busy || !diff.unlocked}>
+                        В бой · {diff.title}
+                      </button>
+                    </div>
+                  );
+                })}
+              </div>
+            </div>
+          ))}
+          <div className="note">Состав отряда меняется на вкладке «Команда».</div>
+        </>
+      )}
+
+      {subTab === "tower" && (
+        <>
+          {!tower && <div className="note">Открывается…</div>}
+          {tower && (
+            <>
+              <div className="note">
+                Пройдено этажей: <b>{tower.cleared}</b> из {tower.totalFloors}. Чекпоинт каждые {tower.checkpointEvery} этажей даёт бонус искр.
+              </div>
+              <div className="tower-list">
+                {tower.floors.map((f) => (
+                  <div
+                    key={f.id}
+                    className={"tower-floor" + (f.cleared ? " cleared" : "") + (f.unlocked ? "" : " locked")}
+                  >
+                    <span className="tower-no">{f.floor}</span>
+                    <span className="tower-info">
+                      <span className="tower-title">{f.title}</span>
+                      <span className="stage-kinds">
+                        {f.enemyKinds.map((k) => KIND_RU[k] ?? k).join(" · ")} · враги ×{f.statMul.toFixed(2)}
+                      </span>
+                      <span className="stage-reward">
+                        +{f.reward} ✦{f.checkpointBonus > 0 ? ` · чекпоинт +${f.checkpointBonus} ✦` : ""}
+                      </span>
+                    </span>
+                    {f.unlocked && (
+                      <button className="card-btn" disabled={busy} onClick={() => startStage(f.id)}>
+                        {f.cleared ? "Повтор" : "В бой"}
+                      </button>
+                    )}
+                  </div>
+                ))}
+              </div>
+            </>
+          )}
+        </>
+      )}
+
+      {subTab === "trials" && (
+        <>
+          {!trials && <div className="note">Открывается…</div>}
+          {trials && (
+            <>
+              <div className="note">
+                Испытания персонажей: цепочки из 5 заданий. Пройдено цепочек: <b>{trials.done}</b> из {trials.trials.length}.
+                Героиня должна быть в отряде.
+              </div>
+              <div className="trials-list">
+                {trials.trials.map((t) => (
+                  <div key={t.heroineId} className={"trial-card" + (t.done ? " done" : "")}>
+                    <div className="trial-head">
+                      <span className="trial-name">{t.name}</span>
+                      <span className="trial-theme">{t.theme} · {ROLE_RU[t.role] ?? t.role}</span>
+                    </div>
+                    {t.steps.map((st) => {
+                      const pct = Math.min(100, Math.round((st.progress / st.goal) * 100));
+                      const ready = st.unlocked && !st.claimed && st.progress >= st.goal;
+                      return (
+                        <div
+                          key={st.step}
+                          className={
+                            "trial-step" + (st.claimed ? " claimed" : "") + (st.unlocked ? "" : " locked")
+                          }
+                        >
+                          <span className="trial-step-title">
+                            {st.step}. {st.title}
+                          </span>
+                          <span className="trial-bar">
+                            <i style={{ width: `${st.claimed ? 100 : pct}%` }} />
+                          </span>
+                          <span className="trial-nums">
+                            {Math.min(st.progress, st.goal)}/{st.goal}
+                          </span>
+                          {st.claimed ? (
+                            <span className="trial-done">✓</span>
+                          ) : ready ? (
+                            <button className="card-btn" onClick={() => claimStep(t.heroineId, st.step)}>
+                              +{st.sparks} ✦
+                            </button>
+                          ) : (
+                            <span className="trial-reward">+{st.sparks} ✦</span>
+                          )}
+                        </div>
+                      );
+                    })}
+                  </div>
+                ))}
+              </div>
+            </>
+          )}
+        </>
+      )}
     </section>
   );
 }

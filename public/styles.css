@@ -2343,3 +2343,224 @@ h3 {
 .memory-actions {
   margin-top: 10px;
 }
+
+/* ── итерация 3: PvE — сложности, башня, испытания ── */
+.sub-tabs {
+  display: flex;
+  gap: 6px;
+  margin-bottom: 12px;
+}
+
+.sub-tab {
+  flex: 1;
+  padding: 8px 6px;
+  border: 1px solid #23233a;
+  border-radius: 10px;
+  background: #101020;
+  color: #9d9db5;
+  font: inherit;
+  font-size: 12px;
+  cursor: pointer;
+}
+
+.sub-tab.active {
+  border-color: var(--ny-gold, #d8b26a);
+  color: #fff;
+  background: linear-gradient(180deg, #1e1a2a, #14101f);
+}
+
+.stage-card .card-btn {
+  margin-top: 6px;
+  padding: 8px;
+  font-size: 12px;
+}
+
+.diff-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+  margin-top: 2px;
+}
+
+.diff-btn {
+  padding: 4px 8px;
+  border: 1px solid #23233a;
+  border-radius: 8px;
+  background: #141426;
+  color: #9d9db5;
+  font: inherit;
+  font-size: 10px;
+  cursor: pointer;
+}
+
+.diff-btn.active {
+  border-color: var(--ny-gold, #d8b26a);
+  color: #fff;
+}
+
+.diff-btn.done {
+  color: #7ddc9a;
+}
+
+.diff-btn:disabled {
+  opacity: 0.35;
+  cursor: default;
+}
+
+.tower-list {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  margin-top: 10px;
+}
+
+.tower-floor {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 8px 10px;
+  border: 1px solid #23233a;
+  border-radius: 10px;
+  background: #101020;
+}
+
+.tower-floor.cleared {
+  border-color: #3d5c3d;
+}
+
+.tower-floor.locked {
+  opacity: 0.4;
+}
+
+.tower-no {
+  width: 28px;
+  text-align: center;
+  font-size: 15px;
+  font-weight: 700;
+  color: var(--ny-gold, #d8b26a);
+}
+
+.tower-info {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  flex: 1;
+  min-width: 0;
+}
+
+.tower-title {
+  font-size: 12px;
+  color: #fff;
+}
+
+.tower-floor .card-btn {
+  width: auto;
+  padding: 8px 10px;
+  font-size: 11px;
+  flex-shrink: 0;
+}
+
+.trials-list {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  margin-top: 10px;
+}
+
+.trial-card {
+  padding: 10px;
+  border: 1px solid #23233a;
+  border-radius: 10px;
+  background: #101020;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.trial-card.done {
+  border-color: #3d5c3d;
+}
+
+.trial-head {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  gap: 8px;
+}
+
+.trial-name {
+  font-size: 13px;
+  color: #fff;
+  font-weight: 700;
+}
+
+.trial-theme {
+  font-size: 10px;
+  color: #9d9db5;
+}
+
+.trial-step {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 11px;
+  color: #c9c9dc;
+}
+
+.trial-step.locked {
+  opacity: 0.4;
+}
+
+.trial-step.claimed {
+  color: #7ddc9a;
+}
+
+.trial-step-title {
+  flex: 1;
+  min-width: 0;
+}
+
+.trial-bar {
+  width: 54px;
+  height: 5px;
+  border-radius: 3px;
+  background: #1c1c30;
+  overflow: hidden;
+  flex-shrink: 0;
+}
+
+.trial-bar i {
+  display: block;
+  height: 100%;
+  background: linear-gradient(90deg, #d8b26a, #7ddc9a);
+  transition: width 0.25s;
+}
+
+.trial-nums {
+  width: 32px;
+  text-align: right;
+  font-size: 10px;
+  color: #9d9db5;
+  flex-shrink: 0;
+}
+
+.trial-done {
+  width: 44px;
+  text-align: center;
+  color: #7ddc9a;
+}
+
+.trial-reward {
+  width: 48px;
+  text-align: right;
+  font-size: 10px;
+  color: var(--ny-gold, #d8b26a);
+  flex-shrink: 0;
+}
+
+.trial-step .card-btn {
+  width: auto;
+  padding: 4px 8px;
+  font-size: 10px;
+  flex-shrink: 0;
+}

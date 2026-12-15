@@ -344,6 +344,36 @@ function xpPerWin(chapter) {
   return 12 + 3 * Math.max(1, chapter);
 }
 var COPIES_FOR_RANK = { 2: 2, 3: 4, 4: 8, 5: 16 };
+var CHAPTER_REWARDS = {
+  1: [50, 60, 70, 80, 90, 150],
+  2: [70, 80, 90, 100, 110, 200],
+  3: [90, 100, 110, 120, 130, 250],
+  4: [110, 120, 130, 140, 150, 300]
+};
+var DIFFICULTIES = [
+  { id: "normal", title: "\u041E\u0431\u044B\u0447\u043D\u044B\u0439", order: 1, enemyMul: 1, rewardMul: 1 },
+  { id: "hard", title: "\u0421\u043B\u043E\u0436\u043D\u044B\u0439", order: 2, enemyMul: 1.35, rewardMul: 1.3 },
+  { id: "expert", title: "\u042D\u043A\u0441\u043F\u0435\u0440\u0442", order: 3, enemyMul: 1.75, rewardMul: 1.7 },
+  { id: "master", title: "\u041C\u0430\u0441\u0442\u0435\u0440", order: 4, enemyMul: 2.25, rewardMul: 2.2 }
+];
+function difficultyDef(id) {
+  return DIFFICULTIES.find((d) => d.id === id);
+}
+var DAILY_FARM_LIMIT = 5;
+var REPEAT_REWARD_MUL = 0.3;
+var REPEAT_REWARD_MIN = 10;
+var TOWER_FLOORS = 50;
+var TOWER_CHECKPOINT_EVERY = 10;
+var TOWER_STAT_STEP = 0.05;
+function towerStatMul(floor) {
+  return 1 + TOWER_STAT_STEP * (Math.max(1, Math.min(floor, TOWER_FLOORS)) - 1);
+}
+function towerFloorReward(floor) {
+  return 20 + 2 * floor;
+}
+function towerCheckpointBonus(floor) {
+  return floor > 0 && floor % TOWER_CHECKPOINT_EVERY === 0 ? 100 * (floor / TOWER_CHECKPOINT_EVERY) : 0;
+}
 var DAILY_QUESTS = [
   { id: "chest", title: "\u041E\u0442\u043A\u0440\u044B\u0442\u044C \u0448\u043A\u0430\u0442\u0443\u043B\u043A\u0443", goal: 1, sparks: 30, xp: 20 },
   { id: "battle", title: "\u041F\u0440\u043E\u0432\u0435\u0441\u0442\u0438 \u0431\u043E\u0439", goal: 1, sparks: 30, xp: 20 },
@@ -529,7 +559,7 @@ function skillFor(role) {
     case "support":
       return { name: "\u041B\u0443\u043D\u043D\u044B\u0439 \u0441\u0432\u0435\u0442", kind: "heal", power: 1.3, cost: 50 };
     case "controller":
-      return { name: "\u041E\u043A\u043E\u0432\u044B \u0442\u044C\u043C\u044B", kind: "taunt", power: 0, cost: 50 };
+      return { name: "\u041E\u043A\u043E\u0432\u044B \u0442\u044C\u043C\u044B", kind: "stun", power: 0, cost: 50 };
     case "sniper":
       return { name: "\u0422\u043E\u0447\u043D\u044B\u0439 \u0432\u044B\u0441\u0442\u0440\u0435\u043B", kind: "damage", power: 2.2, cost: 50 };
     case "summoner":
@@ -1153,10 +1183,268 @@ var ENEMY_DEFS = {
     basic: skill("e-guest-basic", "\u041F\u0440\u0438\u0433\u043B\u0430\u0448\u0435\u043D\u0438\u0435", "damage", 1, 0),
     active: skill("e-guest-active", "\u0422\u0430\u043D\u0435\u0446 \u043C\u0430\u0441\u043E\u043A", "damage", 1.6, 50),
     active2: skill("e-guest-active2", "\u041F\u043E\u0441\u043B\u0435\u0434\u043D\u0438\u0439 \u043A\u0430\u0434\u0440", "damage", 2.4, 50)
+  },
+  "e-shinobi": {
+    id: "e-shinobi",
+    name: "\u041D\u043E\u0447\u043D\u043E\u0439 \u0441\u0438\u043D\u043E\u0431\u0438",
+    kind: "normal",
+    stats: { hp: 1100, atk: 105, def: 55, spd: 106, crit: 6, res: 10 },
+    basic: skill("e-shinobi-basic", "\u0421\u043A\u0440\u044B\u0442\u044B\u0439 \u043A\u043B\u0438\u043D\u043E\u043A", "damage", 1, 0),
+    active: skill("e-shinobi-active", "\u0422\u0435\u043D\u044C \u0437\u0430 \u0441\u043F\u0438\u043D\u043E\u0439", "damage", 1.6, 50)
+  },
+  "e-oni": {
+    id: "e-oni",
+    name: "\u041E\u043D\u0438 \u0443 \u0432\u043E\u0440\u043E\u0442",
+    kind: "guard",
+    stats: { hp: 1900, atk: 96, def: 95, spd: 90, crit: 0, res: 20 },
+    basic: skill("e-oni-basic", "\u0423\u0434\u0430\u0440 \u0434\u0443\u0431\u0438\u043D\u043E\u0439", "damage", 0.9, 0),
+    active: skill("e-oni-active", "\u0421\u043E\u043A\u0440\u0443\u0448\u0435\u043D\u0438\u0435", "damage", 1.5, 50)
+  },
+  "e-kitsune": {
+    id: "e-kitsune",
+    name: "\u041B\u0438\u0441\u044C\u044F \u0436\u0440\u0438\u0446\u0430",
+    kind: "support",
+    stats: { hp: 1250, atk: 86, def: 50, spd: 110, crit: 0, res: 25 },
+    basic: skill("e-kitsune-basic", "\u041B\u0438\u0441\u044C\u0438 \u043E\u0433\u043D\u0438", "damage", 0.85, 0),
+    active: skill("e-kitsune-active", "\u041C\u043E\u0440\u043E\u043A", "heal", 1.2, 50)
+  },
+  "e-miko": {
+    id: "e-miko",
+    name: "\u0425\u043E\u0440 \u0444\u043E\u043D\u0430\u0440\u0435\u0439",
+    kind: "support",
+    stats: { hp: 1500, atk: 92, def: 60, spd: 105, crit: 0, res: 20 },
+    basic: skill("e-miko-basic", "\u041F\u0435\u0441\u043D\u044F-\u0443\u043A\u043E\u043B", "damage", 0.8, 0),
+    active: skill("e-miko-active", "\u041C\u043E\u043B\u0438\u0442\u0432\u0430 \u0444\u043E\u043D\u0430\u0440\u0435\u0439", "healAll", 1, 50)
+  },
+  "e-kage": {
+    id: "e-kage",
+    name: "\u041A\u0443\u043A\u043E\u043B\u044C\u043D\u044B\u0439 \u043C\u0435\u0447\u043D\u0438\u043A",
+    kind: "elite",
+    stats: { hp: 3000, atk: 150, def: 75, spd: 112, crit: 15, res: 15 },
+    basic: skill("e-kage-basic", "\u0412\u0437\u043C\u0430\u0445 \u043D\u0438\u0442\u0438", "damage", 1, 0),
+    active: skill("e-kage-active", "\u0420\u0430\u0441\u0441\u0435\u0447\u0435\u043D\u0438\u0435 \u0442\u0435\u043D\u0438", "damage", 1.8, 50),
+    active2: skill("e-kage-active2", "\u0422\u0430\u043D\u0435\u0446 \u043A\u043B\u0438\u043D\u043A\u043E\u0432", "damage", 2.2, 75)
+  },
+  "e-priestess": {
+    id: "e-priestess",
+    name: "\u041A\u0443\u043A\u043E\u043B\u044C\u043D\u0430\u044F \u0436\u0440\u0438\u0446\u0430",
+    kind: "boss",
+    stats: { hp: 4800, atk: 150, def: 80, spd: 108, crit: 10, res: 20 },
+    basic: skill("e-priestess-basic", "\u041D\u0438\u0442\u044C \u043C\u0430\u0440\u0438\u043E\u043D\u0435\u0442\u043A\u0438", "damage", 1, 0),
+    active: skill("e-priestess-active", "\u041A\u0443\u043A\u043E\u043B\u044C\u043D\u044B\u0439 \u043A\u043E\u043D\u0442\u0440\u043E\u043B\u044C", "charm", 0, 75),
+    active2: skill("e-priestess-active2", "\u041F\u043B\u0430\u043C\u044F \u0444\u043E\u043D\u0430\u0440\u0435\u0439", "damage", 2.4, 50)
+  },
+  "e-runner": {
+    id: "e-runner",
+    name: "\u0423\u043B\u0438\u0447\u043D\u044B\u0439 \u0431\u0435\u0433\u0443\u043D",
+    kind: "normal",
+    stats: { hp: 1600, atk: 125, def: 60, spd: 115, crit: 10, res: 10 },
+    basic: skill("e-runner-basic", "\u0420\u0435\u0437\u043A\u0438\u0439 \u0432\u044B\u043F\u0430\u0434", "damage", 1, 0),
+    active: skill("e-runner-active", "\u0420\u044B\u0432\u043E\u043A", "damage", 1.6, 50)
+  },
+  "e-brute": {
+    id: "e-brute",
+    name: "\u0413\u0440\u043E\u043C\u0438\u043B\u0430 \u043F\u0443\u0441\u0442\u043E\u0448\u0435\u0439",
+    kind: "guard",
+    stats: { hp: 2600, atk: 115, def: 100, spd: 88, crit: 0, res: 20 },
+    basic: skill("e-brute-basic", "\u0422\u044F\u0436\u0451\u043B\u044B\u0439 \u0443\u0434\u0430\u0440", "damage", 0.9, 0),
+    active: skill("e-brute-active", "\u0422\u0430\u0440\u0430\u043D", "damage", 1.5, 50)
+  },
+  "e-hound": {
+    id: "e-hound",
+    name: "\u0413\u043E\u043D\u0447\u0430\u044F \u043F\u0443\u0441\u0442\u043E\u0448\u0435\u0439",
+    kind: "normal",
+    stats: { hp: 1500, atk: 130, def: 55, spd: 118, crit: 12, res: 10 },
+    basic: skill("e-hound-basic", "\u0423\u043A\u0443\u0441", "damage", 1, 0),
+    active: skill("e-hound-active", "\u041F\u0440\u044B\u0436\u043E\u043A", "damage", 1.5, 50),
+    active2: skill("e-hound-active2", "\u0422\u0440\u043E\u0439\u043D\u043E\u0439 \u0443\u043A\u0443\u0441", "damage", 2, 75)
+  },
+  "e-doll": {
+    id: "e-doll",
+    name: "\u041A\u0443\u043A\u043B\u0430-\u043C\u0435\u0445\u0430\u043D\u0438\u043A",
+    kind: "support",
+    stats: { hp: 1700, atk: 105, def: 60, spd: 104, crit: 0, res: 20 },
+    basic: skill("e-doll-basic", "\u0423\u043A\u043E\u043B \u0438\u0433\u043B\u043E\u0439", "damage", 0.8, 0),
+    active: skill("e-doll-active", "\u0420\u0435\u043C\u043E\u043D\u0442", "heal", 1.3, 50)
+  },
+  "e-returner": {
+    id: "e-returner",
+    name: "\u0412\u043E\u0437\u0432\u0440\u0430\u0449\u0435\u043D\u0435\u0446",
+    kind: "elite",
+    stats: { hp: 4200, atk: 175, def: 85, spd: 112, crit: 15, res: 15 },
+    basic: skill("e-returner-basic", "\u0412\u043E\u0437\u0432\u0440\u0430\u0442", "damage", 1, 0),
+    active: skill("e-returner-active", "\u0412\u0441\u043F\u043B\u0435\u0441\u043A", "damageAll", 0.9, 50),
+    active2: skill("e-returner-active2", "\u0414\u0432\u043E\u0439\u043D\u043E\u0439 \u0443\u0434\u0430\u0440", "damage", 2, 75)
+  },
+  "e-caesar": {
+    id: "e-caesar",
+    name: "\u0426\u0435\u0437\u0430\u0440\u044C \u043F\u0443\u0441\u0442\u043E\u0448\u0435\u0439",
+    kind: "boss",
+    stats: { hp: 6200, atk: 165, def: 100, spd: 105, crit: 10, res: 25 },
+    basic: skill("e-caesar-basic", "\u0423\u0434\u0430\u0440 \u0449\u0438\u0442\u043E\u043C", "damage", 1, 0),
+    active: skill("e-caesar-active", "\u0429\u0438\u0442\u043E\u0432\u043E\u0439 \u043D\u0430\u0442\u0438\u0441\u043A", "damageAll", 0.9, 75),
+    active2: skill("e-caesar-active2", "\u041A\u043E\u0440\u043E\u043B\u0435\u0432\u0441\u043A\u0438\u0439 \u0443\u0434\u0430\u0440", "damage", 2.5, 50)
+  },
+  "e-shade": {
+    id: "e-shade",
+    name: "\u0422\u0435\u043D\u044C \u0431\u0435\u0437 \u0438\u043C\u0435\u043D\u0438",
+    kind: "normal",
+    stats: { hp: 2200, atk: 145, def: 65, spd: 112, crit: 10, res: 15 },
+    basic: skill("e-shade-basic", "\u0422\u0435\u043D\u044C", "damage", 1, 0),
+    active: skill("e-shade-active", "\u041F\u043E\u0440\u0435\u0437", "damage", 1.6, 50)
+  },
+  "e-chain": {
+    id: "e-chain",
+    name: "\u0421\u0442\u0440\u0430\u0436 \u0446\u0435\u043F\u0435\u0439",
+    kind: "guard",
+    stats: { hp: 3200, atk: 135, def: 105, spd: 92, crit: 0, res: 20 },
+    basic: skill("e-chain-basic", "\u0426\u0435\u043F\u044C", "damage", 0.9, 0),
+    active: skill("e-chain-active", "\u0423\u0434\u0443\u0448\u0435\u043D\u0438\u0435", "stun", 0, 50)
+  },
+  "e-vessel": {
+    id: "e-vessel",
+    name: "\u0421\u043E\u0441\u0443\u0434 \u043F\u0430\u043C\u044F\u0442\u0438",
+    kind: "support",
+    stats: { hp: 2400, atk: 120, def: 60, spd: 104, crit: 0, res: 20 },
+    basic: skill("e-vessel-basic", "\u041E\u0441\u043A\u043E\u043B\u043E\u043A", "damage", 0.8, 0),
+    active: skill("e-vessel-active", "\u0412\u043E\u043B\u043D\u0430 \u043F\u0430\u043C\u044F\u0442\u0438", "healAll", 1.1, 50)
+  },
+  "e-ghost": {
+    id: "e-ghost",
+    name: "\u0412\u043E\u043F\u043B\u044C \u0431\u0435\u0437\u0434\u043D\u044B",
+    kind: "normal",
+    stats: { hp: 2300, atk: 150, def: 60, spd: 120, crit: 12, res: 15 },
+    basic: skill("e-ghost-basic", "\u0412\u043E\u043F\u043B\u044C", "damage", 1, 0),
+    active: skill("e-ghost-active", "\u0423\u0434\u0430\u0440", "damage", 1.5, 50),
+    active2: skill("e-ghost-active2", "\u0416\u0430\u0442\u0432\u0430 \u0434\u0443\u0448", "damageAll", 0.9, 75)
+  },
+  "e-arbiter": {
+    id: "e-arbiter",
+    name: "\u0410\u0440\u0431\u0438\u0442\u0440 \u0431\u0435\u0437\u0434\u043D\u044B",
+    kind: "elite",
+    stats: { hp: 5200, atk: 200, def: 90, spd: 115, crit: 15, res: 20 },
+    basic: skill("e-arbiter-basic", "\u041F\u0440\u0438\u0433\u043E\u0432\u043E\u0440", "damage", 1, 0),
+    active: skill("e-arbiter-active", "\u041A\u0430\u0440\u0430", "damage", 1.8, 50),
+    active2: skill("e-arbiter-active2", "\u0427\u0438\u0441\u0442\u043A\u0430", "damageAll", 1, 75)
+  },
+  "e-makima": {
+    id: "e-makima",
+    name: "\u041C\u0430\u043A\u0438\u043C\u0430, \u0445\u043E\u0437\u044F\u0439\u043A\u0430 \u0446\u0435\u043F\u0435\u0439",
+    kind: "boss",
+    stats: { hp: 9000, atk: 185, def: 95, spd: 110, crit: 10, res: 25 },
+    basic: skill("e-makima-basic", "\u041F\u0440\u0438\u043A\u0430\u0437", "damage", 1, 0),
+    active: skill("e-makima-active", "\u0426\u0435\u043F\u0438 \u043A\u043E\u043D\u0442\u0440\u043E\u043B\u044F", "charm", 0, 75),
+    active2: skill("e-makima-active2", "\u0412\u043E\u043B\u044F \u0445\u043E\u0437\u044F\u0439\u043A\u0438", "damage", 2.6, 50),
+    active3: skill("e-makima-active3", "\u041A\u043E\u043D\u0435\u0446 \u0438\u0433\u0440\u044B", "damageAll", 1.4, 50),
+    phase3At: 0.25
   }
 };
+function enemySpecsFromIds(ids, statMul = 1) {
+  const specs = [];
+  for (const id of ids) {
+    const def = ENEMY_DEFS[id];
+    if (!def)
+      throw new Error(`\u0412\u0440\u0430\u0433 \u043D\u0435 \u043D\u0430\u0439\u0434\u0435\u043D: ${id}`);
+    const stats = statMul === 1 ? def.stats : {
+      ...def.stats,
+      hp: Math.round(def.stats.hp * statMul),
+      atk: Math.round(def.stats.atk * statMul),
+      def: Math.round(def.stats.def * statMul)
+    };
+    specs.push({
+      uid: id,
+      name: def.name,
+      side: "enemy",
+      kind: def.kind,
+      stats,
+      basic: def.basic,
+      active: def.active,
+      active2: def.active2,
+      active3: def.active3,
+      phase3At: def.phase3At
+    });
+  }
+  return specs;
+}
+
+// content/tower.ts
+var TOWER_PREFIX = "tower-";
+var POOLS = [
+  ["e-shadow", "e-whisper", "e-echo", "e-moth", "e-lantern"],
+  ["e-shinobi", "e-kitsune", "e-oni", "e-miko"],
+  ["e-runner", "e-hound", "e-brute", "e-doll"],
+  ["e-shade", "e-chain", "e-vessel", "e-ghost"],
+  ["e-shade", "e-ghost", "e-brute", "e-vessel", "e-chain"]
+];
+var ELITES = {
+  5: ["e-kage", "e-shinobi"],
+  15: ["e-returner", "e-brute"],
+  25: ["e-arbiter", "e-shade"],
+  35: ["e-arbiter", "e-ghost"],
+  45: ["e-arbiter", "e-vessel"]
+};
+var BOSSES = {
+  10: "e-priestess",
+  20: "e-caesar",
+  30: "e-priestess",
+  40: "e-caesar",
+  50: "e-makima"
+};
+function towerFloor(floor) {
+  if (!Number.isInteger(floor) || floor < 1 || floor > TOWER_FLOORS)
+    return;
+  let enemyIds;
+  let title;
+  if (BOSSES[floor]) {
+    enemyIds = [BOSSES[floor]];
+    title = `\u0411\u043E\u0441\u0441 \u0431\u0430\u0448\u043D\u0438: \u044D\u0442\u0430\u0436 ${floor}`;
+  } else if (ELITES[floor]) {
+    enemyIds = ELITES[floor];
+    title = `\u042D\u043B\u0438\u0442\u0430 \u0431\u0430\u0448\u043D\u0438: \u044D\u0442\u0430\u0436 ${floor}`;
+  } else {
+    const tier = Math.min(POOLS.length - 1, Math.floor((floor - 1) / 9));
+    const pool = POOLS[tier];
+    const count = floor % 3 === 0 ? 3 : 2;
+    enemyIds = Array.from({ length: count }, (_, i) => pool[(floor + i) % pool.length]);
+    title = `\u042D\u0442\u0430\u0436 ${floor}`;
+  }
+  return {
+    id: `${TOWER_PREFIX}${floor}`,
+    floor,
+    title,
+    enemyIds,
+    statMul: towerStatMul(floor),
+    reward: towerFloorReward(floor),
+    checkpointBonus: towerCheckpointBonus(floor)
+  };
+}
+function getTowerStage(stageId) {
+  if (!stageId.startsWith(TOWER_PREFIX))
+    return;
+  const n = Number(stageId.slice(TOWER_PREFIX.length));
+  return towerFloor(n);
+}
+function towerFloors() {
+  const list = [];
+  for (let f = 1;f <= TOWER_FLOORS; f++)
+    list.push(towerFloor(f));
+  return list;
+}
+function towerEnemySpecs(def) {
+  return enemySpecsFromIds(def.enemyIds, def.statMul);
+}
 
 // content/chapters.ts
+function stage(chapter, index, title, enemyIds) {
+  return {
+    id: `ch${chapter}-${index}`,
+    chapter,
+    index,
+    title,
+    enemyIds,
+    reward: CHAPTER_REWARDS[chapter][index - 1]
+  };
+}
 var CHAPTERS = [
   {
     id: "ch1",
@@ -1169,6 +1457,42 @@ var CHAPTERS = [
       { id: "ch1-5", chapter: 1, index: 5, title: "\u042D\u043B\u0438\u0442\u043D\u044B\u0439 \u0441\u0438\u043B\u0443\u044D\u0442", enemyIds: ["e-faceless", "e-ash", "e-lantern"], reward: 90 },
       { id: "ch1-6", chapter: 1, index: 6, title: "\u0413\u043E\u0441\u0442\u044C \u0431\u0435\u0437 \u043B\u0438\u0446\u0430", enemyIds: ["e-guest"], reward: 150 }
     ]
+  },
+  {
+    id: "ch2",
+    title: "\u0413\u043B\u0430\u0432\u0430 2. \u0413\u043E\u0440\u043E\u0434 \u0444\u043E\u043D\u0430\u0440\u0435\u0439",
+    stages: [
+      stage(2, 1, "\u041E\u0433\u043D\u0438 \u043D\u0430 \u0432\u043E\u0434\u0435", ["e-shinobi", "e-kitsune"]),
+      stage(2, 2, "\u041D\u043E\u0447\u043D\u043E\u0439 \u0440\u044B\u043D\u043E\u043A", ["e-shinobi", "e-oni", "e-kitsune"]),
+      stage(2, 3, "\u041C\u043E\u043B\u0438\u0442\u0432\u0430 \u0432 \u0445\u0440\u0430\u043C\u0435", ["e-miko", "e-shinobi", "e-kitsune"]),
+      stage(2, 4, "\u041E\u043D\u0438 \u0443 \u0432\u043E\u0440\u043E\u0442", ["e-oni", "e-kitsune", "e-miko"]),
+      stage(2, 5, "\u041A\u0443\u043A\u043E\u043B\u044C\u043D\u044B\u0439 \u043C\u0435\u0447\u043D\u0438\u043A", ["e-kage", "e-shinobi", "e-miko"]),
+      stage(2, 6, "\u041A\u0443\u043A\u043E\u043B\u044C\u043D\u0430\u044F \u0436\u0440\u0438\u0446\u0430", ["e-priestess"])
+    ]
+  },
+  {
+    id: "ch3",
+    title: "\u0413\u043B\u0430\u0432\u0430 3. \u041F\u0443\u0441\u0442\u043E\u0448\u0438 \u0417\u0435\u0442",
+    stages: [
+      stage(3, 1, "\u041F\u044B\u043B\u044C\u043D\u044B\u0439 \u0442\u0440\u0430\u043A\u0442", ["e-runner", "e-hound"]),
+      stage(3, 2, "\u0417\u0430\u0441\u0430\u0434\u0430 \u0443 \u043C\u043E\u0441\u0442\u0430", ["e-hound", "e-brute", "e-runner"]),
+      stage(3, 3, "\u041C\u0430\u0441\u0442\u0435\u0440\u0441\u043A\u0430\u044F \u043A\u0443\u043A\u043E\u043B", ["e-doll", "e-runner", "e-brute"]),
+      stage(3, 4, "\u041F\u0435\u0440\u0435\u043A\u0440\u0451\u0441\u0442\u043E\u043A", ["e-runner", "e-hound", "e-doll"]),
+      stage(3, 5, "\u0412\u043E\u0437\u0432\u0440\u0430\u0449\u0435\u043D\u0435\u0446", ["e-returner", "e-brute", "e-doll"]),
+      stage(3, 6, "\u0426\u0435\u0437\u0430\u0440\u044C \u043F\u0443\u0441\u0442\u043E\u0448\u0435\u0439", ["e-caesar"])
+    ]
+  },
+  {
+    id: "ch4",
+    title: "\u0413\u043B\u0430\u0432\u0430 4. \u0411\u0435\u0437\u0434\u043D\u0430 \u043F\u0430\u043C\u044F\u0442\u0438",
+    stages: [
+      stage(4, 1, "\u041A\u0440\u0430\u0439 \u043F\u0430\u043C\u044F\u0442\u0438", ["e-shade", "e-chain"]),
+      stage(4, 2, "\u0426\u0435\u043F\u0438 \u043D\u0430 \u0434\u043D\u0435", ["e-chain", "e-ghost", "e-shade"]),
+      stage(4, 3, "\u0421\u043E\u0441\u0443\u0434\u044B", ["e-vessel", "e-shade", "e-ghost"]),
+      stage(4, 4, "\u0425\u043E\u0440 \u0431\u0435\u0437\u0434\u043D\u044B", ["e-ghost", "e-chain", "e-vessel"]),
+      stage(4, 5, "\u0410\u0440\u0431\u0438\u0442\u0440 \u0431\u0435\u0437\u0434\u043D\u044B", ["e-arbiter", "e-shade", "e-vessel"]),
+      stage(4, 6, "\u041C\u0430\u043A\u0438\u043C\u0430, \u0445\u043E\u0437\u044F\u0439\u043A\u0430 \u0446\u0435\u043F\u0435\u0439", ["e-makima"])
+    ]
   }
 ];
 function getStage(stageId) {
@@ -1177,17 +1501,14 @@ function getStage(stageId) {
     if (stage)
       return stage;
   }
+  const t = getTowerStage(stageId);
+  if (t) {
+    return { id: t.id, chapter: 4, index: t.floor, title: t.title, enemyIds: t.enemyIds, reward: t.reward };
+  }
   return;
 }
-function enemySpecsFor(stage) {
-  const specs = [];
-  for (const id of stage.enemyIds) {
-    const def = ENEMY_DEFS[id];
-    if (!def)
-      throw new Error(`\u0412\u0440\u0430\u0433 \u043D\u0435 \u043D\u0430\u0439\u0434\u0435\u043D: ${id}`);
-    specs.push({ uid: id, name: def.name, side: "enemy", kind: def.kind, stats: def.stats, basic: def.basic, active: def.active, active2: def.active2 });
-  }
-  return specs;
+function enemySpecsFor(stage, statMul = 1) {
+  return enemySpecsFromIds(stage.enemyIds, statMul);
 }
 
 // server/battle-engine.ts
@@ -1268,7 +1589,9 @@ function startBattle(cfg) {
     tauntTurns: 0,
     atkBuffTurns: 0,
     alive: true,
-    phase: 1
+    phase: 1,
+    stunTurns: 0,
+    charmTurns: 0
   }));
   const order = [...all].sort((a, b) => b.stats.spd - a.stats.spd || (a.side === "team" ? -1 : 1) - (b.side === "team" ? -1 : 1) || (a.uid < b.uid ? -1 : 1)).map((u) => u.uid);
   return {
@@ -1301,24 +1624,14 @@ function pickFoeTarget(state, actor) {
   return [...foes].sort((a, b) => a.hp / a.maxHp - b.hp / b.maxHp)[0];
 }
 function resolveSkill(state, actor, spec, skill, target, events, isAbility) {
-  const needEnemy = skill.kind === "damage" || skill.kind === "taunt";
+  const needEnemy = skill.kind === "damage" || skill.kind === "taunt" || skill.kind === "stun" || skill.kind === "charm";
   if (needEnemy && target.side === actor.side)
     throw new BattleRuleError("\u042D\u0442\u0430 \u0441\u043F\u043E\u0441\u043E\u0431\u043D\u043E\u0441\u0442\u044C \u0431\u044C\u0451\u0442 \u043F\u043E \u0432\u0440\u0430\u0433\u0443");
   if (!needEnemy && target.side !== actor.side)
     throw new BattleRuleError("\u042D\u0442\u0430 \u0441\u043F\u043E\u0441\u043E\u0431\u043D\u043E\u0441\u0442\u044C \u2014 \u0434\u043B\u044F \u0441\u043E\u044E\u0437\u043D\u0438\u043A\u0430");
   switch (skill.kind) {
     case "damage": {
-      const buff = actor.atkBuffTurns > 0 ? BUFF_MULT : 1;
-      const atk = Math.round(spec.stats.atk * buff);
-      const targetSpec = state.specs[target.uid];
-      let amount = Math.max(1, Math.round(atk * skill.power * 100 / (100 + targetSpec.stats.def)));
-      if (isAbility)
-        amount = Math.max(1, Math.round(amount * (1 - targetSpec.stats.res / RES_DIVISOR)));
-      let crit = false;
-      if (rngNext(state) * 100 < spec.stats.crit) {
-        amount = Math.round(amount * CRIT_MULT);
-        crit = true;
-      }
+      const { amount, crit } = calcDamage(state, effectiveAtk(actor, spec), spec.stats.crit, target, skill.power, isAbility);
       applyDamage(state, target, amount, crit, events);
       break;
     }
@@ -1345,7 +1658,47 @@ function resolveSkill(state, actor, spec, skill, target, events, isAbility) {
       events.push({ t: "buff", uid: actor.uid, target: target.uid, amount: 25, text: `${actor.name} \u0443\u0441\u0438\u043B\u0438\u0432\u0430\u0435\u0442 ${target.name} (+25% \u0430\u0442\u0430\u043A\u0438)` });
       break;
     }
+    case "stun": {
+      target.stunTurns = 1;
+      events.push({ t: "stun", uid: actor.uid, target: target.uid, text: `${actor.name} \u043E\u0433\u043B\u0443\u0448\u0430\u0435\u0442 ${target.name}` });
+      break;
+    }
+    case "charm": {
+      target.charmTurns = 1;
+      events.push({ t: "charm", uid: actor.uid, target: target.uid, text: `${actor.name} \u0431\u0435\u0440\u0451\u0442 \u043F\u043E\u0434 \u043A\u043E\u043D\u0442\u0440\u043E\u043B\u044C ${target.name}` });
+      break;
+    }
+    case "damageAll": {
+      const foes = state.units.filter((u) => u.side !== actor.side && u.alive);
+      for (const foe of foes) {
+        const { amount, crit } = calcDamage(state, effectiveAtk(actor, spec), spec.stats.crit, foe, skill.power, isAbility);
+        applyDamage(state, foe, amount, crit, events);
+      }
+      break;
+    }
+    case "healAll": {
+      const allies = state.units.filter((u) => u.side === actor.side && u.alive);
+      for (const ally of allies) {
+        const amount = Math.round(effectiveAtk(actor, spec) * skill.power);
+        const healed = Math.min(amount, ally.maxHp - ally.hp);
+        ally.hp += healed;
+        events.push({ t: "heal", uid: actor.uid, target: ally.uid, amount: healed, text: `${actor.name} \u043B\u0435\u0447\u0438\u0442 ${ally.name} \u043D\u0430 ${healed}` });
+      }
+      break;
+    }
   }
+}
+function calcDamage(state, atk, critChance, target, power, isAbility) {
+  const targetSpec = state.specs[target.uid];
+  let amount = Math.max(1, Math.round(atk * power * 100 / (100 + targetSpec.stats.def)));
+  if (isAbility)
+    amount = Math.max(1, Math.round(amount * (1 - targetSpec.stats.res / RES_DIVISOR)));
+  let crit = false;
+  if (rngNext(state) * 100 < critChance) {
+    amount = Math.round(amount * CRIT_MULT);
+    crit = true;
+  }
+  return { amount, crit };
 }
 function applyDamage(state, target, amount, crit, events) {
   let rest = amount;
@@ -1372,9 +1725,16 @@ function endOfTurn(state, actor, events) {
   if (actor.atkBuffTurns > 0)
     actor.atkBuffTurns -= 1;
   for (const u of state.units) {
-    if (u.kind === "boss" && u.alive && u.phase === 1 && u.hp <= u.maxHp / 2) {
+    if (u.kind !== "boss" || !u.alive)
+      continue;
+    if (u.phase === 1 && u.hp <= u.maxHp / 2) {
       u.phase = 2;
       events.push({ t: "phase", uid: u.uid, text: `${u.name} \u043F\u0435\u0440\u0435\u0445\u043E\u0434\u0438\u0442 \u0432\u043E \u0432\u0442\u043E\u0440\u0443\u044E \u0444\u0430\u0437\u0443` });
+    }
+    const spec = state.specs[u.uid];
+    if (u.phase === 2 && spec?.active3 && u.hp <= u.maxHp * (spec.phase3At ?? 0.25)) {
+      u.phase = 3;
+      events.push({ t: "phase", uid: u.uid, text: `${u.name} \u043F\u0435\u0440\u0435\u0445\u043E\u0434\u0438\u0442 \u0432 \u0442\u0440\u0435\u0442\u044C\u044E \u0444\u0430\u0437\u0443` });
     }
   }
   const enemiesAlive = state.units.some((u) => u.side === "enemy" && u.alive);
@@ -1402,7 +1762,26 @@ function advanceCursor(state) {
 function enemyTurn(state, events) {
   const actor = unitOf(state, state.order[state.cursor]);
   const spec = state.specs[actor.uid];
-  const skill = actor.phase === 2 && spec.active2 ? spec.active2 : spec.active;
+  if ((actor.stunTurns ?? 0) > 0 || (actor.charmTurns ?? 0) > 0) {
+    if ((actor.stunTurns ?? 0) > 0)
+      actor.stunTurns -= 1;
+    if ((actor.charmTurns ?? 0) > 0)
+      actor.charmTurns -= 1;
+    events.push({ t: "stun", uid: actor.uid, text: `${actor.name} \u043F\u0440\u043E\u043F\u0443\u0441\u043A\u0430\u0435\u0442 \u0445\u043E\u0434` });
+    endOfTurn(state, actor, events);
+    return;
+  }
+  if (actor.phase === 1 && actor.kind !== "boss" && spec.active2) {
+    if (actor.energy >= spec.active2.cost) {
+      actor.energy -= spec.active2.cost;
+      resolveSkill(state, actor, spec, spec.active2, pickFoeTarget(state, actor), events, true);
+    } else {
+      resolveSkill(state, actor, spec, spec.basic, pickFoeTarget(state, actor), events, false);
+    }
+    endOfTurn(state, actor, events);
+    return;
+  }
+  const skill = actor.phase >= 3 && spec.active3 ? spec.active3 : actor.phase === 2 && spec.active2 ? spec.active2 : spec.active;
   if (skill.kind === "heal" && actor.energy >= skill.cost) {
     const injured = state.units.filter((u) => u.side === actor.side && u.alive && u.hp < u.maxHp * 0.6).sort((a, b) => a.hp / a.maxHp - b.hp / b.maxHp)[0];
     if (injured) {
@@ -1410,6 +1789,38 @@ function enemyTurn(state, events) {
       endOfTurn(state, actor, events);
       return;
     }
+  }
+  if (skill.kind === "healAll" && actor.energy >= skill.cost) {
+    const injured = state.units.some((u) => u.side === actor.side && u.alive && u.hp < u.maxHp * 0.6);
+    if (injured) {
+      actor.energy -= skill.cost;
+      resolveSkill(state, actor, spec, skill, actor, events, true);
+      endOfTurn(state, actor, events);
+      return;
+    }
+  }
+  if (skill.kind === "damageAll" && actor.energy >= skill.cost) {
+    actor.energy -= skill.cost;
+    resolveSkill(state, actor, spec, skill, actor, events, true);
+    endOfTurn(state, actor, events);
+    return;
+  }
+  if (skill.kind === "charm" && actor.energy >= skill.cost) {
+    const foes = state.units.filter((u) => u.side !== actor.side && u.alive).sort((a, b) => a.uid < b.uid ? -1 : 1);
+    if (foes.length > 0) {
+      const target = foes[Math.floor(rngNext(state) * foes.length)];
+      actor.energy -= skill.cost;
+      resolveSkill(state, actor, spec, skill, target, events, true);
+      endOfTurn(state, actor, events);
+      return;
+    }
+  }
+  if (skill.kind === "stun" && actor.energy >= skill.cost) {
+    const target = pickFoeTarget(state, actor);
+    actor.energy -= skill.cost;
+    resolveSkill(state, actor, spec, skill, target, events, true);
+    endOfTurn(state, actor, events);
+    return;
   }
   const target = pickFoeTarget(state, actor);
   if (actor.energy >= skill.cost && skill.kind === "damage") {
@@ -1428,6 +1839,15 @@ function applyAction(state, action) {
   const actor = unitOf(state, actorUid);
   if (actor.side === "enemy") {
     enemyTurn(state, events);
+    return { state, events };
+  }
+  if ((actor.stunTurns ?? 0) > 0 || (actor.charmTurns ?? 0) > 0) {
+    if ((actor.stunTurns ?? 0) > 0)
+      actor.stunTurns -= 1;
+    if ((actor.charmTurns ?? 0) > 0)
+      actor.charmTurns -= 1;
+    events.push({ t: "charm", uid: actorUid, text: `${actor.name} \u043D\u0435 \u043C\u043E\u0436\u0435\u0442 \u0434\u0435\u0439\u0441\u0442\u0432\u043E\u0432\u0430\u0442\u044C` });
+    endOfTurn(state, actor, events);
     return { state, events };
   }
   const claimed = state.order[action.unitIdx];
@@ -1617,6 +2037,152 @@ class ApiError400 extends Error {
   }
 }
 
+// content/trials.ts
+var THEME_OF = {
+  striker: "\u0420\u0435\u0430\u043A\u0446\u0438\u044F",
+  sniper: "\u041F\u043E\u0438\u0441\u043A",
+  guard: "\u041B\u043E\u0433\u0438\u043A\u0430",
+  support: "\u041F\u0430\u043C\u044F\u0442\u044C",
+  controller: "\u041B\u043E\u0433\u0438\u043A\u0430",
+  summoner: "\u041F\u0430\u043C\u044F\u0442\u044C"
+};
+var TRIAL_HEROINES = [
+  "raiden",
+  "clorinde",
+  "ellen",
+  "ganyu",
+  "dehya",
+  "caesar",
+  "sucrose",
+  "arle",
+  "makima",
+  "fischl",
+  "furina",
+  "yae"
+];
+function stepsFor(theme) {
+  return [
+    { title: `${theme}: \u043F\u0435\u0440\u0432\u044B\u0439 \u0431\u043E\u0439`, metric: "wins", goal: 1, sparks: 50 },
+    { title: `${theme}: \u0431\u0435\u0437 \u043F\u043E\u0442\u0435\u0440\u044C`, metric: "winsNoLoss", goal: 1, sparks: 75 },
+    { title: `${theme}: \u043D\u0430\u0434 \u0431\u043E\u0441\u0441\u043E\u043C`, metric: "bossWins", goal: 1, sparks: 100 },
+    { title: `${theme}: \u043D\u0430 \u0441\u043B\u043E\u0436\u043D\u043E\u043C`, metric: "winsHard", goal: 1, sparks: 150 },
+    { title: `${theme}: \u0441\u0442\u0443\u043F\u0435\u043D\u0438 \u0431\u0430\u0448\u043D\u0438`, metric: "towerFloors", goal: 3, sparks: 250 }
+  ];
+}
+var TRIALS = TRIAL_HEROINES.map((heroineId) => {
+  const role = ROLE_OF[heroineId] ?? "striker";
+  const theme = THEME_OF[role];
+  const heroine = HEROINES.find((h) => h.id === heroineId);
+  return {
+    heroineId,
+    name: heroine?.name ?? heroineId,
+    role,
+    theme,
+    steps: stepsFor(theme)
+  };
+});
+function getTrial(heroineId) {
+  return TRIALS.find((t) => t.heroineId === heroineId);
+}
+var TRIAL_TOTAL_SPARKS = TRIALS[0].steps.reduce((sum, s) => sum + s.sparks, 0);
+
+// server/trials.ts
+async function rowsOf(store, playerId, heroineId) {
+  return store.all("SELECT step, progress, claimed FROM trial_progress WHERE player_id = ?1 AND heroine_id = ?2 ORDER BY step", playerId, heroineId);
+}
+async function trialsView(store, playerId) {
+  const trials = [];
+  for (const trial of TRIALS) {
+    const rows = await rowsOf(store, playerId, trial.heroineId);
+    const byStep = new Map(rows.map((r) => [r.step, r]));
+    const claimed = new Set(rows.filter((r) => r.claimed).map((r) => r.step));
+    const steps = trial.steps.map((def, i) => {
+      const step = i + 1;
+      const row = byStep.get(step);
+      const prevClaimed = step === 1 || claimed.has(step - 1);
+      return {
+        step,
+        title: def.title,
+        metric: def.metric,
+        goal: def.goal,
+        progress: Math.min(row?.progress ?? 0, def.goal),
+        sparks: def.sparks,
+        claimed: claimed.has(step),
+        unlocked: prevClaimed
+      };
+    });
+    trials.push({
+      heroineId: trial.heroineId,
+      name: trial.name,
+      role: trial.role,
+      theme: trial.theme,
+      steps,
+      done: claimed.size >= trial.steps.length
+    });
+  }
+  return { trials, done: trials.filter((t) => t.done).length };
+}
+function metricMatches(metric, ctx) {
+  switch (metric) {
+    case "wins":
+      return true;
+    case "winsNoLoss":
+      return ctx.noLoss;
+    case "bossWins":
+      return ctx.isBoss;
+    case "winsHard":
+      return ctx.difficulty !== "normal";
+    case "towerFloors":
+      return ctx.towerFloor > 0;
+  }
+}
+async function trialEvent(store, playerId, ctx) {
+  const heroines = new Set(ctx.cardIds.map((id) => id.replace(/-\d+$/, "")));
+  for (const trial of TRIALS) {
+    if (!heroines.has(trial.heroineId))
+      continue;
+    const rows = await rowsOf(store, playerId, trial.heroineId);
+    const claimed = new Set(rows.filter((r) => r.claimed).map((r) => r.step));
+    let step = 1;
+    while (claimed.has(step))
+      step += 1;
+    if (step > trial.steps.length)
+      continue;
+    const def = trial.steps[step - 1];
+    if (!metricMatches(def.metric, ctx))
+      continue;
+    const cur = rows.find((r) => r.step === step)?.progress ?? 0;
+    if (cur >= def.goal)
+      continue;
+    const next = Math.min(def.goal, cur + 1);
+    await store.run(`INSERT INTO trial_progress (player_id, heroine_id, step, progress, claimed) VALUES (?1, ?2, ?3, ?4, 0)
+       ON CONFLICT(player_id, heroine_id, step) DO UPDATE SET progress = excluded.progress`, playerId, trial.heroineId, step, next);
+  }
+}
+async function claimTrial(store, playerId, heroineId, step) {
+  const trial = getTrial(heroineId);
+  if (!trial)
+    throw new ApiError(404, "\u0418\u0441\u043F\u044B\u0442\u0430\u043D\u0438\u0435 \u043D\u0435 \u043D\u0430\u0439\u0434\u0435\u043D\u043E");
+  if (!Number.isInteger(step) || step < 1 || step > trial.steps.length) {
+    throw new ApiError(400, "\u041D\u0435\u0432\u0435\u0440\u043D\u044B\u0439 \u0448\u0430\u0433 \u0438\u0441\u043F\u044B\u0442\u0430\u043D\u0438\u044F");
+  }
+  const rows = await rowsOf(store, playerId, heroineId);
+  const claimed = new Set(rows.filter((r) => r.claimed).map((r) => r.step));
+  if (claimed.has(step))
+    throw new ApiError(409, "\u041D\u0430\u0433\u0440\u0430\u0434\u0430 \u0443\u0436\u0435 \u0437\u0430\u0431\u0440\u0430\u043D\u0430");
+  if (step > 1 && !claimed.has(step - 1))
+    throw new ApiError(400, "\u0421\u043D\u0430\u0447\u0430\u043B\u0430 \u0437\u0430\u043A\u0440\u043E\u0439 \u043F\u0440\u0435\u0434\u044B\u0434\u0443\u0449\u0438\u0439 \u0448\u0430\u0433");
+  const def = trial.steps[step - 1];
+  const progress = rows.find((r) => r.step === step)?.progress ?? 0;
+  if (progress < def.goal)
+    throw new ApiError(400, "\u0417\u0430\u0434\u0430\u043D\u0438\u0435 \u0435\u0449\u0451 \u043D\u0435 \u0432\u044B\u043F\u043E\u043B\u043D\u0435\u043D\u043E");
+  await store.run(`INSERT INTO trial_progress (player_id, heroine_id, step, progress, claimed) VALUES (?1, ?2, ?3, ?4, 1)
+     ON CONFLICT(player_id, heroine_id, step) DO UPDATE SET claimed = 1`, playerId, heroineId, step, def.goal);
+  await store.run("UPDATE players SET sparks = sparks + ?1 WHERE id = ?2", def.sparks, playerId);
+  const fresh = await store.get("SELECT sparks FROM players WHERE id = ?1", playerId);
+  return { heroineId, step, sparks: def.sparks, totalSparks: fresh?.sparks ?? 0 };
+}
+
 // server/battle-worker.ts
 var MAX_TEAM = 3;
 var FIRST_SEED = 1e6;
@@ -1701,10 +2267,45 @@ async function strongestInstances(store, playerId) {
      LIMIT ${MAX_TEAM}`, playerId);
   return rows.map((r) => r.id);
 }
-async function startBattleApi(store, playerId, stageId) {
+function stageKey(stageId, difficulty) {
+  return difficulty === "normal" ? stageId : `${stageId}:${difficulty}`;
+}
+function parseStageKey(key) {
+  const idx = key.lastIndexOf(":");
+  if (idx < 0)
+    return { stageId: key, difficulty: "normal" };
+  const d = difficultyDef(key.slice(idx + 1));
+  return d ? { stageId: key.slice(0, idx), difficulty: d.id } : { stageId: key, difficulty: "normal" };
+}
+function firstClearReward(baseReward, difficulty) {
+  const diff = difficultyDef(difficulty) ?? DIFFICULTIES[0];
+  return Math.round(baseReward * diff.rewardMul);
+}
+function repeatReward(baseReward, difficulty) {
+  const diff = difficultyDef(difficulty) ?? DIFFICULTIES[0];
+  return Math.max(REPEAT_REWARD_MIN, Math.round(baseReward * REPEAT_REWARD_MUL * diff.rewardMul));
+}
+async function startBattleApi(store, playerId, stageId, difficulty = "normal") {
   const stage = getStage(stageId);
   if (!stage)
     throw new ApiError(404, "\u042D\u0442\u0430\u043F \u043D\u0435 \u043D\u0430\u0439\u0434\u0435\u043D");
+  const diff = difficultyDef(difficulty);
+  if (!diff)
+    throw new ApiError(400, "\u041D\u0435\u0438\u0437\u0432\u0435\u0441\u0442\u043D\u0430\u044F \u0441\u043B\u043E\u0436\u043D\u043E\u0441\u0442\u044C");
+  const tower = getTowerStage(stageId);
+  if (tower && diff.id !== "normal")
+    throw new ApiError(400, "\u0412 \u0431\u0430\u0448\u043D\u0435 \u043E\u0434\u043D\u0430 \u0441\u043B\u043E\u0436\u043D\u043E\u0441\u0442\u044C");
+  if (tower) {
+    const cleared = await towerProgressOf(store, playerId);
+    if (tower.floor > cleared + 1)
+      throw new ApiError(400, "\u042D\u0442\u0430\u0436 \u0431\u0430\u0448\u043D\u0438 \u0435\u0449\u0451 \u0437\u0430\u043A\u0440\u044B\u0442");
+  }
+  if (!tower && diff.order > 1) {
+    const prev = DIFFICULTIES.find((d) => d.order === diff.order - 1);
+    const ok = await store.get("SELECT 1 AS x FROM stage_clears WHERE player_id = ?1 AND stage_id = ?2 AND difficulty = ?3", playerId, stageId, prev.id);
+    if (!ok)
+      throw new ApiError(400, `\u0421\u043D\u0430\u0447\u0430\u043B\u0430 \u043F\u0440\u043E\u0439\u0434\u0438 \u0441\u043B\u043E\u0436\u043D\u043E\u0441\u0442\u044C \xAB${prev.title}\xBB`);
+  }
   const team = await getTeam(store, playerId);
   let instanceIds = team.slots.filter((s) => !!s);
   let defaultTeam = false;
@@ -1725,10 +2326,12 @@ async function startBattleApi(store, playerId, stageId) {
   const seed = freshSeed(playerId);
   await questEvent(store, playerId, "battle");
   const synergy = synergyFor(store, instanceIds, owned);
-  const state = startBattle({ seed, team: heroes, enemies: enemySpecsFor(stage), synergy });
-  const battleId = `b-${seed.toString(36)}-${Date.now().toString(36)}`;
+  const enemySpecs = tower ? towerEnemySpecs(tower) : enemySpecsFor(stage, diff.enemyMul);
+  const state = startBattle({ seed, team: heroes, enemies: enemySpecs, synergy });
+  state.teamInstanceIds = instanceIds;
+  const battleId = `b-${seed.toString(36)}-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 7)}`;
   await store.run(`INSERT INTO battle_states (battle_id, player_id, stage_id, state, seq, status, created_at)
-     VALUES (?1, ?2, ?3, ?4, 0, 'active', ?5)`, battleId, playerId, stageId, JSON.stringify(state), Date.now());
+     VALUES (?1, ?2, ?3, ?4, 0, 'active', ?5)`, battleId, playerId, stageKey(stageId, diff.id), JSON.stringify(state), Date.now());
   return { battleId, state, stageId, defaultTeam };
 }
 async function battleView(store, playerId, battleId) {
@@ -1737,7 +2340,7 @@ async function battleView(store, playerId, battleId) {
     throw new ApiError(404, "\u0411\u043E\u0439 \u043D\u0435 \u043D\u0430\u0439\u0434\u0435\u043D");
   return {
     battleId: row.battle_id,
-    stageId: row.stage_id,
+    stageId: parseStageKey(row.stage_id).stageId,
     status: row.status,
     state: JSON.parse(row.state)
   };
@@ -1748,9 +2351,10 @@ async function battleAction(store, playerId, battleId, action) {
     throw new ApiError(404, "\u0411\u043E\u0439 \u043D\u0435 \u043D\u0430\u0439\u0434\u0435\u043D");
   if (row.status !== "active")
     throw new ApiError(409, "\u0411\u043E\u0439 \u0443\u0436\u0435 \u0437\u0430\u0432\u0435\u0440\u0448\u0451\u043D");
-  const teamRow = await store.get("SELECT slots FROM teams WHERE player_id = ?1", playerId);
-  const battleInstanceIds = (teamRow ? JSON.parse(teamRow.slots) : []).filter((s) => !!s);
   const state = JSON.parse(row.state);
+  const teamRow = await store.get("SELECT slots FROM teams WHERE player_id = ?1", playerId);
+  const slotIds = (teamRow ? JSON.parse(teamRow.slots) : []).filter((s) => !!s);
+  const battleInstanceIds = state.teamInstanceIds && state.teamInstanceIds.length > 0 ? state.teamInstanceIds : slotIds;
   let events;
   try {
     const r = applyAction(state, action);
@@ -1760,16 +2364,48 @@ async function battleAction(store, playerId, battleId, action) {
       throw new ApiError(400, err.message);
     throw err;
   }
-  const stage = getStage(row.stage_id);
+  const parsed = parseStageKey(row.stage_id);
+  const stage = getStage(parsed.stageId);
+  const diff = difficultyDef(parsed.difficulty) ?? DIFFICULTIES[0];
+  const tower = getTowerStage(parsed.stageId);
   let rewards;
   const win = state.status === "win";
   if (state.status !== "active") {
-    if (win) {
-      const cleared = await store.get("SELECT 1 AS x FROM battle_results WHERE player_id = ?1 AND stage_id = ?2 AND win = 1", playerId, stage.id);
-      if (!cleared) {
-        await store.run("UPDATE players SET sparks = sparks + ?1 WHERE id = ?2", stage.reward, playerId);
-        rewards = { sparks: stage.reward };
+    if (win && tower) {
+      const cleared = await towerProgressOf(store, playerId);
+      if (tower.floor > cleared) {
+        const amount = tower.reward + tower.checkpointBonus;
+        await store.run(`INSERT INTO tower_progress (player_id, floor, updated_at) VALUES (?1, ?2, ?3)
+           ON CONFLICT(player_id) DO UPDATE SET floor = MAX(floor, excluded.floor), updated_at = excluded.updated_at`, playerId, tower.floor, Date.now());
+        await store.run("UPDATE players SET sparks = sparks + ?1 WHERE id = ?2", amount, playerId);
+        rewards = { sparks: amount, firstClear: true };
+        if (tower.checkpointBonus > 0)
+          rewards.checkpointBonus = tower.checkpointBonus;
+      } else {
+        rewards = { sparks: 0 };
       }
+    } else if (win) {
+      const cleared = await store.get("SELECT 1 AS x FROM stage_clears WHERE player_id = ?1 AND stage_id = ?2 AND difficulty = ?3", playerId, stage.id, diff.id);
+      if (!cleared) {
+        const amount = firstClearReward(stage.reward, diff.id);
+        await store.run("INSERT OR IGNORE INTO stage_clears (player_id, stage_id, difficulty, at) VALUES (?1, ?2, ?3, ?4)", playerId, stage.id, diff.id, Date.now());
+        await store.run("UPDATE players SET sparks = sparks + ?1 WHERE id = ?2", amount, playerId);
+        rewards = { sparks: amount, firstClear: true };
+      } else {
+        const day = dayKey();
+        const farm = await store.get("SELECT count FROM pve_farm WHERE player_id = ?1 AND day = ?2 AND stage_id = ?3 AND difficulty = ?4", playerId, day, stage.id, diff.id);
+        if ((farm?.count ?? 0) < DAILY_FARM_LIMIT) {
+          const amount = repeatReward(stage.reward, diff.id);
+          await store.run(`INSERT INTO pve_farm (player_id, day, stage_id, difficulty, count) VALUES (?1, ?2, ?3, ?4, 1)
+             ON CONFLICT(player_id, day, stage_id, difficulty) DO UPDATE SET count = count + 1`, playerId, day, stage.id, diff.id);
+          await store.run("UPDATE players SET sparks = sparks + ?1 WHERE id = ?2", amount, playerId);
+          rewards = { sparks: amount, repeat: true };
+        } else {
+          rewards = { sparks: 0, farmLimit: true };
+        }
+      }
+    }
+    if (win) {
       const survivors = battleInstanceIds.filter((id, i) => {
         const u = state.units.find((x) => x.uid === `h${i}`);
         return u?.alive;
@@ -1778,19 +2414,35 @@ async function battleAction(store, playerId, battleId, action) {
         await addBattleXp(store, playerId, survivors, stage.chapter);
       await questEvent(store, playerId, "win");
       await achievementEvent(store, playerId, "win");
+      const instRows = await store.all("SELECT id, card_id FROM instances WHERE player_id = ?1", playerId);
+      const cardById = new Map(instRows.map((r) => [r.id, r.card_id]));
+      const winCardIds = battleInstanceIds.map((id) => cardById.get(id)).filter((c) => !!c);
+      const teamUnits = state.units.filter((u) => u.side === "team");
+      const noLoss = teamUnits.length > 0 && teamUnits.every((u) => u.alive);
+      const isBoss = (tower ? towerEnemySpecs(tower) : enemySpecsFor(stage)).some((e) => e.kind === "boss");
+      await trialEvent(store, playerId, {
+        cardIds: winCardIds,
+        difficulty: diff.id,
+        isBoss,
+        towerFloor: tower ? tower.floor : 0,
+        noLoss
+      });
       await store.run(`INSERT INTO battle_results (battle_id, player_id, stage_id, win, rewards, at)
          VALUES (?1, ?2, ?3, 1, ?4, ?5)
          ON CONFLICT(battle_id) DO NOTHING`, battleId, playerId, stage.id, JSON.stringify(rewards ?? { sparks: 0 }), Date.now());
     }
     await store.run("UPDATE battle_states SET state = ?1, seq = seq + 1, status = ?2 WHERE battle_id = ?3", JSON.stringify(state), state.status, battleId);
-    return { battleId, stageId: row.stage_id, status: state.status, state, events, rewards };
+    return { battleId, stageId: parsed.stageId, status: state.status, state, events, rewards };
   }
   await store.run("UPDATE battle_states SET state = ?1, seq = seq + 1 WHERE battle_id = ?2", JSON.stringify(state), battleId);
-  return { battleId, stageId: row.stage_id, status: state.status, state, events };
+  return { battleId, stageId: parsed.stageId, status: state.status, state, events };
 }
 async function chaptersView(store, playerId) {
-  const rows = await store.all("SELECT DISTINCT stage_id FROM battle_results WHERE player_id = ?1 AND win = 1", playerId);
-  const cleared = new Set(rows.map((r) => r.stage_id));
+  const rows = await store.all("SELECT stage_id, difficulty FROM stage_clears WHERE player_id = ?1", playerId);
+  const cleared = new Set(rows.map((r) => `${r.stage_id}:${r.difficulty}`));
+  const day = dayKey();
+  const farmRows = await store.all("SELECT stage_id, difficulty, count FROM pve_farm WHERE player_id = ?1 AND day = ?2", playerId, day);
+  const farm = new Map(farmRows.map((r) => [`${r.stage_id}:${r.difficulty}`, r.count]));
   return {
     chapters: CHAPTERS.map((ch) => ({
       id: ch.id,
@@ -1803,10 +2455,50 @@ async function chaptersView(store, playerId) {
           const spec = enemySpecsFor(s).find((e) => e.uid === id);
           return spec?.kind ?? "normal";
         }),
-        reward: s.reward,
-        cleared: cleared.has(s.id)
+        reward: firstClearReward(s.reward, "normal"),
+        cleared: cleared.has(`${s.id}:normal`),
+        difficulties: DIFFICULTIES.map((d) => {
+          const prev = DIFFICULTIES.find((x) => x.order === d.order - 1);
+          const unlocked = !prev || cleared.has(`${s.id}:${prev.id}`);
+          const used = farm.get(`${s.id}:${d.id}`) ?? 0;
+          return {
+            id: d.id,
+            title: d.title,
+            enemyMul: d.enemyMul,
+            reward: firstClearReward(s.reward, d.id),
+            repeatReward: repeatReward(s.reward, d.id),
+            repeatLeft: Math.max(0, DAILY_FARM_LIMIT - used),
+            unlocked,
+            cleared: cleared.has(`${s.id}:${d.id}`)
+          };
+        })
       }))
     }))
+  };
+}
+async function towerProgressOf(store, playerId) {
+  const row = await store.get("SELECT floor FROM tower_progress WHERE player_id = ?1", playerId);
+  return row?.floor ?? 0;
+}
+async function towerView(store, playerId) {
+  const cleared = await towerProgressOf(store, playerId);
+  const floors = towerFloors().map((f) => ({
+    id: f.id,
+    floor: f.floor,
+    title: f.title,
+    enemyKinds: towerEnemySpecs(f).map((e) => e.kind),
+    statMul: f.statMul,
+    reward: f.reward,
+    checkpointBonus: f.checkpointBonus,
+    cleared: f.floor <= cleared,
+    unlocked: f.floor <= cleared + 1
+  }));
+  return {
+    floors,
+    cleared,
+    nextFloor: cleared < TOWER_FLOORS ? cleared + 1 : null,
+    totalFloors: TOWER_FLOORS,
+    checkpointEvery: TOWER_CHECKPOINT_EVERY
   };
 }
 async function synergiesView(store, playerId) {
@@ -1971,7 +2663,11 @@ var STATEMENTS = [
   `CREATE TABLE IF NOT EXISTS achievement_claims (player_id TEXT NOT NULL, achievement_id TEXT NOT NULL, at INTEGER NOT NULL, PRIMARY KEY (player_id, achievement_id))`,
   `CREATE TABLE IF NOT EXISTS cards_meta (id TEXT PRIMARY KEY, heroine TEXT NOT NULL)`,
   `CREATE TABLE IF NOT EXISTS heroines_meta (id TEXT PRIMARY KEY, series TEXT NOT NULL)`,
-  `CREATE TABLE IF NOT EXISTS memory_days (player_id TEXT NOT NULL, day TEXT NOT NULL, game_no INTEGER NOT NULL, seq TEXT NOT NULL, started_at INTEGER NOT NULL, status TEXT NOT NULL DEFAULT 'active', score INTEGER NOT NULL DEFAULT 0, PRIMARY KEY (player_id, day, game_no))`
+  `CREATE TABLE IF NOT EXISTS memory_days (player_id TEXT NOT NULL, day TEXT NOT NULL, game_no INTEGER NOT NULL, seq TEXT NOT NULL, started_at INTEGER NOT NULL, status TEXT NOT NULL DEFAULT 'active', score INTEGER NOT NULL DEFAULT 0, PRIMARY KEY (player_id, day, game_no))`,
+  `CREATE TABLE IF NOT EXISTS stage_clears (player_id TEXT NOT NULL, stage_id TEXT NOT NULL, difficulty TEXT NOT NULL, at INTEGER NOT NULL, PRIMARY KEY (player_id, stage_id, difficulty))`,
+  `CREATE TABLE IF NOT EXISTS pve_farm (player_id TEXT NOT NULL, day TEXT NOT NULL, stage_id TEXT NOT NULL, difficulty TEXT NOT NULL, count INTEGER NOT NULL DEFAULT 0, PRIMARY KEY (player_id, day, stage_id, difficulty))`,
+  `CREATE TABLE IF NOT EXISTS tower_progress (player_id TEXT PRIMARY KEY, floor INTEGER NOT NULL DEFAULT 0, updated_at INTEGER NOT NULL DEFAULT 0)`,
+  `CREATE TABLE IF NOT EXISTS trial_progress (player_id TEXT NOT NULL, heroine_id TEXT NOT NULL, step INTEGER NOT NULL, progress INTEGER NOT NULL DEFAULT 0, claimed INTEGER NOT NULL DEFAULT 0, PRIMARY KEY (player_id, heroine_id, step))`
 ];
 
 class D1Store {
@@ -1985,6 +2681,8 @@ class D1Store {
       this.ready = this.d1.batch(STATEMENTS.map((sql) => this.d1.prepare(sql))).then(async () => {
         await this.d1.prepare(`INSERT OR IGNORE INTO cards_meta (id, heroine) SELECT * FROM (VALUES ${CARDS_SQL})`).bind().run();
         await this.d1.prepare(`INSERT OR IGNORE INTO heroines_meta (id, series) SELECT * FROM (VALUES ${HEROINES_SQL})`).bind().run();
+        await this.d1.prepare(`INSERT OR IGNORE INTO stage_clears (player_id, stage_id, difficulty, at)
+               SELECT player_id, stage_id, 'normal', MIN(at) FROM battle_results WHERE win = 1 GROUP BY player_id, stage_id`).bind().run();
       });
     }
     return this.ready;
@@ -2160,13 +2858,23 @@ var worker_default = {
       }
       if (path === "/api/chapters" && method === "GET")
         return json(await chaptersView(store, player.id));
+      if (path === "/api/tower" && method === "GET")
+        return json(await towerView(store, player.id));
+      if (path === "/api/trials" && method === "GET")
+        return json(await trialsView(store, player.id));
+      if (path === "/api/trials/claim" && method === "POST") {
+        const body = await readJson(req);
+        if (!body.heroineId || !body.step)
+          return json({ error: "\u041D\u0443\u0436\u043D\u044B heroineId \u0438 step" }, 400);
+        return json(await claimTrial(store, player.id, body.heroineId, Number(body.step)));
+      }
       if (path === "/api/synergies" && method === "GET")
         return json(await synergiesView(store, player.id));
       if (path === "/api/battle/start" && method === "POST") {
         const body = await readJson(req);
         if (!body.stageId)
           return json({ error: "\u041D\u0443\u0436\u0435\u043D stageId" }, 400);
-        return json(await startBattleApi(store, player.id, body.stageId));
+        return json(await startBattleApi(store, player.id, body.stageId, body.difficulty ?? "normal"));
       }
       if (path === "/api/battle/action" && method === "POST") {
         const body = await readJson(req);
