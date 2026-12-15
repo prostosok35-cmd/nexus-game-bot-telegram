@@ -159,10 +159,10 @@ await step("dismantle rejects non-owned", async () => {
   return data.error !== undefined;
 });
 
-// --- Бой и главы (итерация 1) ---
-await step("chapters list", async () => {
+// --- Бой и главы (итерация 1) + PvE (итерация 3) ---
+await step("chapters list (4 главы)", async () => {
   const { data } = await call("GET", "/api/chapters", { headers: H });
-  return data.chapters?.length >= 1 && data.chapters[0].stages?.length === 6;
+  return data.chapters?.length === 4 && data.chapters[0].stages?.length === 6;
 });
 await step("battle team: reject foreign instance", async () => {
   const r = await call("POST", "/api/battle/team", { headers: H, body: { instanceIds: ["nope"] } });
@@ -230,14 +230,14 @@ await step("full battle flow on ch1-1", async () => {
   return r.ok;
 });
 
-await step("second clear gives no rewards", async () => {
+await step("repeat clear gives reduced farm reward (15)", async () => {
   const before = (await call("GET", "/api/state", { headers: H })).data.player.sparks as number;
   const start = await call("POST", "/api/battle/start", { headers: H, body: { stageId: "ch1-1" } });
   if (start.status !== 200) return false;
   const r = await pilotBattle(start.data.battleId, start.data.state);
   if (!r.ok) return false;
   const after = (await call("GET", "/api/state", { headers: H })).data.player.sparks as number;
-  return after === before;
+  return after - before === Math.max(10, Math.round(50 * 0.3));
 });
 
 await step("battle action after end -> 409", async () => {
@@ -266,6 +266,67 @@ await step("battle action after end -> 409", async () => {
 await step("chapters shows cleared", async () => {
   const { data } = await call("GET", "/api/chapters", { headers: H });
   return data.chapters[0].stages[0].cleared === true;
+});
+await step("chapters expose 4 difficulties with gate", async () => {
+  const { data } = await call("GET", "/api/chapters", { headers: H });
+  const d = data.chapters[0].stages[0].difficulties;
+  return d.length === 4 && d[0].cleared === true && d[1].unlocked === true && d[3].unlocked === false;
+});
+await step("difficulty gate: master blocked, hard start works", async () => {
+  const blocked = await call("POST", "/api/battle/start", { headers: H, body: { stageId: "ch1-1", difficulty: "master" } });
+  if (blocked.status !== 400) return false;
+  const hard = await call("POST", "/api/battle/start", { headers: H, body: { stageId: "ch1-1", difficulty: "hard" } });
+  if (hard.status !== 200) return false;
+  const shadow = hard.data.state.units.find((u: any) => u.uid === "e-shadow");
+  return shadow && shadow.maxHp === Math.round(700 * 1.35);
+});
+await step("tower: 50 floors, gated, first floor available", async () => {
+  const view = await call("GET", "/api/tower", { headers: H });
+  if (view.status !== 200 || view.data.totalFloors !== 50 || view.data.floors.length !== 50) return false;
+  const blocked = await call("POST", "/api/battle/start", { headers: H, body: { stageId: "tower-3" } });
+  if (blocked.status !== 400) return false;
+  const start = await call("POST", "/api/battle/start", { headers: H, body: { stageId: "tower-1" } });
+  return start.status === 200;
+});
+await step("trials: 12 heroines, win tracks step 1", async () => {
+  const { data } = await call("GET", "/api/trials", { headers: H });
+  if (data.trials?.length !== 12 || data.trials[0].steps?.length !== 5) return false;
+  const trialIds = new Set<string>(data.trials.map((t: any) => t.heroineId));
+  const heroineOf = (cardId: string) => cardId.split("-")[0];
+  const findTrialInstance = async () => {
+    const album = await call("GET", "/api/album", { headers: H });
+    for (const c of album.data.cards) {
+      const hero = heroineOf(String(c.id));
+      if (trialIds.has(hero) && (c.instanceIds ?? []).length > 0) return { inst: c.instanceIds[0] as string, hero };
+    }
+    return null;
+  };
+  let found = await findTrialInstance();
+  let inst: string | null = found?.inst ?? null;
+  let heroId: string | null = found?.hero ?? null;
+  for (let i = 0; i < 5 && !inst; i++) {
+    const open = await call("POST", "/api/chest/open", { headers: H, body: { kind: "spark" } });
+    if (open.status !== 200) break;
+    const offer = open.data.offer;
+    const card = offer.cards.find((c: any) => trialIds.has(heroineOf(String(c.id)))) ?? offer.cards[0];
+    const pick = await call("POST", "/api/chest/pick", { headers: H, body: { offerId: offer.id, cardId: card.id } });
+    if (pick.status === 200 && trialIds.has(heroineOf(String(card.id)))) {
+      inst = pick.data.instanceId;
+      heroId = heroineOf(String(card.id));
+    }
+  }
+  if (!inst) return true; // героиня испытаний не выпала — форма проверена, прогресс покрыт unit-тестами
+  const cur = (await call("GET", "/api/battle/team", { headers: H })).data;
+  const others = (cur.slots ?? []).filter((s: any) => s && s !== inst);
+  const team = await call("POST", "/api/battle/team", { headers: H, body: { instanceIds: [inst, ...others].slice(0, 3) } });
+  if (team.status !== 200) return false;
+  const start = await call("POST", "/api/battle/start", { headers: H, body: { stageId: "ch1-1" } });
+  if (start.status !== 200) return false;
+  const r = await pilotBattle(start.data.battleId, start.data.state);
+  if (!r.ok) return false;
+  const after = (await call("GET", "/api/trials", { headers: H })).data;
+  const tr = after.trials.find((t: any) => t.heroineId === heroId);
+  return !!tr && tr.steps[0].progress >= 1;
 });
 await step("battle view by id", async () => {
   const start = await call("POST", "/api/battle/start", { headers: H, body: { stageId: "ch1-1" } });
