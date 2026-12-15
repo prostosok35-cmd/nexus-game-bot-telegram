@@ -9,6 +9,8 @@ import * as Q from "./quests";
 import * as A from "./achievements";
 import * as M from "./memory-game";
 import * as T from "./trials";
+import * as SH from "./shop";
+import * as E from "./economy";
 import { D1Store } from "./d1-store";
 import { checkWebhookSecret, handleUpdate, setupBot, webhookSecret } from "./telegram-worker";
 
@@ -105,6 +107,18 @@ export default {
       if (path === "/api/chapters" && method === "GET") return json(await B.chaptersView(store, player.id));
       if (path === "/api/tower" && method === "GET") return json(await B.towerView(store, player.id));
       if (path === "/api/trials" && method === "GET") return json(await T.trialsView(store, player.id));
+      if (path === "/api/shop" && method === "GET") return json(await SH.shopView(store, player.id));
+      if (path === "/api/shop/buy" && method === "POST") {
+        const body = await readJson<{ kind?: string; itemId?: string }>(req);
+        return json(await SH.buySparkItem(store, player.id, body.kind ?? "", body.itemId ?? ""));
+      }
+      if (path === "/api/shop/archive/buy" && method === "POST") {
+        const body = await readJson<{ itemId?: string }>(req);
+        return json(await SH.buyArchiveItem(store, player.id, body.itemId ?? ""));
+      }
+      if (path === "/api/economy/ledger" && method === "GET") {
+        return json(await E.ledgerView(store, player.id, Number(url.searchParams.get("limit") ?? 50)));
+      }
       if (path === "/api/trials/claim" && method === "POST") {
         const body = await readJson<{ heroineId?: string; step?: number }>(req);
         if (!body.heroineId || !body.step) return json({ error: "Нужны heroineId и step" }, 400);

@@ -8,7 +8,6 @@ import {
   SERIES,
   WALLPAPERS,
   RARITIES,
-  SHOP,
   TAGS,
   THEMES,
   dayKey,
@@ -20,6 +19,7 @@ import {
   type TagId,
   type Theme,
 } from "./content";
+import { STARS_PRODUCTS } from "../content/shop";
 import {
   addPigment,
   addSparks,
@@ -61,7 +61,7 @@ export function metaView() {
     themes: THEMES,
     series: SERIES,
     wallpapers: WALLPAPERS,
-    shop: SHOP,
+    shop: STARS_PRODUCTS,
     economy: ECONOMY,
     authMode: AUTH_MODE,
   };

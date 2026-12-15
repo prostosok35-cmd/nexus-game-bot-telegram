@@ -280,58 +280,8 @@ export const ECONOMY: Economy = {
   pityMythic: 120,
 };
 
-// Платные товары. Пока только витрина: оплата Stars подключается через бота.
-export const SHOP = [
-  {
-    id: "pass",
-    title: "Лунный пропуск",
-    price: 250,
-    note: "28 дней. Рамки, пигмент, место в зале и героиня луны в конце.",
-    kind: "pass",
-  },
-  {
-    id: "portrait-epic",
-    title: "Портрет: эпическая",
-    price: 150,
-    note: "Конкретная карточка без рулетки.",
-    kind: "portrait",
-  },
-  {
-    id: "portrait-legendary",
-    title: "Портрет: легендарная",
-    price: 250,
-    note: "Конкретная карточка без рулетки.",
-    kind: "portrait",
-  },
-  {
-    id: "portrait-mythic",
-    title: "Портрет: мифическая",
-    price: 400,
-    note: "Одна на всю луну. Покупается уверенность, а не шанс.",
-    kind: "portrait",
-  },
-  {
-    id: "chest-stars",
-    title: "Шкатулка за Stars",
-    price: 75,
-    note: "Тот же пул, выбор одной из трёх, та же шкала гарантий. Не больше трёх в сутки.",
-    kind: "chest",
-  },
-  {
-    id: "hall-light",
-    title: "Свет зала",
-    price: 50,
-    note: "Виден каждому, кто откроет твою ночь.",
-    kind: "cosmetic",
-  },
-  {
-    id: "hall-frame",
-    title: "Рамка ночи",
-    price: 100,
-    note: "Обрамление опубликованного зала и пересылаемого кадра.",
-    kind: "cosmetic",
-  },
-];
+// Платные товары Stars живут в content/shop.ts (итерация 4): только известное
+// содержимое, без случайности. Случайные награды — только за игровые искры.
 
 export const HALL_AUTHORS = [
   "юки.",

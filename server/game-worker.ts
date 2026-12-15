@@ -9,7 +9,6 @@ import {
   HEROINE_BY_ID,
   RARITIES,
   SERIES,
-  SHOP,
   TAGS,
   THEMES,
   WALLPAPERS,
@@ -23,7 +22,9 @@ import {
 } from "./content";
 import type { D1Store, InstanceRow, NightRow, OfferRow, Player } from "./d1-store";
 import { questEvent } from "./quests";
-import { creditSparks } from "./economy";
+import { addEcho, creditSparks, getEcho } from "./economy";
+import { ECHO_PER_SEAL } from "../content/balance";
+import { STARS_PRODUCTS } from "../content/shop";
 import { ROLE_OF } from "../content/cards";
 
 export class ApiError extends Error {
@@ -138,7 +139,7 @@ export function metaView(authMode: string) {
     themes: THEMES,
     series: SERIES,
     wallpapers: WALLPAPERS,
-    shop: SHOP,
+    shop: STARS_PRODUCTS,
     economy: ECONOMY,
     authMode,
   };
@@ -311,6 +312,7 @@ export async function stateView(store: D1Store, player: Player, authMode: string
       name: player.name,
       photo: player.photo,
       sparks: player.sparks,
+      echo: await getEcho(store, player.id),
       pigment: player.pigment,
       chests: player.chests,
       createdAt: player.createdAt,
@@ -750,8 +752,9 @@ export async function dailySeal(store: D1Store, player: Player) {
   await store.run("UPDATE players SET last_seal = ?1 WHERE id = ?2", day, player.id);
   await addSparks(store, player.id, ECONOMY.sealSparks, "seal", day);
   await log(store, player.id, "seal", ECONOMY.sealSparks, day);
+  const echo = await addEcho(store, player.id, ECHO_PER_SEAL);
   const fresh = (await getPlayer(store, player.id))!;
-  return { gained: ECONOMY.sealSparks, sparks: fresh.sparks };
+  return { gained: ECONOMY.sealSparks, sparks: fresh.sparks, echo };
 }
 
 /* ── разбор дубликата ─────────────────────────────────────── */

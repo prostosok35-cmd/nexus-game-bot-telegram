@@ -137,6 +137,42 @@ export const ACHIEVEMENTS: AchievementDef[] = [
   { id: "series-4", title: "Все серии в альбоме", metric: "seriesOwned", goal: 4, sparks: 500 },
 ];
 
+/* ── экономика: магазин, эхо, Stars (итерация 4) ─────────── */
+
+// Цена фиксированной карточки в витрине искр по редкости. Мифические не продаются.
+export const SHOP_CARD_PRICES: Record<string, number> = {
+  common: 180,
+  rare: 450,
+  epic: 900,
+  legendary: 1800,
+};
+
+// Сколько карточек в дневной витрине и сколько раз одну позицию можно купить за день.
+export const SHOP_DAILY_CARDS = 3;
+export const SHOP_DAILY_LIMIT = 1;
+
+// Скидка тематического набора от суммы карточек.
+export const BUNDLE_DISCOUNT = 0.85;
+
+// Эхо — валюта архива. Пока (до событий итерации 6) +1 за дневную печать.
+export const ECHO_PER_SEAL = 1;
+export const ARCHIVE_CARD_PRICE = 5;
+
+// Лунный пропуск за Stars: 28 дней, ежедневно +40 искр и +1 эхо.
+export const PASS_DURATION_DAYS = 28;
+export const PASS_DAILY_SPARKS = 40;
+export const PASS_DAILY_ECHO = 1;
+
+// Товары за Stars (GDD: только известное содержимое, без случайности).
+export const STARS_PRICES: Record<string, number> = {
+  pass: 250,
+  "portrait-epic": 150,
+  "portrait-legendary": 250,
+  "portrait-mythic": 400,
+  "hall-light": 50,
+  "hall-frame": 100,
+};
+
 import type { Stats } from "../server/battle-engine";
 
 export function statsWithProgress(stats: Stats, level: number, rank: number): Stats {
