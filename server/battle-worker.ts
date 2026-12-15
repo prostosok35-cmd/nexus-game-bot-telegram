@@ -2,8 +2,17 @@
 // Вся игровая логика — здесь и в battle-engine; клиент только выбирает действия.
 import { CARD_BY_ID, HEROINE_BY_ID } from "./content";
 import { CARD_DEFS, getCardDef, ROLE_OF } from "../content/cards";
-import { statsWithProgress } from "../content/balance";
+import {
+  DAILY_FARM_LIMIT,
+  DIFFICULTIES,
+  REPEAT_REWARD_MIN,
+  REPEAT_REWARD_MUL,
+  difficultyDef,
+  statsWithProgress,
+  type DifficultyId,
+} from "../content/balance";
 import { CHAPTERS, enemySpecsFor, getStage } from "../content/chapters";
+import { dayKey } from "./content";
 import { applyAction, BattleRuleError, startBattle, synergyStatsMul, type BattleAction, type EngineState, type SynergyMember, type UnitSpec } from "./battle-engine";
 import type { D1Store } from "./d1-store";
 import { ApiError } from "./game-worker";
@@ -125,9 +134,50 @@ async function strongestInstances(store: D1Store, playerId: string): Promise<str
   return rows.map((r) => r.id);
 }
 
-export async function startBattleApi(store: D1Store, playerId: string, stageId: string): Promise<BattleStartResult> {
+// Ключ этапа в battle_states: обычная сложность — stageId, иначе stageId:difficulty.
+function stageKey(stageId: string, difficulty: DifficultyId): string {
+  return difficulty === "normal" ? stageId : `${stageId}:${difficulty}`;
+}
+
+function parseStageKey(key: string): { stageId: string; difficulty: DifficultyId } {
+  const idx = key.lastIndexOf(":");
+  if (idx < 0) return { stageId: key, difficulty: "normal" };
+  const d = difficultyDef(key.slice(idx + 1));
+  return d ? { stageId: key.slice(0, idx), difficulty: d.id } : { stageId: key, difficulty: "normal" };
+}
+
+// Награда за первое прохождение этапа (на каждой сложности своя).
+export function firstClearReward(baseReward: number, difficulty: DifficultyId): number {
+  const diff = difficultyDef(difficulty) ?? DIFFICULTIES[0];
+  return Math.round(baseReward * diff.rewardMul);
+}
+
+// Награда за повтор этапа (уменьшенная; ограничена в день).
+export function repeatReward(baseReward: number, difficulty: DifficultyId): number {
+  const diff = difficultyDef(difficulty) ?? DIFFICULTIES[0];
+  return Math.max(REPEAT_REWARD_MIN, Math.round(baseReward * REPEAT_REWARD_MUL * diff.rewardMul));
+}
+
+export async function startBattleApi(
+  store: D1Store,
+  playerId: string,
+  stageId: string,
+  difficulty: string = "normal",
+): Promise<BattleStartResult> {
   const stage = getStage(stageId);
   if (!stage) throw new ApiError(404, "Этап не найден");
+  const diff = difficultyDef(difficulty);
+  if (!diff) throw new ApiError(400, "Неизвестная сложность");
+  if (diff.order > 1) {
+    const prev = DIFFICULTIES.find((d) => d.order === diff.order - 1)!;
+    const ok = await store.get(
+      "SELECT 1 AS x FROM stage_clears WHERE player_id = ?1 AND stage_id = ?2 AND difficulty = ?3",
+      playerId,
+      stageId,
+      prev.id,
+    );
+    if (!ok) throw new ApiError(400, `Сначала пройди сложность «${prev.title}»`);
+  }
   const team = await getTeam(store, playerId);
   let instanceIds = team.slots.filter((s): s is string => !!s);
   let defaultTeam = false;
@@ -153,14 +203,14 @@ export async function startBattleApi(store: D1Store, playerId: string, stageId: 
   const seed = freshSeed(playerId);
   await questEvent(store, playerId, "battle");
   const synergy = synergyFor(store, instanceIds, owned);
-  const state = startBattle({ seed, team: heroes, enemies: enemySpecsFor(stage), synergy });
-  const battleId = `b-${seed.toString(36)}-${Date.now().toString(36)}`;
+  const state = startBattle({ seed, team: heroes, enemies: enemySpecsFor(stage, diff.enemyMul), synergy });
+  const battleId = `b-${seed.toString(36)}-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 7)}`;
   await store.run(
     `INSERT INTO battle_states (battle_id, player_id, stage_id, state, seq, status, created_at)
      VALUES (?1, ?2, ?3, ?4, 0, 'active', ?5)`,
     battleId,
     playerId,
-    stageId,
+    stageKey(stageId, diff.id),
     JSON.stringify(state),
     Date.now(),
   );
@@ -182,15 +232,22 @@ export async function battleView(store: D1Store, playerId: string, battleId: str
   if (!row || row.player_id !== playerId) throw new ApiError(404, "Бой не найден");
   return {
     battleId: row.battle_id,
-    stageId: row.stage_id,
+    stageId: parseStageKey(row.stage_id).stageId,
     status: row.status as EngineState["status"],
     state: JSON.parse(row.state) as EngineState,
   };
 }
 
+export interface BattleRewards {
+  sparks: number;
+  firstClear?: boolean;
+  repeat?: boolean;
+  farmLimit?: boolean;
+}
+
 export interface BattleStepResult extends BattleView {
   events: ReturnType<typeof applyAction>["events"];
-  rewards?: { sparks: number };
+  rewards?: BattleRewards;
 }
 
 export async function battleAction(
@@ -221,20 +278,56 @@ export async function battleAction(
     throw err;
   }
 
-  const stage = getStage(row.stage_id)!;
-  let rewards: { sparks: number } | undefined;
+  const parsed = parseStageKey(row.stage_id);
+  const stage = getStage(parsed.stageId)!;
+  const diff = difficultyDef(parsed.difficulty) ?? DIFFICULTIES[0];
+  let rewards: BattleRewards | undefined;
   const win = state.status === "win";
   if (state.status !== "active") {
     if (win) {
-      // Награда за первое прохождение этапа.
+      // Первое прохождение сложности — полная награда; повтор — уменьшенная,
+      // не больше DAILY_FARM_LIMIT раз в день по серверной дате.
       const cleared = await store.get(
-        "SELECT 1 AS x FROM battle_results WHERE player_id = ?1 AND stage_id = ?2 AND win = 1",
+        "SELECT 1 AS x FROM stage_clears WHERE player_id = ?1 AND stage_id = ?2 AND difficulty = ?3",
         playerId,
         stage.id,
+        diff.id,
       );
       if (!cleared) {
-        await store.run("UPDATE players SET sparks = sparks + ?1 WHERE id = ?2", stage.reward, playerId);
-        rewards = { sparks: stage.reward };
+        const amount = firstClearReward(stage.reward, diff.id);
+        await store.run(
+          "INSERT OR IGNORE INTO stage_clears (player_id, stage_id, difficulty, at) VALUES (?1, ?2, ?3, ?4)",
+          playerId,
+          stage.id,
+          diff.id,
+          Date.now(),
+        );
+        await store.run("UPDATE players SET sparks = sparks + ?1 WHERE id = ?2", amount, playerId);
+        rewards = { sparks: amount, firstClear: true };
+      } else {
+        const day = dayKey();
+        const farm = await store.get<{ count: number }>(
+          "SELECT count FROM pve_farm WHERE player_id = ?1 AND day = ?2 AND stage_id = ?3 AND difficulty = ?4",
+          playerId,
+          day,
+          stage.id,
+          diff.id,
+        );
+        if ((farm?.count ?? 0) < DAILY_FARM_LIMIT) {
+          const amount = repeatReward(stage.reward, diff.id);
+          await store.run(
+            `INSERT INTO pve_farm (player_id, day, stage_id, difficulty, count) VALUES (?1, ?2, ?3, ?4, 1)
+             ON CONFLICT(player_id, day, stage_id, difficulty) DO UPDATE SET count = count + 1`,
+            playerId,
+            day,
+            stage.id,
+            diff.id,
+          );
+          await store.run("UPDATE players SET sparks = sparks + ?1 WHERE id = ?2", amount, playerId);
+          rewards = { sparks: amount, repeat: true };
+        } else {
+          rewards = { sparks: 0, farmLimit: true };
+        }
       }
       // XP выжившим героям команды (задача 2.1).
       const survivors = battleInstanceIds.filter((id, i) => {
@@ -261,7 +354,7 @@ export async function battleAction(
       state.status,
       battleId,
     );
-    return { battleId, stageId: row.stage_id, status: state.status, state, events, rewards };
+    return { battleId, stageId: parsed.stageId, status: state.status, state, events, rewards };
   }
 
   await store.run(
@@ -269,23 +362,49 @@ export async function battleAction(
     JSON.stringify(state),
     battleId,
   );
-  return { battleId, stageId: row.stage_id, status: state.status, state, events };
+  return { battleId, stageId: parsed.stageId, status: state.status, state, events };
+}
+
+export interface StageDifficultyView {
+  id: DifficultyId;
+  title: string;
+  enemyMul: number;
+  reward: number;
+  repeatReward: number;
+  repeatLeft: number;
+  unlocked: boolean;
+  cleared: boolean;
 }
 
 export interface ChaptersView {
   chapters: {
     id: string;
     title: string;
-    stages: { id: string; index: number; title: string; enemyKinds: string[]; reward: number; cleared: boolean }[];
+    stages: {
+      id: string;
+      index: number;
+      title: string;
+      enemyKinds: string[];
+      reward: number;
+      cleared: boolean;
+      difficulties: StageDifficultyView[];
+    }[];
   }[];
 }
 
 export async function chaptersView(store: D1Store, playerId: string): Promise<ChaptersView> {
-  const rows = await store.all<{ stage_id: string }>(
-    "SELECT DISTINCT stage_id FROM battle_results WHERE player_id = ?1 AND win = 1",
+  const rows = await store.all<{ stage_id: string; difficulty: string }>(
+    "SELECT stage_id, difficulty FROM stage_clears WHERE player_id = ?1",
     playerId,
   );
-  const cleared = new Set(rows.map((r) => r.stage_id));
+  const cleared = new Set(rows.map((r) => `${r.stage_id}:${r.difficulty}`));
+  const day = dayKey();
+  const farmRows = await store.all<{ stage_id: string; difficulty: string; count: number }>(
+    "SELECT stage_id, difficulty, count FROM pve_farm WHERE player_id = ?1 AND day = ?2",
+    playerId,
+    day,
+  );
+  const farm = new Map(farmRows.map((r) => [`${r.stage_id}:${r.difficulty}`, r.count]));
   return {
     chapters: CHAPTERS.map((ch) => ({
       id: ch.id,
@@ -298,8 +417,23 @@ export async function chaptersView(store: D1Store, playerId: string): Promise<Ch
           const spec = enemySpecsFor(s).find((e) => e.uid === id);
           return spec?.kind ?? "normal";
         }),
-        reward: s.reward,
-        cleared: cleared.has(s.id),
+        reward: firstClearReward(s.reward, "normal"),
+        cleared: cleared.has(`${s.id}:normal`),
+        difficulties: DIFFICULTIES.map((d) => {
+          const prev = DIFFICULTIES.find((x) => x.order === d.order - 1);
+          const unlocked = !prev || cleared.has(`${s.id}:${prev.id}`);
+          const used = farm.get(`${s.id}:${d.id}`) ?? 0;
+          return {
+            id: d.id,
+            title: d.title,
+            enemyMul: d.enemyMul,
+            reward: firstClearReward(s.reward, d.id),
+            repeatReward: repeatReward(s.reward, d.id),
+            repeatLeft: Math.max(0, DAILY_FARM_LIMIT - used),
+            unlocked,
+            cleared: cleared.has(`${s.id}:${d.id}`),
+          };
+        }),
       })),
     })),
   };

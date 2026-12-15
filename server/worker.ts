@@ -104,9 +104,9 @@ export default {
       if (path === "/api/chapters" && method === "GET") return json(await B.chaptersView(store, player.id));
       if (path === "/api/synergies" && method === "GET") return json(await B.synergiesView(store, player.id));
       if (path === "/api/battle/start" && method === "POST") {
-        const body = await readJson<{ stageId?: string }>(req);
+        const body = await readJson<{ stageId?: string; difficulty?: string }>(req);
         if (!body.stageId) return json({ error: "Нужен stageId" }, 400);
-        return json(await B.startBattleApi(store, player.id, body.stageId));
+        return json(await B.startBattleApi(store, player.id, body.stageId, body.difficulty ?? "normal"));
       }
       if (path === "/api/battle/action" && method === "POST") {
         const body = await readJson<{ battleId?: string; action?: { type?: string; unitIdx?: number; targetIdx?: number } }>(req);

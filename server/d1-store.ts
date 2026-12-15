@@ -79,6 +79,8 @@ const STATEMENTS = [
   `CREATE TABLE IF NOT EXISTS cards_meta (id TEXT PRIMARY KEY, heroine TEXT NOT NULL)`,
   `CREATE TABLE IF NOT EXISTS heroines_meta (id TEXT PRIMARY KEY, series TEXT NOT NULL)`,
   `CREATE TABLE IF NOT EXISTS memory_days (player_id TEXT NOT NULL, day TEXT NOT NULL, game_no INTEGER NOT NULL, seq TEXT NOT NULL, started_at INTEGER NOT NULL, status TEXT NOT NULL DEFAULT 'active', score INTEGER NOT NULL DEFAULT 0, PRIMARY KEY (player_id, day, game_no))`,
+  `CREATE TABLE IF NOT EXISTS stage_clears (player_id TEXT NOT NULL, stage_id TEXT NOT NULL, difficulty TEXT NOT NULL, at INTEGER NOT NULL, PRIMARY KEY (player_id, stage_id, difficulty))`,
+  `CREATE TABLE IF NOT EXISTS pve_farm (player_id TEXT NOT NULL, day TEXT NOT NULL, stage_id TEXT NOT NULL, difficulty TEXT NOT NULL, count INTEGER NOT NULL DEFAULT 0, PRIMARY KEY (player_id, day, stage_id, difficulty))`,
 ];
 
 export class D1Store {
@@ -101,6 +103,14 @@ export class D1Store {
           await this.d1
             .prepare(
               `INSERT OR IGNORE INTO heroines_meta (id, series) SELECT * FROM (VALUES ${HEROINES_SQL})`,
+            )
+            .bind()
+            .run();
+          // Старые победы (итерации 1–2) считаем пройденной обычной сложностью.
+          await this.d1
+            .prepare(
+              `INSERT OR IGNORE INTO stage_clears (player_id, stage_id, difficulty, at)
+               SELECT player_id, stage_id, 'normal', MIN(at) FROM battle_results WHERE win = 1 GROUP BY player_id, stage_id`,
             )
             .bind()
             .run();

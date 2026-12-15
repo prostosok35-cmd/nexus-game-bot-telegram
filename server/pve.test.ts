@@ -3,6 +3,11 @@ import { describe, expect, test } from "bun:test";
 import { CHAPTERS, enemySpecsFor, enemySpecsFromIds, getStage } from "../content/chapters";
 import { ENEMY_DEFS } from "../content/enemies";
 import { DIFFICULTIES, CHAPTER_REWARDS, DAILY_FARM_LIMIT } from "../content/balance";
+import { Database } from "bun:sqlite";
+import { SqliteD1 } from "./sqlite-d1";
+import { D1Store } from "./d1-store";
+import { ensurePlayer } from "./game-worker";
+import { battleAction, chaptersView, setTeam, startBattleApi } from "./battle-worker";
 
 describe("контент PvE: главы 2–4", () => {
   test("4 главы по 6 этапов, id этапов уникальны, награды растут с главой", () => {
@@ -68,5 +73,111 @@ describe("контент PvE: главы 2–4", () => {
     const makima = enemySpecsFor(getStage("ch4-6")!)[0];
     expect(makima.active3?.kind).toBe("damageAll");
     expect(makima.phase3At).toBe(0.25);
+  });
+});
+
+/* ── хелперы боевого API ─────────────────────────────────── */
+
+function makeStore(): D1Store {
+  return new D1Store(new SqliteD1(new Database(":memory:")) as unknown as D1Database);
+}
+
+async function seedPlayer(store: D1Store, id = "p1"): Promise<void> {
+  await ensurePlayer(store, id, { name: "Тест" });
+  const cards = ["raiden-1", "ganyu-1", "dehya-1"];
+  for (let i = 0; i < cards.length; i++) {
+    await store.run(
+      "INSERT INTO instances (id, player_id, card_id, manifested, acquired_at, source) VALUES (?1, ?2, ?3, 0, ?4, 'test')",
+      `inst-${id}-${i}`,
+      id,
+      cards[i],
+      Date.now(),
+    );
+  }
+  await setTeam(store, id, cards.map((_, i) => `inst-${id}-${i}`));
+}
+
+// Автопилот базовыми атаками: доводит бой до конца.
+async function playWin(store: D1Store, playerId: string, stageId: string, difficulty = "normal") {
+  const started = await startBattleApi(store, playerId, stageId, difficulty);
+  const stateOf = (r: { state: typeof started.state }) => r.state;
+  let res: Awaited<ReturnType<typeof battleAction>> | null = null;
+  let s = stateOf(started);
+  let steps = 0;
+  while (steps < 400) {
+    const actor = s.units.find((u) => u.uid === s.order[s.cursor])!;
+    let targetIdx = s.cursor;
+    if (actor.side === "team") {
+      targetIdx = s.order.findIndex((uid) => {
+        const x = s.units.find((u) => u.uid === uid)!;
+        return x.side === "enemy" && x.alive;
+      });
+    }
+    res = await battleAction(store, playerId, started.battleId, { type: "basic", unitIdx: s.cursor, targetIdx });
+    s = res.state;
+    steps++;
+    if (res.status !== "active") break;
+  }
+  return { res: res!, started };
+}
+
+async function sparksOf(store: D1Store, playerId: string): Promise<number> {
+  return (await store.get<{ sparks: number }>("SELECT sparks FROM players WHERE id = ?1", playerId))!.sparks;
+}
+
+describe("сложности и лимит фарма", () => {
+  test("сложность открывается после победы на предыдущей; враги сильнее; награда растёт", async () => {
+    const store = makeStore();
+    await seedPlayer(store);
+    await expect(startBattleApi(store, "p1", "ch1-1", "hard")).rejects.toThrow("Сначала пройди сложность");
+    const first = await playWin(store, "p1", "ch1-1", "normal");
+    expect(first.res.status).toBe("win");
+    expect(first.res.rewards).toEqual({ sparks: 50, firstClear: true });
+    // hard: враги ×1.35 — hp тени 700 × 1.35 = 945.
+    const hard = await startBattleApi(store, "p1", "ch1-1", "hard");
+    const shadow = hard.state.units.find((u) => u.uid === "e-shadow")!;
+    expect(shadow.maxHp).toBe(Math.round(700 * 1.35));
+    const hardWin = await playWin(store, "p1", "ch1-1", "hard");
+    expect(hardWin.res.status).toBe("win");
+    expect(hardWin.res.rewards).toEqual({ sparks: Math.round(50 * 1.3), firstClear: true });
+    // После hard открыт expert, master — ещё нет.
+    await expect(startBattleApi(store, "p1", "ch1-1", "master")).rejects.toThrow("Сначала пройди сложность");
+    const view = await chaptersView(store, "p1");
+    const st = view.chapters[0].stages[0];
+    expect(st.cleared).toBe(true);
+    expect(st.difficulties.map((d) => [d.id, d.unlocked, d.cleared])).toEqual([
+      ["normal", true, true],
+      ["hard", true, true],
+      ["expert", true, false],
+      ["master", false, false],
+    ]);
+  });
+
+  test("повтор этапа платит 5 раз в день, 6-й — 0; чужой день не мешает", async () => {
+    const store = makeStore();
+    await seedPlayer(store);
+    await playWin(store, "p1", "ch1-1", "normal"); // первое прохождение
+    // Фарм за другую дату не влияет на сегодняшний лимит.
+    await store.run(
+      "INSERT INTO pve_farm (player_id, day, stage_id, difficulty, count) VALUES (?1, ?2, ?3, ?4, ?5)",
+      "p1",
+      "1999-01-01",
+      "ch1-1",
+      "normal",
+      5,
+    );
+    const before = await sparksOf(store, "p1");
+    const repeat = Math.max(10, Math.round(50 * 0.3));
+    for (let i = 0; i < 5; i++) {
+      const r = await playWin(store, "p1", "ch1-1", "normal");
+      expect(r.res.rewards).toEqual({ sparks: repeat, repeat: true });
+    }
+    const after5 = await sparksOf(store, "p1");
+    expect(after5 - before).toBe(repeat * 5);
+    const sixth = await playWin(store, "p1", "ch1-1", "normal");
+    expect(sixth.res.rewards).toEqual({ sparks: 0, farmLimit: true });
+    expect(await sparksOf(store, "p1")).toBe(after5);
+    const view = await chaptersView(store, "p1");
+    expect(view.chapters[0].stages[0].difficulties[0].repeatLeft).toBe(0);
   });
 });
