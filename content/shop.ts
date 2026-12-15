@@ -114,7 +114,7 @@ export const STARS_PRODUCTS: StarsProduct[] = [
   {
     id: "pass",
     title: "Лунный пропуск",
-    description: "28 дней: ежедневно +40 искр и +1 эхо, рамка ночи в зале.",
+    description: "28 дней: ежедневно +40 искр и +1 эхо за заход в игру.",
     price: STARS_PRICES.pass,
     kind: "pass",
     note: "28 дней · каждый день +40 искр и +1 эхо",

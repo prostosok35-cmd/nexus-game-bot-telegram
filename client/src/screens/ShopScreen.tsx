@@ -370,7 +370,7 @@ export function ShopScreen({ reload }: { reload: () => void }) {
                   Активен · ещё {stars.pass.daysLeft} дн. · ежедневно +{stars.pass.dailySparks} искр и +{stars.pass.dailyEcho} эхо
                 </span>
               ) : (
-                <span className="pass-status">250⭐ · 28 дней: каждый день +40 искр и +1 эхо, рамка ночи</span>
+                <span className="pass-status">250⭐ · 28 дней: каждый день +40 искр и +1 эхо</span>
               )}
             </div>
             {stars.pass.active && !stars.pass.claimedToday ? (
