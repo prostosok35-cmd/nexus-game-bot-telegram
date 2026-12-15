@@ -8,6 +8,7 @@ interface TgWebApp {
   disableVerticalSwipes?(): void;
   setHeaderColor?(color: string): void;
   setBackgroundColor?(color: string): void;
+  openInvoice?(url: string, callback?: (status: string) => void): void;
 }
 
 export function tg(): TgWebApp | null {

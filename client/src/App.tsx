@@ -6,6 +6,7 @@ import { AlbumScreen } from "./screens/AlbumScreen";
 import { TeamScreen } from "./screens/TeamScreen";
 import { AdventureScreen } from "./screens/AdventureScreen";
 import { MemoryScreen } from "./screens/MemoryScreen";
+import { ShopScreen } from "./screens/ShopScreen";
 
 export interface StateView {
   day: string;
@@ -14,6 +15,7 @@ export interface StateView {
     name: string;
     photo: string | null;
     sparks: number;
+    echo?: number;
     pigment: number;
     chests: number;
     createdAt: number;
@@ -46,10 +48,11 @@ export interface CardInfo {
   tags: string[];
 }
 
-type Tab = "home" | "album" | "team" | "adventure" | "memory";
+type Tab = "home" | "shop" | "album" | "team" | "adventure" | "memory";
 
 const TABS: Array<{ id: Tab; label: string; icon: string }> = [
   { id: "home", label: "Шкатулка", icon: "chest" },
+  { id: "shop", label: "Магазин", icon: "bag" },
   { id: "album", label: "Альбом", icon: "album" },
   { id: "team", label: "Команда", icon: "user" },
   { id: "adventure", label: "Приключения", icon: "star" },
@@ -98,7 +101,8 @@ export function App() {
           </div>
         </header>
         <main className="view" tabIndex={-1}>
-          {tab === "home" && <HomeScreen state={state} reload={reload} />}
+          {tab === "home" && <HomeScreen state={state} reload={reload} onOpenShop={() => setTab("shop")} />}
+          {tab === "shop" && <ShopScreen reload={reload} />}
           {tab === "album" && <AlbumScreen />}
           {tab === "team" && <TeamScreen />}
           {tab === "adventure" && <AdventureScreen />}

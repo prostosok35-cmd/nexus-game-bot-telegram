@@ -328,6 +328,54 @@ await step("trials: 12 heroines, win tracks step 1", async () => {
   const tr = after.trials.find((t: any) => t.heroineId === heroId);
   return !!tr && tr.steps[0].progress >= 1;
 });
+await step("economy: ledger, shop, Stars dev-оплата", async () => {
+  const ledger = await call("GET", "/api/economy/ledger", { headers: H });
+  if (ledger.status !== 200 || !(ledger.data.entries?.length >= 2)) return false;
+  if (!ledger.data.entries.some((e: any) => e.source === "start")) return false;
+  const shop = await call("GET", "/api/shop", { headers: H });
+  if (
+    shop.status !== 200 ||
+    shop.data.cards?.length !== 3 ||
+    shop.data.bundles?.length !== 3 ||
+    shop.data.archive?.length !== 3
+  ) {
+    return false;
+  }
+  const sparks = (await call("GET", "/api/state", { headers: H })).data.player.sparks as number;
+  const cheapest = [...shop.data.cards].sort((a: any, b: any) => a.price - b.price)[0] as any;
+  const buy = await call("POST", "/api/shop/buy", { headers: H, body: { kind: "card", itemId: cheapest.cardId } });
+  if (sparks >= cheapest.price) {
+    if (buy.status !== 200) return false;
+    const after = (await call("GET", "/api/state", { headers: H })).data.player.sparks as number;
+    if (after !== sparks - cheapest.price) return false;
+    const again = await call("POST", "/api/shop/buy", { headers: H, body: { kind: "card", itemId: cheapest.cardId } });
+    if (again.status !== 409) return false;
+  } else if (buy.status !== 402) {
+    return false;
+  }
+  const arch = await call("POST", "/api/shop/archive/buy", { headers: H, body: { itemId: shop.data.archive[0].id } });
+  if (arch.status !== 402) return false; // эхо пока мало
+
+  // Stars в локальном режиме: счёт → тестовая оплата → повтор не дублирует → пропуск → награда
+  const inv = await call("POST", "/api/shop/stars/invoice", { headers: H, body: { productId: "pass" } });
+  if (inv.status !== 200 || inv.data.dev !== true) return false;
+  const pay = await call("POST", "/api/shop/stars/dev-pay", { headers: H, body: { invoiceId: inv.data.invoiceId } });
+  if (pay.status !== 200 || pay.data.duplicate !== false) return false;
+  const pay2 = await call("POST", "/api/shop/stars/dev-pay", { headers: H, body: { invoiceId: inv.data.invoiceId } });
+  if (pay2.status !== 200 || pay2.data.duplicate !== true) return false;
+  const claim = await call("POST", "/api/shop/stars/claim", { headers: H });
+  if (claim.status !== 200 || claim.data.gained !== 40) return false;
+  const stars = await call("GET", "/api/shop/stars", { headers: H });
+  if (stars.status !== 200 || stars.data.pass.active !== true) return false;
+  if (stars.data.products.some((p: any) => p.id === "chest-stars")) return false;
+  const hist = await call("GET", "/api/shop/history", { headers: H });
+  return (
+    hist.status === 200 &&
+    hist.data.payments?.length === 1 &&
+    hist.data.payments[0].status === "paid" &&
+    hist.data.ledger?.[0]?.source === "pass"
+  );
+});
 await step("battle view by id", async () => {
   const start = await call("POST", "/api/battle/start", { headers: H, body: { stageId: "ch1-1" } });
   const v = await call("GET", `/api/battle/view?battleId=${start.data.battleId}`, { headers: H });
@@ -399,6 +447,36 @@ await step("bot /start sends button", async () => {
   const sent = tgCalls.find((c) => c.method === "sendMessage");
   env.BOT_TOKEN = saved;
   return r.status === 200 && sent?.body?.reply_markup?.inline_keyboard?.[0]?.[0]?.web_app?.url === "http://local";
+});
+await step("bot webhook: Stars payment credited once", async () => {
+  const saved = env.BOT_TOKEN;
+  env.BOT_TOKEN = "";
+  const inv = await call("POST", "/api/shop/stars/invoice", { headers: H, body: { productId: "hall-light" } });
+  env.BOT_TOKEN = BOT;
+  try {
+    if (inv.status !== 200 || inv.data.dev !== true) return false;
+    const body = {
+      update_id: 5,
+      message: {
+        chat: { id: 42 },
+        from: { id: 42, first_name: "Tester" },
+        successful_payment: {
+          currency: "XTR",
+          total_amount: 50,
+          invoice_payload: `noyume-pay:${inv.data.invoiceId}`,
+          telegram_payment_charge_id: "smoke-ch-1",
+        },
+      },
+    };
+    const r1 = await call("POST", `/api/bot/hook/${HOOK_SECRET}`, { headers: HOOK_HEADERS, body });
+    const r2 = await call("POST", `/api/bot/hook/${HOOK_SECRET}`, { headers: HOOK_HEADERS, body });
+    env.BOT_TOKEN = saved;
+    const hist = await call("GET", "/api/shop/history", { headers: H });
+    const paid = hist.data.payments.filter((p: any) => p.chargeId === "smoke-ch-1");
+    return r1.status === 200 && r2.status === 200 && paid.length === 1 && paid[0].status === "paid";
+  } finally {
+    env.BOT_TOKEN = saved;
+  }
 });
 await step("bot non-command gets hint", async () => {
   const saved = env.BOT_TOKEN;

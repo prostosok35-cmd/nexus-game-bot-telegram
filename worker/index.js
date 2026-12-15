@@ -242,57 +242,6 @@ var ECONOMY = {
   pityLegendary: 40,
   pityMythic: 120
 };
-var SHOP = [
-  {
-    id: "pass",
-    title: "\u041B\u0443\u043D\u043D\u044B\u0439 \u043F\u0440\u043E\u043F\u0443\u0441\u043A",
-    price: 250,
-    note: "28 \u0434\u043D\u0435\u0439. \u0420\u0430\u043C\u043A\u0438, \u043F\u0438\u0433\u043C\u0435\u043D\u0442, \u043C\u0435\u0441\u0442\u043E \u0432 \u0437\u0430\u043B\u0435 \u0438 \u0433\u0435\u0440\u043E\u0438\u043D\u044F \u043B\u0443\u043D\u044B \u0432 \u043A\u043E\u043D\u0446\u0435.",
-    kind: "pass"
-  },
-  {
-    id: "portrait-epic",
-    title: "\u041F\u043E\u0440\u0442\u0440\u0435\u0442: \u044D\u043F\u0438\u0447\u0435\u0441\u043A\u0430\u044F",
-    price: 150,
-    note: "\u041A\u043E\u043D\u043A\u0440\u0435\u0442\u043D\u0430\u044F \u043A\u0430\u0440\u0442\u043E\u0447\u043A\u0430 \u0431\u0435\u0437 \u0440\u0443\u043B\u0435\u0442\u043A\u0438.",
-    kind: "portrait"
-  },
-  {
-    id: "portrait-legendary",
-    title: "\u041F\u043E\u0440\u0442\u0440\u0435\u0442: \u043B\u0435\u0433\u0435\u043D\u0434\u0430\u0440\u043D\u0430\u044F",
-    price: 250,
-    note: "\u041A\u043E\u043D\u043A\u0440\u0435\u0442\u043D\u0430\u044F \u043A\u0430\u0440\u0442\u043E\u0447\u043A\u0430 \u0431\u0435\u0437 \u0440\u0443\u043B\u0435\u0442\u043A\u0438.",
-    kind: "portrait"
-  },
-  {
-    id: "portrait-mythic",
-    title: "\u041F\u043E\u0440\u0442\u0440\u0435\u0442: \u043C\u0438\u0444\u0438\u0447\u0435\u0441\u043A\u0430\u044F",
-    price: 400,
-    note: "\u041E\u0434\u043D\u0430 \u043D\u0430 \u0432\u0441\u044E \u043B\u0443\u043D\u0443. \u041F\u043E\u043A\u0443\u043F\u0430\u0435\u0442\u0441\u044F \u0443\u0432\u0435\u0440\u0435\u043D\u043D\u043E\u0441\u0442\u044C, \u0430 \u043D\u0435 \u0448\u0430\u043D\u0441.",
-    kind: "portrait"
-  },
-  {
-    id: "chest-stars",
-    title: "\u0428\u043A\u0430\u0442\u0443\u043B\u043A\u0430 \u0437\u0430 Stars",
-    price: 75,
-    note: "\u0422\u043E\u0442 \u0436\u0435 \u043F\u0443\u043B, \u0432\u044B\u0431\u043E\u0440 \u043E\u0434\u043D\u043E\u0439 \u0438\u0437 \u0442\u0440\u0451\u0445, \u0442\u0430 \u0436\u0435 \u0448\u043A\u0430\u043B\u0430 \u0433\u0430\u0440\u0430\u043D\u0442\u0438\u0439. \u041D\u0435 \u0431\u043E\u043B\u044C\u0448\u0435 \u0442\u0440\u0451\u0445 \u0432 \u0441\u0443\u0442\u043A\u0438.",
-    kind: "chest"
-  },
-  {
-    id: "hall-light",
-    title: "\u0421\u0432\u0435\u0442 \u0437\u0430\u043B\u0430",
-    price: 50,
-    note: "\u0412\u0438\u0434\u0435\u043D \u043A\u0430\u0436\u0434\u043E\u043C\u0443, \u043A\u0442\u043E \u043E\u0442\u043A\u0440\u043E\u0435\u0442 \u0442\u0432\u043E\u044E \u043D\u043E\u0447\u044C.",
-    kind: "cosmetic"
-  },
-  {
-    id: "hall-frame",
-    title: "\u0420\u0430\u043C\u043A\u0430 \u043D\u043E\u0447\u0438",
-    price: 100,
-    note: "\u041E\u0431\u0440\u0430\u043C\u043B\u0435\u043D\u0438\u0435 \u043E\u043F\u0443\u0431\u043B\u0438\u043A\u043E\u0432\u0430\u043D\u043D\u043E\u0433\u043E \u0437\u0430\u043B\u0430 \u0438 \u043F\u0435\u0440\u0435\u0441\u044B\u043B\u0430\u0435\u043C\u043E\u0433\u043E \u043A\u0430\u0434\u0440\u0430.",
-    kind: "cosmetic"
-  }
-];
 var HALL_AUTHORS = [
   "\u044E\u043A\u0438.",
   "kuro_shiro",
@@ -396,6 +345,28 @@ var ACHIEVEMENTS = [
   { id: "series-2", title: "2 \u0441\u0435\u0440\u0438\u0438 \u0432 \u0430\u043B\u044C\u0431\u043E\u043C\u0435", metric: "seriesOwned", goal: 2, sparks: 150 },
   { id: "series-4", title: "\u0412\u0441\u0435 \u0441\u0435\u0440\u0438\u0438 \u0432 \u0430\u043B\u044C\u0431\u043E\u043C\u0435", metric: "seriesOwned", goal: 4, sparks: 500 }
 ];
+var SHOP_CARD_PRICES = {
+  common: 180,
+  rare: 450,
+  epic: 900,
+  legendary: 1800
+};
+var SHOP_DAILY_CARDS = 3;
+var SHOP_DAILY_LIMIT = 1;
+var BUNDLE_DISCOUNT = 0.85;
+var ECHO_PER_SEAL = 1;
+var ARCHIVE_CARD_PRICE = 5;
+var PASS_DURATION_DAYS = 28;
+var PASS_DAILY_SPARKS = 40;
+var PASS_DAILY_ECHO = 1;
+var STARS_PRICES = {
+  pass: 250,
+  "portrait-epic": 150,
+  "portrait-legendary": 250,
+  "portrait-mythic": 400,
+  "hall-light": 50,
+  "hall-frame": 100
+};
 function statsWithProgress(stats, level, rank) {
   const m = levelStatMul(level) * rankStatMul(rank);
   return {
@@ -406,6 +377,61 @@ function statsWithProgress(stats, level, rank) {
     crit: stats.crit,
     res: stats.res
   };
+}
+
+// server/economy.ts
+var LEDGER_SOURCE_TITLES = {
+  start: "\u0441\u0442\u0430\u0440\u0442\u043E\u0432\u044B\u0439 \u043A\u0430\u043F\u0438\u0442\u0430\u043B",
+  chest: "\u0448\u043A\u0430\u0442\u0443\u043B\u043A\u0430",
+  manifest: "\u043F\u0440\u043E\u044F\u0432\u043A\u0430 \u0442\u0443\u043C\u0430\u043D\u0430",
+  night: "\u043D\u043E\u0447\u043D\u043E\u0439 \u0437\u0430\u043B",
+  hall_seal: "\u043F\u0435\u0447\u0430\u0442\u044C \u0432 \u0447\u0443\u0436\u043E\u043C \u0437\u0430\u043B\u0435",
+  seal: "\u0434\u043D\u0435\u0432\u043D\u0430\u044F \u043F\u0435\u0447\u0430\u0442\u044C",
+  stage: "\u043F\u0435\u0440\u0432\u043E\u0435 \u043F\u0440\u043E\u0445\u043E\u0436\u0434\u0435\u043D\u0438\u0435 \u044D\u0442\u0430\u043F\u0430",
+  farm: "\u043F\u043E\u0432\u0442\u043E\u0440 \u044D\u0442\u0430\u043F\u0430",
+  tower: "\u0431\u0430\u0448\u043D\u044F",
+  trial: "\u0438\u0441\u043F\u044B\u0442\u0430\u043D\u0438\u0435 \u0433\u0435\u0440\u043E\u0438\u043D\u0438",
+  quest: "\u0434\u043D\u0435\u0432\u043D\u043E\u0435 \u0437\u0430\u0434\u0430\u043D\u0438\u0435",
+  achievement: "\u0434\u043E\u0441\u0442\u0438\u0436\u0435\u043D\u0438\u0435",
+  memory: "\u043F\u0430\u043C\u044F\u0442\u044C \u043D\u043E\u0447\u0438",
+  shop: "\u043C\u0430\u0433\u0430\u0437\u0438\u043D",
+  pass: "\u043B\u0443\u043D\u043D\u044B\u0439 \u043F\u0440\u043E\u043F\u0443\u0441\u043A",
+  stars: "\u043F\u043E\u043A\u0443\u043F\u043A\u0430 \u0437\u0430 Stars",
+  refund: "\u0432\u043E\u0437\u0432\u0440\u0430\u0442",
+  other: "\u043E\u043F\u0435\u0440\u0430\u0446\u0438\u044F"
+};
+async function creditSparks(store, playerId, delta, source, ref = "") {
+  const d = Math.round(delta);
+  await store.run("UPDATE players SET sparks = MAX(0, sparks + ?1) WHERE id = ?2", d, playerId);
+  const row = await store.get("SELECT sparks FROM players WHERE id = ?1", playerId);
+  const balance = row?.sparks ?? 0;
+  await store.run("INSERT INTO spark_ledger (player_id, delta, source, ref, balance_after, at) VALUES (?1, ?2, ?3, ?4, ?5, ?6)", playerId, d, source, ref, balance, Date.now());
+  return balance;
+}
+async function ledgerView(store, playerId, limit = 50) {
+  const capped = Math.max(1, Math.min(200, Math.round(limit)));
+  const rows = await store.all("SELECT id, delta, source, ref, balance_after, at FROM spark_ledger WHERE player_id = ?1 ORDER BY id DESC LIMIT ?2", playerId, capped);
+  return {
+    entries: rows.map((r) => ({
+      id: r.id,
+      delta: r.delta,
+      source: r.source,
+      sourceTitle: LEDGER_SOURCE_TITLES[r.source] ?? r.source,
+      ref: r.ref ?? "",
+      balanceAfter: r.balance_after,
+      at: r.at
+    }))
+  };
+}
+async function getEcho(store, playerId) {
+  const row = await store.get("SELECT echo FROM player_echo WHERE player_id = ?1", playerId);
+  return row?.echo ?? 0;
+}
+async function addEcho(store, playerId, delta) {
+  const d = Math.round(delta);
+  await store.run(`INSERT INTO player_echo (player_id, echo) VALUES (?1, MAX(0, ?2))
+     ON CONFLICT(player_id) DO UPDATE SET echo = MAX(0, echo + ?2)`, playerId, d);
+  return getEcho(store, playerId);
 }
 
 // server/quests.ts
@@ -473,7 +499,7 @@ async function claimQuest(store, playerId, questId) {
   if (state.claimed)
     throw new ApiError(409, "\u041D\u0430\u0433\u0440\u0430\u0434\u0430 \u0443\u0436\u0435 \u0437\u0430\u0431\u0440\u0430\u043D\u0430");
   await store.run("INSERT INTO quest_claims (player_id, day, quest_id) VALUES (?1, ?2, ?3)", playerId, day, questId);
-  await store.run("UPDATE players SET sparks = sparks + ?1 WHERE id = ?2", def.sparks, playerId);
+  await creditSparks(store, playerId, def.sparks, "quest", questId);
   await addAccountXp(store, playerId, def.xp);
   const fresh = await store.get("SELECT sparks FROM players WHERE id = ?1", playerId);
   return {
@@ -483,6 +509,113 @@ async function claimQuest(store, playerId, questId) {
     totalSparks: fresh?.sparks ?? 0,
     account: (await questsView(store, playerId)).account
   };
+}
+
+// content/shop.ts
+function dayRng(seed) {
+  let a = seed >>> 0;
+  return () => {
+    a = a + 1831565813 >>> 0;
+    let t = Math.imul(a ^ a >>> 15, 1 | a);
+    t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t;
+    return ((t ^ t >>> 14) >>> 0) / 4294967296;
+  };
+}
+var ROTATION_RARITIES = ["rare", "epic", "legendary"];
+function dailyShopCards(dayNum) {
+  const pool = CARDS.filter((c) => ROTATION_RARITIES.includes(c.rarity));
+  const rng = dayRng(dayNum * 7919 + 101);
+  const bag = [...pool];
+  const out = [];
+  while (out.length < SHOP_DAILY_CARDS && bag.length > 0) {
+    const idx = Math.floor(rng() * bag.length);
+    const card = bag.splice(idx, 1)[0];
+    out.push({ cardId: card.id, price: SHOP_CARD_PRICES[card.rarity] ?? 0 });
+  }
+  return out;
+}
+function makeBundle(id, title, subtitle, line, cards) {
+  const sumPrice = cards.reduce((s, cid) => s + (SHOP_CARD_PRICES[CARD_BY_ID.get(cid)?.rarity ?? "rare"] ?? 450), 0);
+  const price = Math.round(sumPrice * BUNDLE_DISCOUNT / 10) * 10;
+  return { id, title, subtitle, line, cards, price, sumPrice };
+}
+var BUNDLES = [
+  makeBundle("bundle-storm", "\u041D\u0430\u0431\u043E\u0440 \xAB\u0413\u0440\u043E\u0437\u0430 \u0438 \u043B\u0443\u043D\u0430\xBB", "\u0418\u043D\u0430\u0434\u0437\u0443\u043C\u0430", "\u0422\u0440\u0438 \u0432\u0437\u0433\u043B\u044F\u0434\u0430 \u043E\u0434\u043D\u043E\u0439 \u043D\u043E\u0447\u0438: \u0433\u0440\u043E\u0437\u0430, \u043B\u0438\u0441\u0430 \u0438 \u0441\u043D\u0435\u0433.", ["raiden-1", "yae-1", "ganyu-1"]),
+  makeBundle("bundle-wastes", "\u041D\u0430\u0431\u043E\u0440 \xAB\u041F\u0443\u0441\u0442\u043E\u0448\u0438 \u0417\u0435\u0442\xBB", "\u041F\u0443\u0441\u0442\u043E\u0448\u0438", "\u041F\u044B\u043B\u044C, \u0441\u043A\u043E\u0440\u043E\u0441\u0442\u044C \u0438 \u0430\u043A\u0443\u043B\u0430 \u043D\u0430 \u043F\u043E\u043B\u043D\u043E\u0439 \u0441\u043A\u043E\u0440\u043E\u0441\u0442\u0438.", ["dehya-1", "caesar-1", "ellen-1"]),
+  makeBundle("bundle-moonlight", "\u041D\u0430\u0431\u043E\u0440 \xAB\u041B\u0443\u043D\u043D\u044B\u0439 \u0441\u0432\u0435\u0442\xBB", "\u041B\u0443\u043D\u0430", "\u0421\u0432\u0435\u0442, \u043A\u043E\u0442\u043E\u0440\u044B\u0439 \u0432\u0438\u0434\u043D\u043E \u0434\u0430\u0436\u0435 \u0432 \u0432\u043E\u0434\u0435.", ["furina-1", "iris-1", "mona-1"])
+];
+var ARCHIVE_ITEMS = [
+  { id: "archive-skirk", cardId: "skirk-1", price: ARCHIVE_CARD_PRICE, line: "\u0411\u0435\u0437\u0434\u043D\u0430 \u043D\u0435 \u043E\u0442\u0440\u0430\u0436\u0430\u0435\u0442 \u043B\u0438\u0446\u043E. \u0421\u043A\u0438\u0440\u043A \u0441\u043C\u043E\u0442\u0440\u0438\u0442 \u0442\u0443\u0434\u0430, \u0433\u0434\u0435 \u043E\u0442\u0440\u0430\u0436\u0435\u043D\u0438\u044F \u043D\u0435\u0442." },
+  { id: "archive-yoruichi", cardId: "yoruichi-1", price: ARCHIVE_CARD_PRICE, line: "\u0412\u0441\u043F\u044B\u0448\u043A\u0430 \u043A\u043E\u043D\u0447\u0430\u0435\u0442\u0441\u044F \u0440\u0430\u043D\u044C\u0448\u0435, \u0447\u0435\u043C \u0435\u0451 \u0437\u0430\u043C\u0435\u0447\u0430\u044E\u0442." },
+  { id: "archive-makima", cardId: "makima-1", price: ARCHIVE_CARD_PRICE, line: "\u041E\u043D\u0430 \u0441\u043C\u043E\u0442\u0440\u0438\u0442, \u0438 \u0440\u0430\u0437\u0433\u043E\u0432\u043E\u0440 \u0443\u0436\u0435 \u0437\u0430\u043A\u043E\u043D\u0447\u0435\u043D." }
+];
+var STARS_PRODUCTS = [
+  {
+    id: "pass",
+    title: "\u041B\u0443\u043D\u043D\u044B\u0439 \u043F\u0440\u043E\u043F\u0443\u0441\u043A",
+    description: "28 \u0434\u043D\u0435\u0439: \u0435\u0436\u0435\u0434\u043D\u0435\u0432\u043D\u043E +40 \u0438\u0441\u043A\u0440 \u0438 +1 \u044D\u0445\u043E, \u0440\u0430\u043C\u043A\u0430 \u043D\u043E\u0447\u0438 \u0432 \u0437\u0430\u043B\u0435.",
+    price: STARS_PRICES.pass,
+    kind: "pass",
+    note: "28 \u0434\u043D\u0435\u0439 \xB7 \u043A\u0430\u0436\u0434\u044B\u0439 \u0434\u0435\u043D\u044C +40 \u0438\u0441\u043A\u0440 \u0438 +1 \u044D\u0445\u043E"
+  },
+  {
+    id: "portrait-epic",
+    title: "\u041F\u043E\u0440\u0442\u0440\u0435\u0442: \u044D\u043F\u0438\u0447\u0435\u0441\u043A\u0430\u044F",
+    description: "\u041A\u043E\u043D\u043A\u0440\u0435\u0442\u043D\u0430\u044F \u044D\u043F\u0438\u0447\u0435\u0441\u043A\u0430\u044F \u043A\u0430\u0440\u0442\u043E\u0447\u043A\u0430 \u043D\u0430 \u0432\u044B\u0431\u043E\u0440. \u0411\u0435\u0437 \u0440\u0443\u043B\u0435\u0442\u043A\u0438.",
+    price: STARS_PRICES["portrait-epic"],
+    kind: "portrait",
+    rarity: "epic",
+    note: "\u041A\u043E\u043D\u043A\u0440\u0435\u0442\u043D\u0430\u044F \u043A\u0430\u0440\u0442\u043E\u0447\u043A\u0430 \u0431\u0435\u0437 \u0440\u0443\u043B\u0435\u0442\u043A\u0438"
+  },
+  {
+    id: "portrait-legendary",
+    title: "\u041F\u043E\u0440\u0442\u0440\u0435\u0442: \u043B\u0435\u0433\u0435\u043D\u0434\u0430\u0440\u043D\u0430\u044F",
+    description: "\u041A\u043E\u043D\u043A\u0440\u0435\u0442\u043D\u0430\u044F \u043B\u0435\u0433\u0435\u043D\u0434\u0430\u0440\u043D\u0430\u044F \u043A\u0430\u0440\u0442\u043E\u0447\u043A\u0430 \u043D\u0430 \u0432\u044B\u0431\u043E\u0440. \u0411\u0435\u0437 \u0440\u0443\u043B\u0435\u0442\u043A\u0438.",
+    price: STARS_PRICES["portrait-legendary"],
+    kind: "portrait",
+    rarity: "legendary",
+    note: "\u041A\u043E\u043D\u043A\u0440\u0435\u0442\u043D\u0430\u044F \u043A\u0430\u0440\u0442\u043E\u0447\u043A\u0430 \u0431\u0435\u0437 \u0440\u0443\u043B\u0435\u0442\u043A\u0438"
+  },
+  {
+    id: "portrait-mythic",
+    title: "\u041F\u043E\u0440\u0442\u0440\u0435\u0442: \u043C\u0438\u0444\u0438\u0447\u0435\u0441\u043A\u0430\u044F",
+    description: "\u041A\u043E\u043D\u043A\u0440\u0435\u0442\u043D\u0430\u044F \u043C\u0438\u0444\u0438\u0447\u0435\u0441\u043A\u0430\u044F \u043A\u0430\u0440\u0442\u043E\u0447\u043A\u0430 \u043D\u0430 \u0432\u044B\u0431\u043E\u0440. \u041E\u0434\u043D\u0430 \u043D\u0430 \u0432\u0441\u044E \u043B\u0443\u043D\u0443.",
+    price: STARS_PRICES["portrait-mythic"],
+    kind: "portrait",
+    rarity: "mythic",
+    note: "\u041E\u0434\u043D\u0430 \u043D\u0430 \u0432\u0441\u044E \u043B\u0443\u043D\u0443 \xB7 \u043F\u043E\u043A\u0443\u043F\u0430\u0435\u0442\u0441\u044F \u0443\u0432\u0435\u0440\u0435\u043D\u043D\u043E\u0441\u0442\u044C, \u0430 \u043D\u0435 \u0448\u0430\u043D\u0441"
+  },
+  {
+    id: "hall-light",
+    title: "\u0421\u0432\u0435\u0442 \u0437\u0430\u043B\u0430",
+    description: "\u0422\u0451\u043F\u043B\u044B\u0439 \u0441\u0432\u0435\u0442 \u0432 \u0442\u0432\u043E\u0451\u043C \u043D\u043E\u0447\u043D\u043E\u043C \u0437\u0430\u043B\u0435. \u0412\u0438\u0434\u0435\u043D \u043A\u0430\u0436\u0434\u043E\u043C\u0443, \u043A\u0442\u043E \u043E\u0442\u043A\u0440\u043E\u0435\u0442 \u043D\u043E\u0447\u044C.",
+    price: STARS_PRICES["hall-light"],
+    kind: "cosmetic",
+    note: "\u0412\u0438\u0434\u0435\u043D \u043A\u0430\u0436\u0434\u043E\u043C\u0443, \u043A\u0442\u043E \u043E\u0442\u043A\u0440\u043E\u0435\u0442 \u0442\u0432\u043E\u044E \u043D\u043E\u0447\u044C"
+  },
+  {
+    id: "hall-frame",
+    title: "\u0420\u0430\u043C\u043A\u0430 \u043D\u043E\u0447\u0438",
+    description: "\u041E\u0431\u0440\u0430\u043C\u043B\u0435\u043D\u0438\u0435 \u043E\u043F\u0443\u0431\u043B\u0438\u043A\u043E\u0432\u0430\u043D\u043D\u043E\u0433\u043E \u0437\u0430\u043B\u0430 \u0438 \u043F\u0435\u0440\u0435\u0441\u044B\u043B\u0430\u0435\u043C\u043E\u0433\u043E \u043A\u0430\u0434\u0440\u0430. \u041D\u0430\u0432\u0441\u0435\u0433\u0434\u0430.",
+    price: STARS_PRICES["hall-frame"],
+    kind: "cosmetic",
+    note: "\u041E\u0431\u0440\u0430\u043C\u043B\u0435\u043D\u0438\u0435 \u043E\u043F\u0443\u0431\u043B\u0438\u043A\u043E\u0432\u0430\u043D\u043D\u043E\u0433\u043E \u0437\u0430\u043B\u0430 \u0438 \u043A\u0430\u0434\u0440\u0430"
+  }
+];
+function getStarsProduct(id) {
+  return STARS_PRODUCTS.find((p) => p.id === id);
+}
+function starsTitleFor(product, card) {
+  if (product.kind === "portrait" && card)
+    return `\u041F\u043E\u0440\u0442\u0440\u0435\u0442: ${card.name}`;
+  return product.title;
+}
+function starsDescriptionFor(product, card) {
+  if (product.kind === "portrait" && card) {
+    const rarity = RARITIES[card.rarity]?.title ?? card.rarity;
+    return `\u041A\u0430\u0440\u0442\u043E\u0447\u043A\u0430 \xAB${card.name}\xBB (${rarity}). \u0413\u0430\u0440\u0430\u043D\u0442\u0438\u0440\u043E\u0432\u0430\u043D\u043D\u043E, \u0431\u0435\u0437 \u0441\u043B\u0443\u0447\u0430\u0439\u043D\u043E\u0441\u0442\u0438.`;
+  }
+  return product.description;
 }
 
 // content/cards.ts
@@ -618,12 +751,13 @@ async function ensurePlayer(store, id, profile = {}) {
     return existing;
   }
   await store.run(`INSERT INTO players (id, name, username, photo, sparks, pigment, created_at)
-     VALUES (?1, ?2, ?3, ?4, ?5, 0, ?6)`, id, profile.name || "\u0413\u043E\u0441\u0442\u044C", profile.username ?? null, profile.photo ?? null, ECONOMY.startSparks, Date.now());
+     VALUES (?1, ?2, ?3, ?4, 0, 0, ?5)`, id, profile.name || "\u0413\u043E\u0441\u0442\u044C", profile.username ?? null, profile.photo ?? null, Date.now());
+  await creditSparks(store, id, ECONOMY.startSparks, "start", "\u0441\u0442\u0430\u0440\u0442\u043E\u0432\u044B\u0439 \u043A\u0430\u043F\u0438\u0442\u0430\u043B");
   await log(store, id, "start", ECONOMY.startSparks, "\u0441\u0442\u0430\u0440\u0442\u043E\u0432\u044B\u0439 \u043A\u0430\u043F\u0438\u0442\u0430\u043B");
   return await getPlayer(store, id);
 }
-async function addSparks(store, id, delta) {
-  await store.run("UPDATE players SET sparks = MAX(0, sparks + ?1) WHERE id = ?2", Math.round(delta), id);
+async function addSparks(store, id, delta, source = "other", ref = "") {
+  await creditSparks(store, id, delta, source, ref);
 }
 async function addPigment(store, id, delta) {
   await store.run("UPDATE players SET pigment = MAX(0, pigment + ?1) WHERE id = ?2", Math.round(delta), id);
@@ -651,7 +785,7 @@ function metaView(authMode) {
     themes: THEMES,
     series: SERIES,
     wallpapers: WALLPAPERS,
-    shop: SHOP,
+    shop: STARS_PRODUCTS,
     economy: ECONOMY,
     authMode
   };
@@ -774,6 +908,7 @@ async function stateView(store, player, authMode) {
       name: player.name,
       photo: player.photo,
       sparks: player.sparks,
+      echo: await getEcho(store, player.id),
       pigment: player.pigment,
       chests: player.chests,
       createdAt: player.createdAt
@@ -882,7 +1017,7 @@ async function openChest(store, player, kind, authMode) {
   const id = crypto.randomUUID();
   await store.run("INSERT INTO offers (id, player_id, kind, cards, created_at, used) VALUES (?1, ?2, ?3, ?4, ?5, 0)", id, player.id, kind, idsJson, Date.now());
   await applyPity(store, player, rarity);
-  await addSparks(store, player.id, -cost);
+  await addSparks(store, player.id, -cost, "chest", rarity);
   await store.run("UPDATE players SET chests = chests + 1 WHERE id = ?1", player.id);
   await log(store, player.id, "chest", -cost, rarity);
   const fresh = await getPlayer(store, player.id);
@@ -944,7 +1079,7 @@ async function manifestCard(store, player, instanceId) {
     return { already: true, card: cardData(card, true), sparks: player.sparks, gained: 0 };
   }
   await store.run("UPDATE instances SET manifested = 1 WHERE id = ?1", instanceId);
-  await addSparks(store, player.id, ECONOMY.manifestSparks);
+  await addSparks(store, player.id, ECONOMY.manifestSparks, "manifest", card.id);
   await log(store, player.id, "manifest", ECONOMY.manifestSparks, card.id);
   await questEvent(store, player.id, "manifest");
   const fresh = await getPlayer(store, player.id);
@@ -1001,7 +1136,7 @@ async function publishNight(store, player, instanceIds) {
     await store.run("INSERT INTO nights (id, player_id, day, theme_id, cards, hits, score, best, published_at) VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9)", crypto.randomUUID(), player.id, day, theme.id, JSON.stringify(instanceIds), hits, score, best, Date.now());
   }
   if (gained > 0) {
-    await addSparks(store, player.id, gained);
+    await addSparks(store, player.id, gained, "night", theme.id);
     await log(store, player.id, "night", gained, `${theme.id} ${hits}/6`);
   }
   const fresh = await getPlayer(store, player.id);
@@ -1084,7 +1219,7 @@ async function sealHall(store, player, hallId, day) {
   if (alreadyRow?.n)
     throw new ApiError(409, "\u0422\u044B \u0443\u0436\u0435 \u043E\u0441\u0442\u0430\u0432\u0438\u043B \u043F\u0435\u0447\u0430\u0442\u044C \u0432 \u044D\u0442\u043E\u043C \u0437\u0430\u043B\u0435");
   await store.run("INSERT INTO hall_seals (player_id, hall_id, day, at) VALUES (?1, ?2, ?3, ?4)", player.id, hallId, day, Date.now());
-  await addSparks(store, player.id, ECONOMY.hallSealSparks);
+  await addSparks(store, player.id, ECONOMY.hallSealSparks, "hall_seal", hallId);
   await log(store, player.id, "hall_seal", ECONOMY.hallSealSparks, hallId);
   const fresh = await getPlayer(store, player.id);
   return {
@@ -1099,10 +1234,11 @@ async function dailySeal(store, player) {
   if (player.lastSeal === day)
     throw new ApiError(409, "\u041F\u0435\u0447\u0430\u0442\u044C \u0437\u0430 \u0441\u0435\u0433\u043E\u0434\u043D\u044F \u0443\u0436\u0435 \u0441\u0442\u043E\u0438\u0442");
   await store.run("UPDATE players SET last_seal = ?1 WHERE id = ?2", day, player.id);
-  await addSparks(store, player.id, ECONOMY.sealSparks);
+  await addSparks(store, player.id, ECONOMY.sealSparks, "seal", day);
   await log(store, player.id, "seal", ECONOMY.sealSparks, day);
+  const echo = await addEcho(store, player.id, ECHO_PER_SEAL);
   const fresh = await getPlayer(store, player.id);
-  return { gained: ECONOMY.sealSparks, sparks: fresh.sparks };
+  return { gained: ECONOMY.sealSparks, sparks: fresh.sparks, echo };
 }
 async function dismantle(store, player, instanceId) {
   const inst = await store.get("SELECT * FROM instances WHERE id = ?1", instanceId);
@@ -2011,7 +2147,7 @@ async function claimAchievement(store, playerId, id) {
   if (state.progress < def.goal)
     throw new ApiError400;
   await store.run("INSERT INTO achievement_claims (player_id, achievement_id, at) VALUES (?1, ?2, ?3)", playerId, id, Date.now());
-  await addSparks(store, playerId, def.sparks);
+  await addSparks(store, playerId, def.sparks, "achievement", id);
   const fresh = await store.get("SELECT sparks FROM players WHERE id = ?1", playerId);
   return { id, sparks: def.sparks, totalSparks: fresh?.sparks ?? 0 };
 }
@@ -2178,7 +2314,7 @@ async function claimTrial(store, playerId, heroineId, step) {
     throw new ApiError(400, "\u0417\u0430\u0434\u0430\u043D\u0438\u0435 \u0435\u0449\u0451 \u043D\u0435 \u0432\u044B\u043F\u043E\u043B\u043D\u0435\u043D\u043E");
   await store.run(`INSERT INTO trial_progress (player_id, heroine_id, step, progress, claimed) VALUES (?1, ?2, ?3, ?4, 1)
      ON CONFLICT(player_id, heroine_id, step) DO UPDATE SET claimed = 1`, playerId, heroineId, step, def.goal);
-  await store.run("UPDATE players SET sparks = sparks + ?1 WHERE id = ?2", def.sparks, playerId);
+  await creditSparks(store, playerId, def.sparks, "trial", `${heroineId}:${step}`);
   const fresh = await store.get("SELECT sparks FROM players WHERE id = ?1", playerId);
   return { heroineId, step, sparks: def.sparks, totalSparks: fresh?.sparks ?? 0 };
 }
@@ -2377,7 +2513,7 @@ async function battleAction(store, playerId, battleId, action) {
         const amount = tower.reward + tower.checkpointBonus;
         await store.run(`INSERT INTO tower_progress (player_id, floor, updated_at) VALUES (?1, ?2, ?3)
            ON CONFLICT(player_id) DO UPDATE SET floor = MAX(floor, excluded.floor), updated_at = excluded.updated_at`, playerId, tower.floor, Date.now());
-        await store.run("UPDATE players SET sparks = sparks + ?1 WHERE id = ?2", amount, playerId);
+        await addSparks(store, playerId, amount, "tower", `tower-${tower.floor}`);
         rewards = { sparks: amount, firstClear: true };
         if (tower.checkpointBonus > 0)
           rewards.checkpointBonus = tower.checkpointBonus;
@@ -2389,7 +2525,7 @@ async function battleAction(store, playerId, battleId, action) {
       if (!cleared) {
         const amount = firstClearReward(stage.reward, diff.id);
         await store.run("INSERT OR IGNORE INTO stage_clears (player_id, stage_id, difficulty, at) VALUES (?1, ?2, ?3, ?4)", playerId, stage.id, diff.id, Date.now());
-        await store.run("UPDATE players SET sparks = sparks + ?1 WHERE id = ?2", amount, playerId);
+        await addSparks(store, playerId, amount, "stage", `${stage.id}:${diff.id}`);
         rewards = { sparks: amount, firstClear: true };
       } else {
         const day = dayKey();
@@ -2398,7 +2534,7 @@ async function battleAction(store, playerId, battleId, action) {
           const amount = repeatReward(stage.reward, diff.id);
           await store.run(`INSERT INTO pve_farm (player_id, day, stage_id, difficulty, count) VALUES (?1, ?2, ?3, ?4, 1)
              ON CONFLICT(player_id, day, stage_id, difficulty) DO UPDATE SET count = count + 1`, playerId, day, stage.id, diff.id);
-          await store.run("UPDATE players SET sparks = sparks + ?1 WHERE id = ?2", amount, playerId);
+          await addSparks(store, playerId, amount, "farm", `${stage.id}:${diff.id}`);
           rewards = { sparks: amount, repeat: true };
         } else {
           rewards = { sparks: 0, farmLimit: true };
@@ -2628,10 +2764,311 @@ async function memoryFinish(store, playerId, gameNo, input, now = Date.now()) {
   const sparks = correct ? Math.min(40, 10 + 2 * seq.length) : 0;
   await store.run("UPDATE memory_days SET status = 'done', score = ?1 WHERE player_id = ?2 AND day = ?3 AND game_no = ?4", score, playerId, day, gameNo);
   if (sparks > 0)
-    await addSparks(store, playerId, sparks);
+    await addSparks(store, playerId, sparks, "memory", `game-${gameNo}`);
   const player = await store.get("SELECT sparks FROM players WHERE id = ?1", playerId);
   const gamesLeft = MEMORY_GAMES_PER_DAY - (await gamesToday(store, playerId, day)).length;
   return { correct, score, sparks, totalSparks: player?.sparks ?? 0, gamesLeft };
+}
+
+// server/shop.ts
+async function grantCard(store, playerId, cardId, source) {
+  const card = CARD_BY_ID.get(cardId);
+  if (!card)
+    return null;
+  const instanceId = crypto.randomUUID();
+  const now = Date.now();
+  await store.run("INSERT INTO instances (id, player_id, card_id, manifested, acquired_at, source) VALUES (?1, ?2, ?3, 0, ?4, ?5)", instanceId, playerId, cardId, now, source);
+  await store.run("INSERT OR IGNORE INTO album (player_id, card_id, first_at, source) VALUES (?1, ?2, ?3, ?4)", playerId, cardId, now, source);
+  return instanceId;
+}
+async function purchasedToday(store, playerId, day) {
+  const rows = await store.all("SELECT item_kind, item_id FROM shop_purchases WHERE player_id = ?1 AND day = ?2", playerId, day);
+  return new Set(rows.map((r) => `${r.item_kind}:${r.item_id}`));
+}
+async function isPurchased(store, playerId, kind, itemId, day) {
+  const row = await store.get("SELECT 1 AS x FROM shop_purchases WHERE player_id = ?1 AND item_kind = ?2 AND item_id = ?3 AND day = ?4", playerId, kind, itemId, day);
+  return !!row;
+}
+async function claimPurchase(store, playerId, kind, itemId, day, price, currency) {
+  const changed = await store.runChanges("INSERT OR IGNORE INTO shop_purchases (player_id, item_kind, item_id, day, price, currency, at) VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7)", playerId, kind, itemId, day, price, currency, Date.now());
+  if (!changed)
+    throw new ApiError(409, "\u0421\u0435\u0433\u043E\u0434\u043D\u044F \u044D\u0442\u043E \u0443\u0436\u0435 \u043A\u0443\u043F\u043B\u0435\u043D\u043E");
+}
+async function shopView(store, playerId, day = dayKey()) {
+  const dn = dayNumber(new Date(`${day}T12:00:00`));
+  const bought = await purchasedToday(store, playerId, day);
+  const sparks = (await store.get("SELECT sparks FROM players WHERE id = ?1", playerId))?.sparks ?? 0;
+  const echo = await getEcho(store, playerId);
+  const cards = dailyShopCards(dn).map((offer) => {
+    const card = CARD_BY_ID.get(offer.cardId);
+    return {
+      cardId: offer.cardId,
+      price: offer.price,
+      card: cardData(card, true),
+      bought: bought.has(`card:${offer.cardId}`)
+    };
+  });
+  const bundles = BUNDLES.map((b) => ({
+    id: b.id,
+    title: b.title,
+    subtitle: b.subtitle,
+    line: b.line,
+    price: b.price,
+    sumPrice: b.sumPrice,
+    cards: b.cards.map((cid) => cardData(CARD_BY_ID.get(cid), true)),
+    bought: bought.has(`bundle:${b.id}`)
+  }));
+  const archive = ARCHIVE_ITEMS.map((a) => ({
+    id: a.id,
+    price: a.price,
+    line: a.line,
+    card: cardData(CARD_BY_ID.get(a.cardId), true),
+    bought: bought.has(`archive:${a.id}`)
+  }));
+  return { day, sparks, echo, dailyLimit: SHOP_DAILY_LIMIT, cards, bundles, archive };
+}
+async function buySparkItem(store, playerId, kind, itemId, day = dayKey()) {
+  if (kind !== "card" && kind !== "bundle")
+    throw new ApiError(400, "\u041D\u0435\u0438\u0437\u0432\u0435\u0441\u0442\u043D\u044B\u0439 \u0442\u043E\u0432\u0430\u0440");
+  if (!itemId || typeof itemId !== "string")
+    throw new ApiError(400, "\u041D\u0443\u0436\u0435\u043D itemId");
+  let price;
+  let cardIds;
+  if (kind === "card") {
+    const dn = dayNumber(new Date(`${day}T12:00:00`));
+    const offer = dailyShopCards(dn).find((o) => o.cardId === itemId);
+    if (!offer)
+      throw new ApiError(404, "\u042D\u0442\u043E\u0439 \u043A\u0430\u0440\u0442\u043E\u0447\u043A\u0438 \u043D\u0435\u0442 \u0432 \u0432\u0438\u0442\u0440\u0438\u043D\u0435 \u0434\u043D\u044F");
+    price = offer.price;
+    cardIds = [itemId];
+  } else {
+    const bundle = BUNDLES.find((b) => b.id === itemId);
+    if (!bundle)
+      throw new ApiError(404, "\u041D\u0430\u0431\u043E\u0440 \u043D\u0435 \u043D\u0430\u0439\u0434\u0435\u043D");
+    price = bundle.price;
+    cardIds = bundle.cards;
+  }
+  if (await isPurchased(store, playerId, kind, itemId, day)) {
+    throw new ApiError(409, "\u0421\u0435\u0433\u043E\u0434\u043D\u044F \u044D\u0442\u043E \u0443\u0436\u0435 \u043A\u0443\u043F\u043B\u0435\u043D\u043E");
+  }
+  const row = await store.get("SELECT sparks FROM players WHERE id = ?1", playerId);
+  const sparks = row?.sparks ?? 0;
+  if (sparks < price)
+    throw new ApiError(402, `\u041D\u0435 \u0445\u0432\u0430\u0442\u0430\u0435\u0442 \u0438\u0441\u043A\u0440: \u043D\u0443\u0436\u043D\u043E ${price}`);
+  await claimPurchase(store, playerId, kind, itemId, day, price, "sparks");
+  const totalSparks = await creditSparks(store, playerId, -price, "shop", `${kind}:${itemId}`);
+  const cards = [];
+  for (const cid of cardIds) {
+    const instanceId = await grantCard(store, playerId, cid, "shop");
+    if (instanceId)
+      cards.push({ ...cardData(CARD_BY_ID.get(cid), true), instanceId });
+  }
+  return { kind, itemId, price, cards, sparks: totalSparks };
+}
+async function buyArchiveItem(store, playerId, itemId, day = dayKey()) {
+  const item = ARCHIVE_ITEMS.find((a) => a.id === itemId);
+  if (!item)
+    throw new ApiError(404, "\u0422\u043E\u0432\u0430\u0440 \u0430\u0440\u0445\u0438\u0432\u0430 \u043D\u0435 \u043D\u0430\u0439\u0434\u0435\u043D");
+  if (await isPurchased(store, playerId, "archive", item.id, day)) {
+    throw new ApiError(409, "\u0421\u0435\u0433\u043E\u0434\u043D\u044F \u044D\u0442\u043E \u0443\u0436\u0435 \u043A\u0443\u043F\u043B\u0435\u043D\u043E");
+  }
+  const echo = await getEcho(store, playerId);
+  if (echo < item.price)
+    throw new ApiError(402, `\u041D\u0435 \u0445\u0432\u0430\u0442\u0430\u0435\u0442 \u044D\u0445\u0430: \u043D\u0443\u0436\u043D\u043E ${item.price}`);
+  await claimPurchase(store, playerId, "archive", item.id, day, item.price, "echo");
+  const totalEcho = await addEcho(store, playerId, -item.price);
+  const instanceId = await grantCard(store, playerId, item.cardId, "archive");
+  const card = CARD_BY_ID.get(item.cardId);
+  return {
+    itemId: item.id,
+    price: item.price,
+    card: { ...cardData(card, true), instanceId },
+    echo: totalEcho
+  };
+}
+
+// server/stars.ts
+var DAY_MS = 86400000;
+var STARS_PAYLOAD_PREFIX = "noyume-pay:";
+async function tgApi(botToken, method, payload) {
+  try {
+    const res = await fetch(`https://api.telegram.org/bot${botToken}/${method}`, {
+      method: "POST",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify(payload)
+    });
+    return await res.json().catch(() => ({ ok: false, description: "bad json" }));
+  } catch (e) {
+    return { ok: false, description: e.message };
+  }
+}
+async function preparePurchase(store, playerId, productId, cardId) {
+  const product = getStarsProduct(productId);
+  if (!product)
+    throw new ApiError(404, "\u0422\u043E\u0432\u0430\u0440 \u043D\u0435 \u043D\u0430\u0439\u0434\u0435\u043D");
+  let card = undefined;
+  if (product.kind === "portrait") {
+    if (!cardId)
+      throw new ApiError(400, "\u0412\u044B\u0431\u0435\u0440\u0438 \u043A\u0430\u0440\u0442\u043E\u0447\u043A\u0443 \u0434\u043B\u044F \u043F\u043E\u0440\u0442\u0440\u0435\u0442\u0430");
+    card = CARD_BY_ID.get(cardId);
+    if (!card)
+      throw new ApiError(404, "\u041A\u0430\u0440\u0442\u043E\u0447\u043A\u0430 \u043D\u0435 \u043D\u0430\u0439\u0434\u0435\u043D\u0430");
+    if (card.rarity !== product.rarity)
+      throw new ApiError(400, "\u042D\u0442\u0430 \u043A\u0430\u0440\u0442\u043E\u0447\u043A\u0430 \u0434\u0440\u0443\u0433\u043E\u0439 \u0440\u0435\u0434\u043A\u043E\u0441\u0442\u0438");
+    const owned = await store.get("SELECT 1 AS x FROM player_portraits WHERE player_id = ?1 AND card_id = ?2", playerId, cardId);
+    if (owned)
+      throw new ApiError(409, "\u042D\u0442\u043E\u0442 \u043F\u043E\u0440\u0442\u0440\u0435\u0442 \u0443\u0436\u0435 \u043A\u0443\u043F\u043B\u0435\u043D");
+  } else if (product.kind === "cosmetic") {
+    const owned = await store.get("SELECT 1 AS x FROM player_cosmetics WHERE player_id = ?1 AND item_id = ?2", playerId, product.id);
+    if (owned)
+      throw new ApiError(409, "\u042D\u0442\u043E\u0442 \u043F\u0440\u0435\u0434\u043C\u0435\u0442 \u0443\u0436\u0435 \u043A\u0443\u043F\u043B\u0435\u043D");
+  }
+  const title = starsTitleFor(product, card).slice(0, 32);
+  const description = starsDescriptionFor(product, card).slice(0, 255);
+  return { product, card, title, description };
+}
+async function createStarsInvoice(store, playerId, productId, cardId, botToken) {
+  const { product, card, title, description } = await preparePurchase(store, playerId, productId, cardId);
+  if (!botToken)
+    throw new ApiError(400, "\u041E\u043F\u043B\u0430\u0442\u0430 Stars \u0434\u043E\u0441\u0442\u0443\u043F\u043D\u0430 \u0442\u043E\u043B\u044C\u043A\u043E \u0432 Telegram");
+  const id = crypto.randomUUID();
+  const payload = `${STARS_PAYLOAD_PREFIX}${id}`;
+  const resp = await tgApi(botToken, "createInvoiceLink", {
+    title,
+    description,
+    payload,
+    currency: "XTR",
+    prices: [{ label: title, amount: product.price }]
+  });
+  if (!resp.ok || typeof resp.result !== "string") {
+    throw new ApiError(502, `Telegram \u043D\u0435 \u0432\u044B\u0434\u0430\u043B \u0441\u0447\u0451\u0442: ${resp.description ?? "\u043E\u0448\u0438\u0431\u043A\u0430"}`);
+  }
+  await store.run("INSERT INTO stars_invoices (id, player_id, product_id, card_id, stars, status, created_at) VALUES (?1, ?2, ?3, ?4, ?5, 'pending', ?6)", id, playerId, product.id, card?.id ?? null, product.price, Date.now());
+  return {
+    dev: false,
+    invoiceId: id,
+    url: resp.result,
+    productId: product.id,
+    title,
+    stars: product.price,
+    cardId: card?.id ?? null
+  };
+}
+async function createDevInvoice(store, playerId, productId, cardId) {
+  const { product, card, title } = await preparePurchase(store, playerId, productId, cardId);
+  const id = crypto.randomUUID();
+  await store.run("INSERT INTO stars_invoices (id, player_id, product_id, card_id, stars, status, created_at) VALUES (?1, ?2, ?3, ?4, ?5, 'pending', ?6)", id, playerId, product.id, card?.id ?? null, product.price, Date.now());
+  return { dev: true, invoiceId: id, productId: product.id, title, stars: product.price, cardId: card?.id ?? null };
+}
+async function applyPayment(store, pay) {
+  if (!pay.payload?.startsWith(STARS_PAYLOAD_PREFIX) || !pay.chargeId)
+    return { ok: false, reason: "bad_payload" };
+  const invoiceId = pay.payload.slice(STARS_PAYLOAD_PREFIX.length);
+  const invoice = await store.get("SELECT * FROM stars_invoices WHERE id = ?1", invoiceId);
+  if (!invoice)
+    return { ok: false, reason: "unknown_invoice" };
+  if (invoice.status === "paid")
+    return { ok: true, duplicate: true };
+  if (pay.currency !== "XTR" || pay.stars !== invoice.stars)
+    return { ok: false, reason: "amount_mismatch" };
+  const product = getStarsProduct(invoice.product_id);
+  if (!product)
+    return { ok: false, reason: "unknown_product" };
+  const card = invoice.card_id ? CARD_BY_ID.get(invoice.card_id) : null;
+  const title = starsTitleFor(product, card).slice(0, 64);
+  const changed = await store.runChanges(`INSERT OR IGNORE INTO stars_payments (charge_id, invoice_id, player_id, product_id, card_id, title, stars, status, at)
+     VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, 'paid', ?8)`, pay.chargeId, invoice.id, invoice.player_id, product.id, invoice.card_id, title, invoice.stars, Date.now());
+  if (!changed)
+    return { ok: true, duplicate: true };
+  await store.run("UPDATE stars_invoices SET status = 'paid' WHERE id = ?1", invoice.id);
+  await deliverProduct(store, invoice.player_id, product, invoice.card_id);
+  return { ok: true, duplicate: false };
+}
+async function deliverProduct(store, playerId, product, cardId) {
+  const now = Date.now();
+  if (product.kind === "pass") {
+    const row = await store.get("SELECT until FROM player_passes WHERE player_id = ?1", playerId);
+    const base = row && row.until > now ? row.until : now;
+    const until = base + PASS_DURATION_DAYS * DAY_MS;
+    await store.run(`INSERT INTO player_passes (player_id, until, bought_at) VALUES (?1, ?2, ?3)
+       ON CONFLICT(player_id) DO UPDATE SET until = ?2, bought_at = ?3`, playerId, until, now);
+  } else if (product.kind === "cosmetic") {
+    await store.run("INSERT OR IGNORE INTO player_cosmetics (player_id, item_id, at) VALUES (?1, ?2, ?3)", playerId, product.id, now);
+  } else if (product.kind === "portrait" && cardId) {
+    await store.run("INSERT OR IGNORE INTO player_portraits (player_id, card_id, at) VALUES (?1, ?2, ?3)", playerId, cardId, now);
+    await grantCard(store, playerId, cardId, "stars");
+  }
+}
+async function handleSuccessfulPayment(store, sp) {
+  return applyPayment(store, {
+    payload: sp.invoice_payload,
+    chargeId: sp.telegram_payment_charge_id,
+    stars: sp.total_amount,
+    currency: sp.currency
+  });
+}
+async function devPay(store, playerId, invoiceId) {
+  const invoice = await store.get("SELECT * FROM stars_invoices WHERE id = ?1", invoiceId);
+  if (!invoice || invoice.player_id !== playerId)
+    throw new ApiError(404, "\u0421\u0447\u0451\u0442 \u043D\u0435 \u043D\u0430\u0439\u0434\u0435\u043D");
+  if (invoice.status === "paid")
+    return { ok: true, duplicate: true };
+  return applyPayment(store, {
+    payload: `${STARS_PAYLOAD_PREFIX}${invoice.id}`,
+    chargeId: `dev-${invoice.id}`,
+    stars: invoice.stars,
+    currency: "XTR"
+  });
+}
+async function claimPassDaily(store, playerId, day = dayKey()) {
+  const row = await store.get("SELECT until FROM player_passes WHERE player_id = ?1", playerId);
+  if (!row || row.until <= Date.now())
+    throw new ApiError(400, "\u041B\u0443\u043D\u043D\u044B\u0439 \u043F\u0440\u043E\u043F\u0443\u0441\u043A \u043D\u0435 \u0430\u043A\u0442\u0438\u0432\u0435\u043D");
+  const changed = await store.runChanges("INSERT OR IGNORE INTO pass_days (player_id, day) VALUES (?1, ?2)", playerId, day);
+  if (!changed)
+    throw new ApiError(409, "\u0421\u0435\u0433\u043E\u0434\u043D\u044F\u0448\u043D\u044F\u044F \u043D\u0430\u0433\u0440\u0430\u0434\u0430 \u043F\u0440\u043E\u043F\u0443\u0441\u043A\u0430 \u0443\u0436\u0435 \u043F\u043E\u043B\u0443\u0447\u0435\u043D\u0430");
+  const totalSparks = await creditSparks(store, playerId, PASS_DAILY_SPARKS, "pass", day);
+  const echo = await addEcho(store, playerId, PASS_DAILY_ECHO);
+  return { day, gained: PASS_DAILY_SPARKS, sparks: totalSparks, echo, echoGained: PASS_DAILY_ECHO };
+}
+async function starsPaymentsView(store, playerId, limit = 50) {
+  const rows = await store.all("SELECT * FROM stars_payments WHERE player_id = ?1 ORDER BY at DESC LIMIT ?2", playerId, Math.max(1, Math.min(200, limit)));
+  return rows.map((r) => ({
+    chargeId: r.charge_id,
+    productId: r.product_id,
+    cardId: r.card_id,
+    title: r.title,
+    stars: r.stars,
+    status: r.status,
+    at: r.at,
+    refundedAt: r.refunded_at
+  }));
+}
+async function starsView(store, playerId) {
+  const pass = await store.get("SELECT until FROM player_passes WHERE player_id = ?1", playerId);
+  const now = Date.now();
+  const active = !!pass && pass.until > now;
+  const daysLeft = active ? Math.ceil((pass.until - now) / DAY_MS) : 0;
+  const claimedToday = await store.get("SELECT 1 AS x FROM pass_days WHERE player_id = ?1 AND day = ?2", playerId, dayKey());
+  const cosmetics = await store.all("SELECT item_id FROM player_cosmetics WHERE player_id = ?1", playerId);
+  const portraits = await store.all("SELECT card_id FROM player_portraits WHERE player_id = ?1", playerId);
+  const ownedCosmetics = new Set(cosmetics.map((c) => c.item_id));
+  const ownedPortraits = new Set(portraits.map((p) => p.card_id));
+  const products = STARS_PRODUCTS.map((p) => {
+    if (p.kind === "cosmetic") {
+      return { ...p, owned: ownedCosmetics.has(p.id) };
+    }
+    if (p.kind === "portrait") {
+      const cards = [...CARD_BY_ID.values()].filter((c) => c.rarity === p.rarity).map((c) => ({ ...cardData(c, true), bought: ownedPortraits.has(c.id) }));
+      return { ...p, owned: false, cards };
+    }
+    return { ...p, owned: false };
+  });
+  return {
+    pass: { active, until: active ? pass.until : 0, daysLeft, claimedToday: !!claimedToday, dailySparks: PASS_DAILY_SPARKS, dailyEcho: PASS_DAILY_ECHO },
+    products,
+    payments: await starsPaymentsView(store, playerId)
+  };
 }
 
 // server/d1-store.ts
@@ -2667,7 +3104,19 @@ var STATEMENTS = [
   `CREATE TABLE IF NOT EXISTS stage_clears (player_id TEXT NOT NULL, stage_id TEXT NOT NULL, difficulty TEXT NOT NULL, at INTEGER NOT NULL, PRIMARY KEY (player_id, stage_id, difficulty))`,
   `CREATE TABLE IF NOT EXISTS pve_farm (player_id TEXT NOT NULL, day TEXT NOT NULL, stage_id TEXT NOT NULL, difficulty TEXT NOT NULL, count INTEGER NOT NULL DEFAULT 0, PRIMARY KEY (player_id, day, stage_id, difficulty))`,
   `CREATE TABLE IF NOT EXISTS tower_progress (player_id TEXT PRIMARY KEY, floor INTEGER NOT NULL DEFAULT 0, updated_at INTEGER NOT NULL DEFAULT 0)`,
-  `CREATE TABLE IF NOT EXISTS trial_progress (player_id TEXT NOT NULL, heroine_id TEXT NOT NULL, step INTEGER NOT NULL, progress INTEGER NOT NULL DEFAULT 0, claimed INTEGER NOT NULL DEFAULT 0, PRIMARY KEY (player_id, heroine_id, step))`
+  `CREATE TABLE IF NOT EXISTS trial_progress (player_id TEXT NOT NULL, heroine_id TEXT NOT NULL, step INTEGER NOT NULL, progress INTEGER NOT NULL DEFAULT 0, claimed INTEGER NOT NULL DEFAULT 0, PRIMARY KEY (player_id, heroine_id, step))`,
+  `CREATE TABLE IF NOT EXISTS spark_ledger (id INTEGER PRIMARY KEY AUTOINCREMENT, player_id TEXT NOT NULL, delta INTEGER NOT NULL, source TEXT NOT NULL, ref TEXT NOT NULL DEFAULT '', balance_after INTEGER NOT NULL DEFAULT 0, at INTEGER NOT NULL)`,
+  `CREATE INDEX IF NOT EXISTS idx_ledger_player ON spark_ledger(player_id, id)`,
+  `CREATE TABLE IF NOT EXISTS player_echo (player_id TEXT PRIMARY KEY, echo INTEGER NOT NULL DEFAULT 0)`,
+  `CREATE TABLE IF NOT EXISTS shop_purchases (id INTEGER PRIMARY KEY AUTOINCREMENT, player_id TEXT NOT NULL, item_kind TEXT NOT NULL, item_id TEXT NOT NULL, day TEXT NOT NULL, price INTEGER NOT NULL, currency TEXT NOT NULL, at INTEGER NOT NULL)`,
+  `CREATE UNIQUE INDEX IF NOT EXISTS idx_shop_daily ON shop_purchases(player_id, item_kind, item_id, day)`,
+  `CREATE TABLE IF NOT EXISTS stars_invoices (id TEXT PRIMARY KEY, player_id TEXT NOT NULL, product_id TEXT NOT NULL, card_id TEXT, stars INTEGER NOT NULL, status TEXT NOT NULL DEFAULT 'pending', created_at INTEGER NOT NULL)`,
+  `CREATE TABLE IF NOT EXISTS stars_payments (charge_id TEXT PRIMARY KEY, invoice_id TEXT NOT NULL, player_id TEXT NOT NULL, product_id TEXT NOT NULL, card_id TEXT, title TEXT NOT NULL, stars INTEGER NOT NULL, status TEXT NOT NULL DEFAULT 'paid', at INTEGER NOT NULL, refunded_at INTEGER)`,
+  `CREATE INDEX IF NOT EXISTS idx_stars_player ON stars_payments(player_id, at)`,
+  `CREATE TABLE IF NOT EXISTS player_passes (player_id TEXT PRIMARY KEY, until INTEGER NOT NULL DEFAULT 0, bought_at INTEGER NOT NULL)`,
+  `CREATE TABLE IF NOT EXISTS pass_days (player_id TEXT NOT NULL, day TEXT NOT NULL, PRIMARY KEY (player_id, day))`,
+  `CREATE TABLE IF NOT EXISTS player_cosmetics (player_id TEXT NOT NULL, item_id TEXT NOT NULL, at INTEGER NOT NULL, PRIMARY KEY (player_id, item_id))`,
+  `CREATE TABLE IF NOT EXISTS player_portraits (player_id TEXT NOT NULL, card_id TEXT NOT NULL, at INTEGER NOT NULL, PRIMARY KEY (player_id, card_id))`
 ];
 
 class D1Store {
@@ -2683,6 +3132,13 @@ class D1Store {
         await this.d1.prepare(`INSERT OR IGNORE INTO heroines_meta (id, series) SELECT * FROM (VALUES ${HEROINES_SQL})`).bind().run();
         await this.d1.prepare(`INSERT OR IGNORE INTO stage_clears (player_id, stage_id, difficulty, at)
                SELECT player_id, stage_id, 'normal', MIN(at) FROM battle_results WHERE win = 1 GROUP BY player_id, stage_id`).bind().run();
+        const ledgerCount = await this.d1.prepare("SELECT COUNT(*) AS n FROM spark_ledger").bind().first();
+        if (!ledgerCount?.n) {
+          await this.d1.prepare(`INSERT INTO spark_ledger (player_id, delta, source, ref, balance_after, at)
+                 SELECT player_id, amount, kind, COALESCE(meta, ''), 0, at FROM log
+                 WHERE kind IN ('start','chest','manifest','night','hall_seal','seal')
+                 ORDER BY at ASC, id ASC`).bind().run();
+        }
       });
     }
     return this.ready;
@@ -2697,6 +3153,9 @@ class D1Store {
     return this.ensure().then(() => this.d1.prepare(sql).bind(...params).run().then(() => {
       return;
     }));
+  }
+  runChanges(sql, ...params) {
+    return this.ensure().then(() => this.d1.prepare(sql).bind(...params).run().then((r) => Number(r?.meta?.changes ?? 0)));
   }
 }
 
@@ -2736,8 +3195,25 @@ function startPayload(chatId) {
   };
 }
 var WEB_APP_URL = null;
-async function handleUpdate(botToken, update, webAppUrl) {
+async function handleUpdate(botToken, update, webAppUrl, store) {
   WEB_APP_URL = webAppUrl;
+  if (update.pre_checkout_query) {
+    const q = update.pre_checkout_query;
+    let ok = true;
+    let errorMessage = "\u0421\u0447\u0451\u0442 \u043D\u0435 \u043D\u0430\u0439\u0434\u0435\u043D \u0438\u043B\u0438 \u0443\u0441\u0442\u0430\u0440\u0435\u043B";
+    if (store) {
+      const invoiceId = (q.invoice_payload ?? "").startsWith(STARS_PAYLOAD_PREFIX) ? q.invoice_payload.slice(STARS_PAYLOAD_PREFIX.length) : "";
+      const invoice = invoiceId ? await store.get("SELECT stars, status FROM stars_invoices WHERE id = ?1", invoiceId) : null;
+      ok = !!invoice && invoice.status === "pending" && q.currency === "XTR" && q.total_amount === invoice.stars;
+    }
+    await callApi(botToken, "answerPreCheckoutQuery", ok ? { pre_checkout_query_id: q.id, ok: true } : { pre_checkout_query_id: q.id, ok: false, error_message: errorMessage });
+    return;
+  }
+  if (update.message?.successful_payment) {
+    if (store)
+      await handleSuccessfulPayment(store, update.message.successful_payment);
+    return;
+  }
   const from = update.message?.from ?? update.callback_query?.from;
   const chatId = update.message?.chat.id;
   const text = (update.message?.text ?? "").trim();
@@ -2775,7 +3251,7 @@ async function setupBot(botToken, webAppUrl, webhookUrl) {
   const hook = await callApi(botToken, "setWebhook", {
     url: webhookUrl,
     secret_token: webhookSecret(botToken),
-    allowed_updates: ["message", "callback_query"],
+    allowed_updates: ["message", "callback_query", "pre_checkout_query"],
     drop_pending_updates: true
   });
   out.webhook = hook.ok ? { url: webhookUrl } : hook.description;
@@ -2830,7 +3306,7 @@ var worker_default = {
         if (!checkWebhookSecret(req, botToken))
           return json({ error: "\u041F\u043B\u043E\u0445\u043E\u0439 \u0441\u0435\u043A\u0440\u0435\u0442 webhook" }, 401);
         const update = await readJson(req);
-        await handleUpdate(botToken, update, new URL(req.url).origin);
+        await handleUpdate(botToken, update, new URL(req.url).origin, store);
         return json({ ok: true });
       }
       if (path === "/api/meta" && method === "GET") {
@@ -2862,6 +3338,42 @@ var worker_default = {
         return json(await towerView(store, player.id));
       if (path === "/api/trials" && method === "GET")
         return json(await trialsView(store, player.id));
+      if (path === "/api/shop" && method === "GET")
+        return json(await shopView(store, player.id));
+      if (path === "/api/shop/buy" && method === "POST") {
+        const body = await readJson(req);
+        return json(await buySparkItem(store, player.id, body.kind ?? "", body.itemId ?? ""));
+      }
+      if (path === "/api/shop/archive/buy" && method === "POST") {
+        const body = await readJson(req);
+        return json(await buyArchiveItem(store, player.id, body.itemId ?? ""));
+      }
+      if (path === "/api/economy/ledger" && method === "GET") {
+        return json(await ledgerView(store, player.id, Number(url.searchParams.get("limit") ?? 50)));
+      }
+      if (path === "/api/shop/history" && method === "GET") {
+        return json({
+          ledger: (await ledgerView(store, player.id, 50)).entries,
+          payments: await starsPaymentsView(store, player.id)
+        });
+      }
+      if (path === "/api/shop/stars" && method === "GET")
+        return json(await starsView(store, player.id));
+      if (path === "/api/shop/stars/invoice" && method === "POST") {
+        const body = await readJson(req);
+        if (authMode === "dev") {
+          return json(await createDevInvoice(store, player.id, body.productId ?? "", body.cardId ?? ""));
+        }
+        return json(await createStarsInvoice(store, player.id, body.productId ?? "", body.cardId ?? "", botToken));
+      }
+      if (path === "/api/shop/stars/dev-pay" && method === "POST") {
+        if (authMode !== "dev")
+          return json({ error: "\u0422\u043E\u043B\u044C\u043A\u043E \u0432 \u043B\u043E\u043A\u0430\u043B\u044C\u043D\u043E\u043C \u0440\u0435\u0436\u0438\u043C\u0435" }, 403);
+        const body = await readJson(req);
+        return json(await devPay(store, player.id, body.invoiceId ?? ""));
+      }
+      if (path === "/api/shop/stars/claim" && method === "POST")
+        return json(await claimPassDaily(store, player.id));
       if (path === "/api/trials/claim" && method === "POST") {
         const body = await readJson(req);
         if (!body.heroineId || !body.step)

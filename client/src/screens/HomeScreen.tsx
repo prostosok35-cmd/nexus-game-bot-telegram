@@ -44,6 +44,7 @@ const ICONS: Record<string, string> = {
     '<rect x="3.5" y="4.5" width="17" height="15" rx="2.5"/><path d="M3.5 15l4.5-4.5 3.5 3.5 3-3 5.5 5.5"/>',
   user: '<circle cx="12" cy="8" r="3.8"/><path d="M4.8 20.5a7.2 7.2 0 0 1 14.4 0"/>',
   star: '<path d="M12 3.8l2.5 5.2 5.7.8-4.1 4 1 5.7-5.1-2.7-5.1 2.7 1-5.7-4.1-4 5.7-.8Z"/>',
+  bag: '<path d="M5 8.5h14l-1 11a2 2 0 0 1-2 1.8H8a2 2 0 0 1-2-1.8Z"/><path d="M9 8.5V7a3 3 0 0 1 6 0v1.5"/>',
   close: '<path d="M6.5 6.5l11 11M17.5 6.5l-11 11"/>',
   check: '<path d="M4.5 12.5l5 5L19.5 6.5"/>',
 };
@@ -518,7 +519,7 @@ interface MetaLite {
   rarities: Record<string, { title: string; chance: number }>;
 }
 
-export function HomeScreen({ state, reload }: { state: StateView; reload: () => void }) {
+export function HomeScreen({ state, reload, onOpenShop }: { state: StateView; reload: () => void; onOpenShop?: () => void }) {
   const [busy, setBusy] = useState(false);
   const [pickedId, setPickedId] = useState<string | null>(null);
   const [overlay, setOverlay] = useState<Overlay>(null);
@@ -709,17 +710,16 @@ export function HomeScreen({ state, reload }: { state: StateView; reload: () => 
       <QuestsPanel reload={reload} />
       <AchievementsPanel reload={reload} />
 
-      <div className="pity">
-        <div className="row-between">
-          <div>
-            <h3 style={{ fontFamily: "var(--font-ui)", fontSize: 13, fontWeight: 700 }}>Шкатулка за Stars</h3>
-            <p className="muted" style={{ margin: "2px 0 0" }}>
-              75 Stars · тот же пул и та же шкала. Не больше трёх в сутки.
-            </p>
-          </div>
-          <span className="price is-off">через бота</span>
-        </div>
-      </div>
+      <button className="shop-promo" onClick={onOpenShop}>
+        <span className="shop-promo-icon">
+          <Icon name="bag" />
+        </span>
+        <span className="shop-promo-text">
+          <b>Магазин</b>
+          <i>Карточки дня за искры, наборы, архив и лунный пропуск</i>
+        </span>
+        <span className="shop-promo-go">→</span>
+      </button>
 
       <p className="muted">
         Случайность остаётся, но выбор — за тобой. Поэтому «мне выпал мусор» здесь не бывает.
