@@ -1,6 +1,8 @@
 // Telegram Bot API для облачной версии: webhook + команда /start с кнопкой Mini App.
 // Токен: env.BOT_TOKEN (запасные имена BOT_TOKEN_TELEGRAM, TELEGRAM_BOT_TOKEN).
 import { createHmac, timingSafeEqual } from "node:crypto";
+import type { D1Store } from "./d1-store";
+import { STARS_PAYLOAD_PREFIX, handleSuccessfulPayment } from "./stars";
 
 export interface TgUser {
   id: number;
@@ -9,10 +11,27 @@ export interface TgUser {
   username?: string;
 }
 
+export interface TgSuccessfulPayment {
+  currency: string;
+  total_amount: number;
+  invoice_payload: string;
+  telegram_payment_charge_id: string;
+  provider_payment_charge_id?: string;
+}
+
+export interface TgPreCheckoutQuery {
+  id: string;
+  from?: TgUser;
+  currency: string;
+  total_amount: number;
+  invoice_payload: string;
+}
+
 export interface TgUpdate {
   update_id: number;
-  message?: { chat: { id: number }; from?: TgUser; text?: string };
+  message?: { chat: { id: number }; from?: TgUser; text?: string; successful_payment?: TgSuccessfulPayment };
   callback_query?: { from: TgUser };
+  pre_checkout_query?: TgPreCheckoutQuery;
 }
 
 function safeEqual(a: string, b: string): boolean {
@@ -54,9 +73,38 @@ function startPayload(chatId: number): Record<string, unknown> {
 
 let WEB_APP_URL: string | null = null;
 
-/** Обработка апдейта: /start и кнопка. Ошибки Telegram не роняют webhook (возвращаем ok). */
-export async function handleUpdate(botToken: string, update: TgUpdate, webAppUrl: string): Promise<void> {
+/** Обработка апдейта: /start, кнопка, платежи Stars. Ошибки Telegram не роняют webhook. */
+export async function handleUpdate(botToken: string, update: TgUpdate, webAppUrl: string, store?: D1Store): Promise<void> {
   WEB_APP_URL = webAppUrl;
+
+  // Оплата Stars: предпроверка счёта перед списанием.
+  if (update.pre_checkout_query) {
+    const q = update.pre_checkout_query;
+    let ok = true;
+    let errorMessage = "Счёт не найден или устарел";
+    if (store) {
+      const invoiceId = (q.invoice_payload ?? "").startsWith(STARS_PAYLOAD_PREFIX)
+        ? q.invoice_payload.slice(STARS_PAYLOAD_PREFIX.length)
+        : "";
+      const invoice = invoiceId
+        ? await store.get<{ stars: number; status: string }>("SELECT stars, status FROM stars_invoices WHERE id = ?1", invoiceId)
+        : null;
+      ok = !!invoice && invoice.status === "pending" && q.currency === "XTR" && q.total_amount === invoice.stars;
+    }
+    await callApi(
+      botToken,
+      "answerPreCheckoutQuery",
+      ok ? { pre_checkout_query_id: q.id, ok: true } : { pre_checkout_query_id: q.id, ok: false, error_message: errorMessage },
+    );
+    return;
+  }
+
+  // Оплата Stars прошла: зачисляем один раз по charge_id.
+  if (update.message?.successful_payment) {
+    if (store) await handleSuccessfulPayment(store, update.message.successful_payment);
+    return;
+  }
+
   const from = update.message?.from ?? update.callback_query?.from;
   const chatId = update.message?.chat.id;
   const text = (update.message?.text ?? "").trim();
@@ -104,7 +152,7 @@ export async function setupBot(botToken: string, webAppUrl: string, webhookUrl: 
   const hook = await callApi(botToken, "setWebhook", {
     url: webhookUrl,
     secret_token: webhookSecret(botToken),
-    allowed_updates: ["message", "callback_query"],
+    allowed_updates: ["message", "callback_query", "pre_checkout_query"],
     drop_pending_updates: true,
   });
   out.webhook = hook.ok ? { url: webhookUrl } : hook.description;

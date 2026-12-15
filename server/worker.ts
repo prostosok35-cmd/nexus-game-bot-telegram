@@ -10,6 +10,7 @@ import * as A from "./achievements";
 import * as M from "./memory-game";
 import * as T from "./trials";
 import * as SH from "./shop";
+import * as ST from "./stars";
 import * as E from "./economy";
 import { D1Store } from "./d1-store";
 import { checkWebhookSecret, handleUpdate, setupBot, webhookSecret } from "./telegram-worker";
@@ -74,7 +75,7 @@ export default {
       if (path.startsWith("/api/bot/hook/") && method === "POST" && botToken) {
         if (!checkWebhookSecret(req, botToken)) return json({ error: "Плохой секрет webhook" }, 401);
         const update = await readJson<import("./telegram-worker").TgUpdate>(req);
-        await handleUpdate(botToken, update, new URL(req.url).origin);
+        await handleUpdate(botToken, update, new URL(req.url).origin, store);
         return json({ ok: true });
       }
 
@@ -119,6 +120,26 @@ export default {
       if (path === "/api/economy/ledger" && method === "GET") {
         return json(await E.ledgerView(store, player.id, Number(url.searchParams.get("limit") ?? 50)));
       }
+      if (path === "/api/shop/history" && method === "GET") {
+        return json({
+          ledger: (await E.ledgerView(store, player.id, 50)).entries,
+          payments: await ST.starsPaymentsView(store, player.id),
+        });
+      }
+      if (path === "/api/shop/stars" && method === "GET") return json(await ST.starsView(store, player.id));
+      if (path === "/api/shop/stars/invoice" && method === "POST") {
+        const body = await readJson<{ productId?: string; cardId?: string }>(req);
+        if (authMode === "dev") {
+          return json(await ST.createDevInvoice(store, player.id, body.productId ?? "", body.cardId ?? ""));
+        }
+        return json(await ST.createStarsInvoice(store, player.id, body.productId ?? "", body.cardId ?? "", botToken));
+      }
+      if (path === "/api/shop/stars/dev-pay" && method === "POST") {
+        if (authMode !== "dev") return json({ error: "Только в локальном режиме" }, 403);
+        const body = await readJson<{ invoiceId?: string }>(req);
+        return json(await ST.devPay(store, player.id, body.invoiceId ?? ""));
+      }
+      if (path === "/api/shop/stars/claim" && method === "POST") return json(await ST.claimPassDaily(store, player.id));
       if (path === "/api/trials/claim" && method === "POST") {
         const body = await readJson<{ heroineId?: string; step?: number }>(req);
         if (!body.heroineId || !body.step) return json({ error: "Нужны heroineId и step" }, 400);
