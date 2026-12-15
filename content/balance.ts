@@ -68,6 +68,26 @@ export const DAILY_FARM_LIMIT = 5;
 export const REPEAT_REWARD_MUL = 0.3;
 export const REPEAT_REWARD_MIN = 10;
 
+// Башня испытаний: 50 этажей, чекпоинт каждые 10 этажей.
+export const TOWER_FLOORS = 50;
+export const TOWER_CHECKPOINT_EVERY = 10;
+const TOWER_STAT_STEP = 0.05;
+
+// Статы врагов башни растут на 5% за этаж (только hp/atk/def).
+export function towerStatMul(floor: number): number {
+  return 1 + TOWER_STAT_STEP * (Math.max(1, Math.min(floor, TOWER_FLOORS)) - 1);
+}
+
+// Награда за первое прохождение этажа башни: 20 + 2 × этаж искр.
+export function towerFloorReward(floor: number): number {
+  return 20 + 2 * floor;
+}
+
+// Бонус за чекпоинт (10/20/30/40/50): 100 × номер чекпоинта, иначе 0.
+export function towerCheckpointBonus(floor: number): number {
+  return floor > 0 && floor % TOWER_CHECKPOINT_EVERY === 0 ? 100 * (floor / TOWER_CHECKPOINT_EVERY) : 0;
+}
+
 /* ── задания и XP аккаунта (задача 2.5) ───────────────────── */
 
 // Дневные задания: цель за день и награда (искры, XP аккаунта).

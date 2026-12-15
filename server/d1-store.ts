@@ -81,6 +81,7 @@ const STATEMENTS = [
   `CREATE TABLE IF NOT EXISTS memory_days (player_id TEXT NOT NULL, day TEXT NOT NULL, game_no INTEGER NOT NULL, seq TEXT NOT NULL, started_at INTEGER NOT NULL, status TEXT NOT NULL DEFAULT 'active', score INTEGER NOT NULL DEFAULT 0, PRIMARY KEY (player_id, day, game_no))`,
   `CREATE TABLE IF NOT EXISTS stage_clears (player_id TEXT NOT NULL, stage_id TEXT NOT NULL, difficulty TEXT NOT NULL, at INTEGER NOT NULL, PRIMARY KEY (player_id, stage_id, difficulty))`,
   `CREATE TABLE IF NOT EXISTS pve_farm (player_id TEXT NOT NULL, day TEXT NOT NULL, stage_id TEXT NOT NULL, difficulty TEXT NOT NULL, count INTEGER NOT NULL DEFAULT 0, PRIMARY KEY (player_id, day, stage_id, difficulty))`,
+  `CREATE TABLE IF NOT EXISTS tower_progress (player_id TEXT PRIMARY KEY, floor INTEGER NOT NULL DEFAULT 0, updated_at INTEGER NOT NULL DEFAULT 0)`,
 ];
 
 export class D1Store {

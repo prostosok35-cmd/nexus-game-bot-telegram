@@ -102,6 +102,7 @@ export default {
         return json(await B.setTeam(store, player.id, body.instanceIds ?? []));
       }
       if (path === "/api/chapters" && method === "GET") return json(await B.chaptersView(store, player.id));
+      if (path === "/api/tower" && method === "GET") return json(await B.towerView(store, player.id));
       if (path === "/api/synergies" && method === "GET") return json(await B.synergiesView(store, player.id));
       if (path === "/api/battle/start" && method === "POST") {
         const body = await readJson<{ stageId?: string; difficulty?: string }>(req);

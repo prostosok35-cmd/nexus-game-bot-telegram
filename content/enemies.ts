@@ -261,3 +261,35 @@ export const ENEMY_DEFS: Record<string, EnemyDef> = {
     phase3At: 0.25,
   },
 };
+
+// Спецификации юнитов из списка id с общим множителем статов (сложность, башня).
+// Множатся только hp/atk/def: spd/crit/res не трогаем (числа v1 боя).
+export function enemySpecsFromIds(ids: string[], statMul = 1): UnitSpec[] {
+  const specs: UnitSpec[] = [];
+  for (const id of ids) {
+    const def: EnemyDef = ENEMY_DEFS[id];
+    if (!def) throw new Error(`Враг не найден: ${id}`);
+    const stats =
+      statMul === 1
+        ? def.stats
+        : {
+            ...def.stats,
+            hp: Math.round(def.stats.hp * statMul),
+            atk: Math.round(def.stats.atk * statMul),
+            def: Math.round(def.stats.def * statMul),
+          };
+    specs.push({
+      uid: id,
+      name: def.name,
+      side: "enemy",
+      kind: def.kind,
+      stats,
+      basic: def.basic,
+      active: def.active,
+      active2: def.active2,
+      active3: def.active3,
+      phase3At: def.phase3At,
+    });
+  }
+  return specs;
+}

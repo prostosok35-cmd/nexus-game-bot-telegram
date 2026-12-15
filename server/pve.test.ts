@@ -7,7 +7,9 @@ import { Database } from "bun:sqlite";
 import { SqliteD1 } from "./sqlite-d1";
 import { D1Store } from "./d1-store";
 import { ensurePlayer } from "./game-worker";
-import { battleAction, chaptersView, setTeam, startBattleApi } from "./battle-worker";
+import { battleAction, chaptersView, setTeam, startBattleApi, towerView } from "./battle-worker";
+import { getTowerStage, towerEnemySpecs, towerFloors } from "../content/tower";
+import { towerFloorReward } from "../content/balance";
 
 describe("контент PvE: главы 2–4", () => {
   test("4 главы по 6 этапов, id этапов уникальны, награды растут с главой", () => {
@@ -100,20 +102,23 @@ async function seedPlayer(store: D1Store, id = "p1"): Promise<void> {
 // Автопилот базовыми атаками: доводит бой до конца.
 async function playWin(store: D1Store, playerId: string, stageId: string, difficulty = "normal") {
   const started = await startBattleApi(store, playerId, stageId, difficulty);
-  const stateOf = (r: { state: typeof started.state }) => r.state;
   let res: Awaited<ReturnType<typeof battleAction>> | null = null;
-  let s = stateOf(started);
+  let s = started.state;
   let steps = 0;
-  while (steps < 400) {
+  while (steps < 500) {
     const actor = s.units.find((u) => u.uid === s.order[s.cursor])!;
     let targetIdx = s.cursor;
+    let type: "basic" | "ability" = "basic";
     if (actor.side === "team") {
       targetIdx = s.order.findIndex((uid) => {
         const x = s.units.find((u) => u.uid === uid)!;
         return x.side === "enemy" && x.alive;
       });
+      const active = s.specs[actor.uid].active;
+      // Автопилот бьёт активной способностью, если она боевая и хватает энергии.
+      if (active.kind === "damage" && actor.energy >= active.cost) type = "ability";
     }
-    res = await battleAction(store, playerId, started.battleId, { type: "basic", unitIdx: s.cursor, targetIdx });
+    res = await battleAction(store, playerId, started.battleId, { type, unitIdx: s.cursor, targetIdx });
     s = res.state;
     steps++;
     if (res.status !== "active") break;
@@ -123,6 +128,24 @@ async function playWin(store: D1Store, playerId: string, stageId: string, diffic
 
 async function sparksOf(store: D1Store, playerId: string): Promise<number> {
   return (await store.get<{ sparks: number }>("SELECT sparks FROM players WHERE id = ?1", playerId))!.sparks;
+}
+
+// Прокачка отряда до 10 уровня и ★5 (для поздних этажей в тестах).
+async function boostTeam(store: D1Store, playerId: string): Promise<void> {
+  const cards = ["raiden-1", "ganyu-1", "dehya-1"];
+  for (let i = 0; i < cards.length; i++) {
+    await store.run(
+      "INSERT INTO card_progress (instance_id, player_id, card_id, level, xp) VALUES (?1, ?2, ?3, 10, 0)",
+      `inst-${playerId}-${i}`,
+      playerId,
+      cards[i],
+    );
+    await store.run(
+      "INSERT INTO card_ranks (player_id, card_id, rank) VALUES (?1, ?2, 5)",
+      playerId,
+      cards[i],
+    );
+  }
 }
 
 describe("сложности и лимит фарма", () => {
@@ -179,5 +202,70 @@ describe("сложности и лимит фарма", () => {
     expect(await sparksOf(store, "p1")).toBe(after5);
     const view = await chaptersView(store, "p1");
     expect(view.chapters[0].stages[0].difficulties[0].repeatLeft).toBe(0);
+  });
+});
+
+describe("башня испытаний", () => {
+  test("50 этажей: элиты на 5/15/…, боссы на 10/20/…, финальный — Макима с 3 фазами", () => {
+    const floors = towerFloors();
+    expect(floors.length).toBe(50);
+    for (const f of floors) expect(f.enemyIds.length).toBeGreaterThan(0);
+    for (const fl of [5, 15, 25, 35, 45]) {
+      expect(floors[fl - 1].enemyIds.some((id) => ENEMY_DEFS[id].kind === "elite")).toBe(true);
+    }
+    for (const fl of [10, 20, 30, 40, 50]) {
+      expect(ENEMY_DEFS[floors[fl - 1].enemyIds[0]].kind).toBe("boss");
+    }
+    expect(floors[49].enemyIds).toEqual(["e-makima"]);
+    expect(towerEnemySpecs(floors[49])[0].active3?.kind).toBe("damageAll");
+    expect(floors[49].statMul).toBeGreaterThan(floors[0].statMul);
+    expect(floors[9].checkpointBonus).toBe(100);
+    expect(floors[49].checkpointBonus).toBe(500);
+    expect(getStage("tower-7")?.id).toBe("tower-7");
+    expect(getTowerStage("tower-51")).toBeUndefined();
+  });
+
+  test("API: доступен только следующий этаж; победа двигает прогресс, повтор не платит", async () => {
+    const store = makeStore();
+    await seedPlayer(store);
+    await expect(startBattleApi(store, "p1", "tower-2")).rejects.toThrow("Этаж башни ещё закрыт");
+    await expect(startBattleApi(store, "p1", "tower-1", "hard")).rejects.toThrow("В башне одна сложность");
+    const before = await sparksOf(store, "p1");
+    const win1 = await playWin(store, "p1", "tower-1");
+    expect(win1.res.status).toBe("win");
+    expect(win1.res.rewards?.sparks).toBe(towerFloorReward(1)); // 22
+    expect((await sparksOf(store, "p1")) - before).toBe(22);
+    const view = await towerView(store, "p1");
+    expect(view.cleared).toBe(1);
+    expect(view.nextFloor).toBe(2);
+    expect(view.floors[0].cleared).toBe(true);
+    expect(view.floors[1].unlocked).toBe(true);
+    expect(view.floors[2].unlocked).toBe(false);
+    // Повтор пройденного этажа искр не даёт.
+    const again = await playWin(store, "p1", "tower-1");
+    expect(again.res.rewards).toEqual({ sparks: 0 });
+    expect((await sparksOf(store, "p1")) - before).toBe(22);
+  });
+
+  test("чекпоинт на 10 этаже: бонус 100 искр один раз, этаж 10 — босс", async () => {
+    const store = makeStore();
+    await seedPlayer(store);
+    await boostTeam(store, "p1");
+    await store.run(
+      "INSERT INTO tower_progress (player_id, floor, updated_at) VALUES (?1, 9, ?2)",
+      "p1",
+      Date.now(),
+    );
+    const before = await sparksOf(store, "p1");
+    const win = await playWin(store, "p1", "tower-10");
+    expect(win.res.status).toBe("win");
+    expect(win.res.rewards).toEqual({ sparks: 40 + 100, firstClear: true, checkpointBonus: 100 });
+    expect((await sparksOf(store, "p1")) - before).toBe(140);
+    const view = await towerView(store, "p1");
+    expect(view.cleared).toBe(10);
+    // Повтор 10 этажа бонус не дублирует.
+    const again = await playWin(store, "p1", "tower-10");
+    expect(again.res.rewards).toEqual({ sparks: 0 });
+    expect((await sparksOf(store, "p1")) - before).toBe(140);
   });
 });

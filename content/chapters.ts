@@ -1,7 +1,9 @@
 // Главы PvE (итерация 3): глава 1 — числа v1, главы 2–4 — сюжет и механики боссов.
 // В каждой главе 6 этапов: 1–4 обычные, 5 элита, 6 босс с уникальной механикой.
 import { CHAPTER_REWARDS } from "./balance";
-import { ENEMY_DEFS, type EnemyDef } from "./enemies";
+import { enemySpecsFromIds } from "./enemies";
+import { getTowerStage } from "./tower";
+import type { UnitSpec } from "../server/battle-engine";
 
 export interface StageDef {
   id: string;
@@ -85,39 +87,12 @@ export function getStage(stageId: string): StageDef | undefined {
     const stage = ch.stages.find((s) => s.id === stageId);
     if (stage) return stage;
   }
-  return undefined;
-}
-
-// Спецификации юнитов из списка id с общим множителем статов (сложность, башня).
-// Множатся только hp/atk/def: spd/crit/res не трогаем (числа v1 боя).
-export function enemySpecsFromIds(ids: string[], statMul = 1): UnitSpec[] {
-  const specs: UnitSpec[] = [];
-  for (const id of ids) {
-    const def: EnemyDef = ENEMY_DEFS[id];
-    if (!def) throw new Error(`Враг не найден: ${id}`);
-    const stats =
-      statMul === 1
-        ? def.stats
-        : {
-            ...def.stats,
-            hp: Math.round(def.stats.hp * statMul),
-            atk: Math.round(def.stats.atk * statMul),
-            def: Math.round(def.stats.def * statMul),
-          };
-    specs.push({
-      uid: id,
-      name: def.name,
-      side: "enemy",
-      kind: def.kind,
-      stats,
-      basic: def.basic,
-      active: def.active,
-      active2: def.active2,
-      active3: def.active3,
-      phase3At: def.phase3At,
-    });
+  // Башня испытаний живёт в content/tower.ts; в бою это такие же этапы.
+  const t = getTowerStage(stageId);
+  if (t) {
+    return { id: t.id, chapter: 4, index: t.floor, title: t.title, enemyIds: t.enemyIds, reward: t.reward };
   }
-  return specs;
+  return undefined;
 }
 
 // Спецификации юнитов этапа для боевого движка (uid = enemyId — в бою враги уникальны).
@@ -125,4 +100,4 @@ export function enemySpecsFor(stage: StageDef, statMul = 1): UnitSpec[] {
   return enemySpecsFromIds(stage.enemyIds, statMul);
 }
 
-import type { UnitSpec } from "../server/battle-engine";
+export { enemySpecsFromIds };

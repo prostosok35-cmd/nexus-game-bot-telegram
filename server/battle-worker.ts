@@ -12,6 +12,7 @@ import {
   type DifficultyId,
 } from "../content/balance";
 import { CHAPTERS, enemySpecsFor, getStage } from "../content/chapters";
+import { getTowerStage, towerEnemySpecs, towerFloor, towerFloors, TOWER_FLOORS, TOWER_CHECKPOINT_EVERY } from "../content/tower";
 import { dayKey } from "./content";
 import { applyAction, BattleRuleError, startBattle, synergyStatsMul, type BattleAction, type EngineState, type SynergyMember, type UnitSpec } from "./battle-engine";
 import type { D1Store } from "./d1-store";
@@ -168,7 +169,13 @@ export async function startBattleApi(
   if (!stage) throw new ApiError(404, "Этап не найден");
   const diff = difficultyDef(difficulty);
   if (!diff) throw new ApiError(400, "Неизвестная сложность");
-  if (diff.order > 1) {
+  const tower = getTowerStage(stageId);
+  if (tower && diff.id !== "normal") throw new ApiError(400, "В башне одна сложность");
+  if (tower) {
+    const cleared = await towerProgressOf(store, playerId);
+    if (tower.floor > cleared + 1) throw new ApiError(400, "Этаж башни ещё закрыт");
+  }
+  if (!tower && diff.order > 1) {
     const prev = DIFFICULTIES.find((d) => d.order === diff.order - 1)!;
     const ok = await store.get(
       "SELECT 1 AS x FROM stage_clears WHERE player_id = ?1 AND stage_id = ?2 AND difficulty = ?3",
@@ -203,7 +210,8 @@ export async function startBattleApi(
   const seed = freshSeed(playerId);
   await questEvent(store, playerId, "battle");
   const synergy = synergyFor(store, instanceIds, owned);
-  const state = startBattle({ seed, team: heroes, enemies: enemySpecsFor(stage, diff.enemyMul), synergy });
+  const enemySpecs = tower ? towerEnemySpecs(tower) : enemySpecsFor(stage, diff.enemyMul);
+  const state = startBattle({ seed, team: heroes, enemies: enemySpecs, synergy });
   const battleId = `b-${seed.toString(36)}-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 7)}`;
   await store.run(
     `INSERT INTO battle_states (battle_id, player_id, stage_id, state, seq, status, created_at)
@@ -243,6 +251,7 @@ export interface BattleRewards {
   firstClear?: boolean;
   repeat?: boolean;
   farmLimit?: boolean;
+  checkpointBonus?: number;
 }
 
 export interface BattleStepResult extends BattleView {
@@ -281,10 +290,30 @@ export async function battleAction(
   const parsed = parseStageKey(row.stage_id);
   const stage = getStage(parsed.stageId)!;
   const diff = difficultyDef(parsed.difficulty) ?? DIFFICULTIES[0];
+  const tower = getTowerStage(parsed.stageId);
   let rewards: BattleRewards | undefined;
   const win = state.status === "win";
   if (state.status !== "active") {
-    if (win) {
+    if (win && tower) {
+      // Башня: награда за первое прохождение этажа (+ бонус чекпоинта каждые 10).
+      // Повтор пройденного этажа искр не даёт.
+      const cleared = await towerProgressOf(store, playerId);
+      if (tower.floor > cleared) {
+        const amount = tower.reward + tower.checkpointBonus;
+        await store.run(
+          `INSERT INTO tower_progress (player_id, floor, updated_at) VALUES (?1, ?2, ?3)
+           ON CONFLICT(player_id) DO UPDATE SET floor = MAX(floor, excluded.floor), updated_at = excluded.updated_at`,
+          playerId,
+          tower.floor,
+          Date.now(),
+        );
+        await store.run("UPDATE players SET sparks = sparks + ?1 WHERE id = ?2", amount, playerId);
+        rewards = { sparks: amount, firstClear: true };
+        if (tower.checkpointBonus > 0) rewards.checkpointBonus = tower.checkpointBonus;
+      } else {
+        rewards = { sparks: 0 };
+      }
+    } else if (win) {
       // Первое прохождение сложности — полная награда; повтор — уменьшенная,
       // не больше DAILY_FARM_LIMIT раз в день по серверной дате.
       const cleared = await store.get(
@@ -436,6 +465,55 @@ export async function chaptersView(store: D1Store, playerId: string): Promise<Ch
         }),
       })),
     })),
+  };
+}
+
+/* ── башня испытаний (задача 3.5) ─────────────────────────── */
+
+export async function towerProgressOf(store: D1Store, playerId: string): Promise<number> {
+  const row = await store.get<{ floor: number }>("SELECT floor FROM tower_progress WHERE player_id = ?1", playerId);
+  return row?.floor ?? 0;
+}
+
+export interface TowerFloorView {
+  id: string;
+  floor: number;
+  title: string;
+  enemyKinds: string[];
+  statMul: number;
+  reward: number;
+  checkpointBonus: number;
+  cleared: boolean;
+  unlocked: boolean;
+}
+
+export interface TowerView {
+  floors: TowerFloorView[];
+  cleared: number;
+  nextFloor: number | null;
+  totalFloors: number;
+  checkpointEvery: number;
+}
+
+export async function towerView(store: D1Store, playerId: string): Promise<TowerView> {
+  const cleared = await towerProgressOf(store, playerId);
+  const floors = towerFloors().map((f) => ({
+    id: f.id,
+    floor: f.floor,
+    title: f.title,
+    enemyKinds: towerEnemySpecs(f).map((e) => e.kind),
+    statMul: f.statMul,
+    reward: f.reward,
+    checkpointBonus: f.checkpointBonus,
+    cleared: f.floor <= cleared,
+    unlocked: f.floor <= cleared + 1,
+  }));
+  return {
+    floors,
+    cleared,
+    nextFloor: cleared < TOWER_FLOORS ? cleared + 1 : null,
+    totalFloors: TOWER_FLOORS,
+    checkpointEvery: TOWER_CHECKPOINT_EVERY,
   };
 }
 
