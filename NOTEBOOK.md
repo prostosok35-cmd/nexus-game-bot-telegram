@@ -32,3 +32,33 @@
 1. Пользователь смотрит превью `https://noyume-night-album-i0y96p-preview.freebuff.site` (новый игрок: `localStorage.removeItem('noyume:dev-id')` + reload → 600 искр).
 2. Production — только после явного подтверждения (siteId `579902a6-de30-449b-a07a-a9570e9ae989`, prod-URL `…-i0y96p.freebuff.site`, сейчас не трогать).
 3. Дальше по плану — итерация 3.
+
+## Итерация 3 — PvE (главы 2–4, башня, испытания, сложности) — завершена
+| Задача | Коммит | Что внутри |
+|---|---|---|
+| 3.1 движок v2 | `7a5444d` | скиллы stun/charm/damageAll/healAll, 3-я фаза босса (active3+phase3At), контролёр = stun «Оковы тьмы», элиты копят на active2 (cost 75) |
+| 3.2 главы 2–4 | `42147bf` | 6 этапов на главу (5 элита, 6 босс), e-priestess (charm), e-caesar (damageAll), e-makima (3 фазы), CHAPTER_REWARDS |
+| 3.3–3.4 сложности+фарм | `2a081f0` | normal/hard/expert/master (enemyMul 1/1.35/1.75/2.25, rewardMul 1/1.3/1.7/2.2), открытие после победы, повтор max(10, round(reward×0.3×rewardMul)), лимит 5/день (pve_farm), stage_clears + бэкфилл старых побед |
+| 3.5 башня | `1cbaf76` | 50 этажей по тирам, элиты 5/15/25/35/45, боссы 10/30/40/50, statMul 1+0.05×(этаж−1), награда 20+2×этаж, чекпоинты 100×номер, повтор 0 |
+| 3.6 испытания | `d268493` | 12 героинь × 5 шагов (победа/без потерь/босс/hard+/3 этажа башни), trialEvent двигает первый незакрытый шаг |
+| 3.7 экраны | `f1d94a4` | AdventureScreen: подвкладки Главы/Башня/Испытания, выбор сложности, прогресс башни и испытаний; бейджи 💫/☠️ в бою |
+| 3.8 баланс+smoke | `9e1e738` | balance.md раздел PvE, smoke: повтор платит 15, 4 сложности с гейтом, башня, испытания (берёт героиню из TRIALS и проверяет шаг 1), симуляция 6000 боёв ок |
+
+## Ловушки итерации 3
+- battleId получил суффикс случайности: два старта в одну миллисекунду давали UNIQUE-коллизию.
+- Сложность живёт суффиксом в stage_id (`stageId:difficulty`) в battle_states — без ALTER TABLE; хелперы stageKey/parseStageKey.
+- XP и trialEvent — в общем `if (win)`, до начисления наград.
+- Снимок состава `state.teamInstanceIds` пишется в startBattleApi, battleAction берёт его (fallback слоты) — смена команды не ломает XP/испытания.
+- Smoke-отряд случайный: гура не входит в 12 героинь испытаний — тест сам находит/добывает героиню из TRIALS.
+- `content/trials.ts` TRIAL_HEROINES не менять без решения: raiden, clorinde, ellen, ganyu, dehya, caesar, sucrose, arle, makima, fischl, furina, yae.
+
+## Проверки итерации 3
+- `bun test`: 66 pass / 0 fail / 1057 expect.
+- `bun tests/smoke.ts`: SMOKE OK (все шаги).
+- `bun run tests/sim-battles.ts`: 6000 боёв, ок.
+- Клиент: `public/assets/index-CnNi9boz.js`; воркер: `worker/index.js` (160.63 KB).
+
+## Следующий шаг
+1. Пользователь смотрит превью `https://noyume-night-album-i0y96p-preview.freebuff.site`.
+2. Production — только после явного подтверждения (siteId `579902a6-de30-449b-a07a-a9570e9ae989`, prod-URL `…-i0y96p.freebuff.site`).
+3. Пуш в origin — после проверки пользователем.
