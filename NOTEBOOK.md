@@ -62,3 +62,32 @@
 1. Пользователь смотрит превью `https://noyume-night-album-i0y96p-preview.freebuff.site`.
 2. Production — только после явного подтверждения (siteId `579902a6-de30-449b-a07a-a9570e9ae989`, prod-URL `…-i0y96p.freebuff.site`).
 3. Пуш в origin — после проверки пользователем.
+
+## Итерация 4 — Экономика (журнал, магазин, Stars, баланс) — завершена
+План: `docs/superpowers/plans/2026-12-15-iteration-4-economy.md`.
+| Задача | Коммит | Что внутри |
+|---|---|---|
+| 4.1 журнал искр | `5525c12` | `spark_ledger`, `creditSparks` (баланс + запись с источником), `ledgerView`; все мутации искр переведены на журнал; разовый перенос старых `log` в журнал в `D1Store.ensure()` |
+| 4.2 магазин v2 | `c309333` | `content/shop.ts` + `server/shop.ts`: витрина искр (3 карточки дня, цены 450/900/1800, 1 покупка в день), 3 набора (−15%), архив за эхо (5 эхо), печать даёт +1 эхо; `shop_purchases`, `player_echo` |
+| 4.3 Stars | `9f815a6` | `server/stars.ts`: `createInvoiceLink` XTR, инвойсы, вебхук `pre_checkout_query`/`successful_payment`, идемпотентность по charge_id, пропуск 28 дней (+40 искр/+1 эхо в день), портреты (1 раз на карточку), косметика, `refundStarPayment`, история; dev-оплата в локальном режиме; `chest-stars` удалён (платный рандом запрещён) |
+| 4.4 баланс | `5fd17ff` | `tests/sim-economy.ts`: 30 дней, активный тратит 30 950 при доходе 30 775 (остаток 425), пропуск = 3.9% дохода активного; 7 проверок; раздел в `balance.md` |
+| 4.5–4.6 экран+сборка | `7d835eb` | `ShopScreen.tsx` (Витрина/Архив/Stars/История), вкладка «Магазин» (6 вкладок в меню), промо в главном вместо «Шкатулки за Stars», анимации покупки/пропуска, CSS; клиент `index-G9g0eFZm.js`, воркер 191.47 KB; smoke: журнал, магазин, Stars dev-оплата, вебхук платежа |
+
+### Ловушки итерации 4
+- В `handleUpdate` вебхук теперь получает `store` (4-й аргумент); платежи Stars: pre_checkout_query → answerPreCheckoutQuery, successful_payment → `handleSuccessfulPayment`. В smoke-шагах с env.BOT_TOKEN возвращать токен ДО запросов с `x-dev-player` (иначе identify требует initData).
+- `D1Store.runChanges` возвращает meta.changes (sqlite-d1 тоже отдаёт meta.changes) — через него идемпотентность: `INSERT OR IGNORE` + проверка изменённых строк.
+- Таблицы Stars: `stars_invoices` (payload `noyume-pay:<id>`), `stars_payments` (PK charge_id), `player_passes`, `pass_days`, `player_cosmetics`, `player_portraits`.
+- `tests/smoke.ts` экономика: покупка карточки дня идёт только если хватает искр (иначе 402) — не завязываться на баланс.
+- В `public/styles.css` большой heredoc обрезался — дописывать CSS частями и проверять `tail`.
+- `content/shop.ts` — источник истины по товарам; старый `SHOP` из `server/content.ts` удалён.
+
+### Проверки итерации 4
+- `bun test`: 79 pass / 0 fail / 1185 expect.
+- `bun tests/smoke.ts`: SMOKE OK (29 шагов).
+- `bun run tests/sim-economy.ts`: OK; `bun run tests/sim-battles.ts`: 6000 боёв ок.
+- Клиент: `public/assets/index-G9g0eFZm.js`; воркер: `worker/index.js` (191.47 KB).
+
+### Следующий шаг
+1. Пользователь смотрит превью (магазин, витрина, архив, Stars в тестовом режиме, история).
+2. Production — только после явного подтверждения (реальные Stars-платежи работают только там, webhook бота на production).
+3. Пуш в origin — после проверки.
