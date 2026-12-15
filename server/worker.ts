@@ -8,6 +8,7 @@ import * as P from "./progression";
 import * as Q from "./quests";
 import * as A from "./achievements";
 import * as M from "./memory-game";
+import * as T from "./trials";
 import { D1Store } from "./d1-store";
 import { checkWebhookSecret, handleUpdate, setupBot, webhookSecret } from "./telegram-worker";
 
@@ -103,6 +104,12 @@ export default {
       }
       if (path === "/api/chapters" && method === "GET") return json(await B.chaptersView(store, player.id));
       if (path === "/api/tower" && method === "GET") return json(await B.towerView(store, player.id));
+      if (path === "/api/trials" && method === "GET") return json(await T.trialsView(store, player.id));
+      if (path === "/api/trials/claim" && method === "POST") {
+        const body = await readJson<{ heroineId?: string; step?: number }>(req);
+        if (!body.heroineId || !body.step) return json({ error: "Нужны heroineId и step" }, 400);
+        return json(await T.claimTrial(store, player.id, body.heroineId, Number(body.step)));
+      }
       if (path === "/api/synergies" && method === "GET") return json(await B.synergiesView(store, player.id));
       if (path === "/api/battle/start" && method === "POST") {
         const body = await readJson<{ stageId?: string; difficulty?: string }>(req);

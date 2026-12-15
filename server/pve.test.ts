@@ -10,6 +10,9 @@ import { ensurePlayer } from "./game-worker";
 import { battleAction, chaptersView, setTeam, startBattleApi, towerView } from "./battle-worker";
 import { getTowerStage, towerEnemySpecs, towerFloors } from "../content/tower";
 import { towerFloorReward } from "../content/balance";
+import { TRIALS, getTrial } from "../content/trials";
+import { claimTrial, trialsView } from "./trials";
+import { HEROINES } from "./content";
 
 describe("контент PvE: главы 2–4", () => {
   test("4 главы по 6 этапов, id этапов уникальны, награды растут с главой", () => {
@@ -135,13 +138,15 @@ async function boostTeam(store: D1Store, playerId: string): Promise<void> {
   const cards = ["raiden-1", "ganyu-1", "dehya-1"];
   for (let i = 0; i < cards.length; i++) {
     await store.run(
-      "INSERT INTO card_progress (instance_id, player_id, card_id, level, xp) VALUES (?1, ?2, ?3, 10, 0)",
+      `INSERT INTO card_progress (instance_id, player_id, card_id, level, xp) VALUES (?1, ?2, ?3, 10, 0)
+       ON CONFLICT(instance_id) DO UPDATE SET level = 10, xp = 0`,
       `inst-${playerId}-${i}`,
       playerId,
       cards[i],
     );
     await store.run(
-      "INSERT INTO card_ranks (player_id, card_id, rank) VALUES (?1, ?2, 5)",
+      `INSERT INTO card_ranks (player_id, card_id, rank) VALUES (?1, ?2, 5)
+       ON CONFLICT(player_id, card_id) DO UPDATE SET rank = 5`,
       playerId,
       cards[i],
     );
@@ -267,5 +272,74 @@ describe("башня испытаний", () => {
     const again = await playWin(store, "p1", "tower-10");
     expect(again.res.rewards).toEqual({ sparks: 0 });
     expect((await sparksOf(store, "p1")) - before).toBe(140);
+  });
+});
+
+describe("испытания персонажей", () => {
+  test("12 ключевых героинь, у каждой 5 шагов с растущей наградой", () => {
+    expect(TRIALS.length).toBe(12);
+    for (const t of TRIALS) {
+      expect(t.steps.length).toBe(5);
+      expect(HEROINES.some((h) => h.id === t.heroineId)).toBe(true);
+      expect(t.steps.map((s) => s.sparks)).toEqual([50, 75, 100, 150, 250]);
+      expect(["Память", "Логика", "Реакция", "Поиск"]).toContain(t.theme);
+    }
+    expect(getTrial("nobody")).toBeUndefined();
+  });
+
+  test("цепочка raiden: победа → шаг 1, без потерь → шаг 2, босс → шаг 3, сложный → шаг 4, башня → шаг 5", async () => {
+    const store = makeStore();
+    await seedPlayer(store);
+    // Шаг 1: любая победа с Райдэн в отряде.
+    await playWin(store, "p1", "ch1-1");
+    let view = await trialsView(store, "p1");
+    let raiden = view.trials.find((t) => t.heroineId === "raiden")!;
+    expect(raiden.steps[0].progress).toBe(1);
+    expect(raiden.steps[0].unlocked).toBe(true);
+    expect(raiden.steps[1].unlocked).toBe(false);
+    // Вторая героиня из того же отряда (ganyu) тоже получила шаг 1.
+    expect(view.trials.find((t) => t.heroineId === "ganyu")!.steps[0].progress).toBe(1);
+
+    // Нельзя забрать шаг 2, пока не закрыт шаг 1.
+    await expect(claimTrial(store, "p1", "raiden", 2)).rejects.toThrow("Сначала закрой предыдущий шаг");
+    const before = await sparksOf(store, "p1");
+    const c1 = await claimTrial(store, "p1", "raiden", 1);
+    expect(c1.sparks).toBe(50);
+    expect((await sparksOf(store, "p1")) - before).toBe(50);
+    await expect(claimTrial(store, "p1", "raiden", 1)).rejects.toThrow("Награда уже забрана");
+    await expect(claimTrial(store, "p1", "nobody", 1)).rejects.toThrow("Испытание не найдено");
+
+    // Шаг 2: победа без потерь (все три героини живы).
+    await playWin(store, "p1", "ch1-1");
+    view = await trialsView(store, "p1");
+    raiden = view.trials.find((t) => t.heroineId === "raiden")!;
+    expect(raiden.steps[1].progress).toBe(1);
+    expect(raiden.steps[1].unlocked).toBe(true);
+    await claimTrial(store, "p1", "raiden", 2);
+
+    // Дальше — прокачанным отрядом.
+    await boostTeam(store, "p1");
+    // Шаг 3: победа над боссом (ch1-6, Гость без лица).
+    const bossWin = await playWin(store, "p1", "ch1-6");
+    expect(bossWin.res.status).toBe("win");
+    await claimTrial(store, "p1", "raiden", 3);
+
+    // Шаг 4: победа на сложном уровне (ch1-1 hard).
+    const hardWin = await playWin(store, "p1", "ch1-1", "hard");
+    expect(hardWin.res.status).toBe("win");
+    await claimTrial(store, "p1", "raiden", 4);
+
+    // Шаг 5: 3 этажа башни с Райдэн.
+    for (const f of [1, 2, 3]) {
+      const w = await playWin(store, "p1", `tower-${f}`);
+      expect(w.res.status).toBe("win");
+    }
+    view = await trialsView(store, "p1");
+    raiden = view.trials.find((t) => t.heroineId === "raiden")!;
+    expect(raiden.steps[4].progress).toBe(3);
+    const c5 = await claimTrial(store, "p1", "raiden", 5);
+    expect(c5.sparks).toBe(250);
+    view = await trialsView(store, "p1");
+    expect(view.trials.find((t) => t.heroineId === "raiden")!.done).toBe(true);
   });
 });

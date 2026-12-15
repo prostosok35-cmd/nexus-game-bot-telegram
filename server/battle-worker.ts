@@ -20,6 +20,7 @@ import { ApiError } from "./game-worker";
 import { addBattleXp, rankOf } from "./progression";
 import { questEvent } from "./quests";
 import { achievementEvent } from "./achievements";
+import { trialEvent } from "./trials";
 
 const MAX_TEAM = 3;
 const FIRST_SEED = 1_000_000;
@@ -212,6 +213,8 @@ export async function startBattleApi(
   const synergy = synergyFor(store, instanceIds, owned);
   const enemySpecs = tower ? towerEnemySpecs(tower) : enemySpecsFor(stage, diff.enemyMul);
   const state = startBattle({ seed, team: heroes, enemies: enemySpecs, synergy });
+  // Снимок состава для XP и испытаний (даже если бой шёл на команде по умолчанию).
+  (state as EngineState & { teamInstanceIds?: string[] }).teamInstanceIds = instanceIds;
   const battleId = `b-${seed.toString(36)}-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 7)}`;
   await store.run(
     `INSERT INTO battle_states (battle_id, player_id, stage_id, state, seq, status, created_at)
@@ -271,13 +274,13 @@ export async function battleAction(
   );
   if (!row || row.player_id !== playerId) throw new ApiError(404, "Бой не найден");
   if (row.status !== "active") throw new ApiError(409, "Бой уже завершён");
-  // Состав, с которым бой начинался (нужен для XP выжившим).
+  const state = JSON.parse(row.state) as EngineState & { teamInstanceIds?: string[] };
+  // Состав, с которым бой начинался: снимок из состояния, для старых боёв — слоты команды.
   const teamRow = await store.get<{ slots: string }>("SELECT slots FROM teams WHERE player_id = ?1", playerId);
-  const battleInstanceIds = ((teamRow ? (JSON.parse(teamRow.slots) as (string | null)[]) : []) as (string | null)[]).filter(
+  const slotIds = ((teamRow ? (JSON.parse(teamRow.slots) as (string | null)[]) : []) as (string | null)[]).filter(
     (s): s is string => !!s,
   );
-
-  const state = JSON.parse(row.state) as EngineState;
+  const battleInstanceIds = state.teamInstanceIds && state.teamInstanceIds.length > 0 ? state.teamInstanceIds : slotIds;
   let events: ReturnType<typeof applyAction>["events"];
   try {
     const r = applyAction(state, action);
@@ -358,6 +361,8 @@ export async function battleAction(
           rewards = { sparks: 0, farmLimit: true };
         }
       }
+    }
+    if (win) {
       // XP выжившим героям команды (задача 2.1).
       const survivors = battleInstanceIds.filter((id, i) => {
         const u = state.units.find((x) => x.uid === `h${i}`);
@@ -366,6 +371,23 @@ export async function battleAction(
       if (survivors.length > 0) await addBattleXp(store, playerId, survivors, stage.chapter);
       await questEvent(store, playerId, "win");
       await achievementEvent(store, playerId, "win");
+      // Испытания персонажей: шаг каждой героини из отряда (задача 3.6).
+      const instRows = await store.all<{ id: string; card_id: string }>(
+        "SELECT id, card_id FROM instances WHERE player_id = ?1",
+        playerId,
+      );
+      const cardById = new Map(instRows.map((r) => [r.id, r.card_id]));
+      const winCardIds = battleInstanceIds.map((id) => cardById.get(id)).filter((c): c is string => !!c);
+      const teamUnits = state.units.filter((u) => u.side === "team");
+      const noLoss = teamUnits.length > 0 && teamUnits.every((u) => u.alive);
+      const isBoss = (tower ? towerEnemySpecs(tower) : enemySpecsFor(stage)).some((e) => e.kind === "boss");
+      await trialEvent(store, playerId, {
+        cardIds: winCardIds,
+        difficulty: diff.id,
+        isBoss,
+        towerFloor: tower ? tower.floor : 0,
+        noLoss,
+      });
       await store.run(
         `INSERT INTO battle_results (battle_id, player_id, stage_id, win, rewards, at)
          VALUES (?1, ?2, ?3, 1, ?4, ?5)
