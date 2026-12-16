@@ -66,7 +66,8 @@ export function TeamScreen() {
   const reload = () => {
     api
       .get<{ cards: AlbumCard[] }>("/api/album")
-      .then((r) => setCards(r.cards.filter((c) => c.owned)))
+      // Сервер отдаёт статус альбома (owned/registered), а не булев owned: берём карточки с копиями.
+      .then((r) => setCards(r.cards.filter((c) => (c.instanceIds?.length ?? 0) > 0)))
       .catch((e) => setMsg(String((e as Error).message ?? e)));
     api
       .get<TeamView>("/api/battle/team")

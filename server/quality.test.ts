@@ -101,6 +101,24 @@ describe("авторские строки героинь (5.1)", () => {
   });
 });
 
+describe("миграция старой базы (найдено на превью)", () => {
+  test("старая таблица album без source получает колонку, выбор карты из шкатулки работает", async () => {
+    const db = new Database(":memory:");
+    db.run("CREATE TABLE album (player_id TEXT NOT NULL, card_id TEXT NOT NULL, first_at INTEGER NOT NULL, PRIMARY KEY (player_id, card_id))");
+    const store = new D1Store(new SqliteD1(db) as unknown as D1Database);
+    const player = await ensurePlayer(store, "p1", { name: "Старый" });
+    const cols = await store.all<{ name: string }>("SELECT name FROM pragma_table_info('album')");
+    expect(cols.some((c) => c.name === "source")).toBe(true);
+    const { openChest, pickFromOffer } = await import("./game-worker");
+    const opened = await openChest(store, player, "spark", "dev");
+    const cardId = opened.offer.cards[0].id;
+    const picked = await pickFromOffer(store, player, opened.offer.id, cardId);
+    expect(picked.instanceId).toBeTruthy();
+    const row = await store.get<{ card_id: string; source: string }>("SELECT card_id, source FROM album WHERE player_id = 'p1' AND card_id = ?1", cardId);
+    expect(row).toMatchObject({ card_id: cardId, source: "chest" });
+  });
+});
+
 describe("серия дневных печатей (5.2)", () => {
   test("первый день, подряд, прощающий день, срыв серии", async () => {
     const store = makeStore();

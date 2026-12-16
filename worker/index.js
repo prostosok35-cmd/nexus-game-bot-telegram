@@ -3620,6 +3620,11 @@ class D1Store {
   ensure() {
     if (!this.ready) {
       this.ready = this.d1.batch(STATEMENTS.map((sql) => this.d1.prepare(sql))).then(async () => {
+        const albumCols = await this.d1.prepare("SELECT name FROM pragma_table_info('album')").bind().all();
+        const albumHasSource = (albumCols.results ?? []).some((c) => c.name === "source");
+        if (!albumHasSource) {
+          await this.d1.prepare("ALTER TABLE album ADD COLUMN source TEXT").bind().run();
+        }
         await this.d1.prepare(`INSERT OR IGNORE INTO cards_meta (id, heroine) SELECT * FROM (VALUES ${CARDS_SQL})`).bind().run();
         await this.d1.prepare(`INSERT OR IGNORE INTO heroines_meta (id, series) SELECT * FROM (VALUES ${HEROINES_SQL})`).bind().run();
         await this.d1.prepare(`INSERT OR IGNORE INTO stage_clears (player_id, stage_id, difficulty, at)

@@ -114,6 +114,16 @@ export class D1Store {
       this.ready = this.d1
         .batch(STATEMENTS.map((sql) => this.d1.prepare(sql)))
         .then(async () => {
+          // Миграция старых баз: колонка source в album появилась позже (итерация 2.4),
+          // а CREATE TABLE IF NOT EXISTS её в уже созданную таблицу не добавит.
+          const albumCols = await this.d1
+            .prepare("SELECT name FROM pragma_table_info('album')")
+            .bind()
+            .all<{ name: string }>();
+          const albumHasSource = (albumCols.results ?? []).some((c) => c.name === "source");
+          if (!albumHasSource) {
+            await this.d1.prepare("ALTER TABLE album ADD COLUMN source TEXT").bind().run();
+          }
           // Справочники для SQL-джойнов (серии в достижениях): заливаются один раз.
           await this.d1
             .prepare(
