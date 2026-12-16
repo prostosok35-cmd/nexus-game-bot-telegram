@@ -158,3 +158,10 @@
 - Звуки: tap, chest, pick, manifest, win, lose, seal, buy, coin, error, hit, crit, heal, ability, debuff, birthday.
 - В бою звук выбирается по событиям хода (`battleSound` в AdventureScreen: crit/hit/heal/debuff/ability), один акцент на шаг.
 - Клиент собран: `public/assets/index-C686akLI.js`. Слушать звук в браузере нужно вживую (я не слышал).
+
+## Музыка (2026-12-16)
+- `tools/vibecode_gen.py` — генерация музыки/картинок через vibecode.moe (ключ в `.env`: `VIBECODE_API_KEY`, файл в git не попадает). Модель `suno-v4.5`, $0.60 за трек.
+- `public/audio/theme.mp3` — трек главного меню «NoYume — Night Album» (инструментал, кото/лоджи/дождь, 3:13, 72→64 kbps stereo, 1.55 МБ; оригинал 4.4 МБ лежит в `Art/music/theme-hq.mp3`). Сжат под лимит загрузки сайта (4.4 МБ не принимался).
+- `battle.mp3` пока нет: ключ упёрся в лимит трат (`key_spend_limit_reached`, HTTP 402) после первой песни. Нужно поднять/снять лимит ключа в панели vibecode.moe и перезапустить генерацию.
+- В `App.tsx`: вкладка «Приключения» переключает музыку на `battle`, остальные — на `theme`. В бою звук `battle` пока не играет, пока файла нет.
+- Для сжатия аудио использован ffmpeg из pip-пакета `imageio-ffmpeg` (не зависимость проекта).

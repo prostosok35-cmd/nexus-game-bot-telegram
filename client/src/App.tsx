@@ -71,24 +71,25 @@ export function App() {
   const [error, setError] = useState<string | null>(null);
   const [about, setAbout] = useState(false);
   const [muted, setMutedState] = useState(isMuted());
+  const [soundReady, setSoundReady] = useState(false);
 
   useEffect(() => {
     initTelegram();
     const onMute = (e: Event) => setMutedState(!!(e as CustomEvent).detail);
     window.addEventListener("noyume:mute", onMute);
     // Музыка стартует после первого касания (браузеры не дают звук до жеста).
-    let started = false;
-    const onFirst = () => {
-      if (started) return;
-      started = true;
-      music("theme");
-    };
+    const onFirst = () => setSoundReady(true);
     window.addEventListener("pointerdown", onFirst, { once: true });
     return () => {
       window.removeEventListener("noyume:mute", onMute);
       window.removeEventListener("pointerdown", onFirst);
     };
   }, []);
+
+  // Меню — спокойная тема, «Приключения» (битвы и походы) — боевая.
+  useEffect(() => {
+    if (soundReady) music(tab === "adventure" ? "battle" : "theme");
+  }, [soundReady, tab]);
 
   const reload = () => {
     api
