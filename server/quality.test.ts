@@ -13,7 +13,7 @@ import { setNotify, notifyEnabled, runEveningNotify } from "./notify";
 import { ledgerView } from "./economy";
 import { battleAction, setTeam, startBattleApi } from "./battle-worker";
 import { createDevInvoice, devPay, starsPaymentsView, starsView } from "./stars";
-import { handleUpdate } from "./telegram-worker";
+import { checkCronSecret, handleUpdate, webhookSecret } from "./telegram-worker";
 
 function makeStore(): D1Store {
   return new D1Store(new SqliteD1(new Database(":memory:")) as unknown as D1Database);
@@ -242,6 +242,40 @@ describe("напоминания бота (5.4)", () => {
     } finally {
       globalThis.fetch = real;
     }
+  });
+
+  test("вечерний проход обходит всех игроков страницами и не теряет их после лимита страницы", async () => {
+    const store = makeStore();
+    const ids = ["201", "202", "203", "204", "205"];
+    for (const id of ids) {
+      await ensurePlayer(store, id, { name: `Игрок ${id}` });
+      await setNotify(store, id, true);
+    }
+    await store.run("UPDATE players SET created_at = created_at - 172800000");
+    const sentTo: string[] = [];
+    const real = globalThis.fetch;
+    globalThis.fetch = (async (_input: any, init?: any) => {
+      sentTo.push(JSON.parse(init.body).chat_id);
+      return new Response(JSON.stringify({ ok: true, result: {} }), { status: 200 });
+    }) as typeof fetch;
+    try {
+      const res = await runEveningNotify(store, "123:tok", "https://game.test", "2026-12-18", 2);
+      expect(res).toEqual({ sent: 5, skipped: 0, failed: 0 });
+      expect(sentTo).toEqual(ids);
+      const again = await runEveningNotify(store, "123:tok", "https://game.test", "2026-12-18", 2);
+      expect(again.sent).toBe(0);
+    } finally {
+      globalThis.fetch = real;
+    }
+  });
+
+  test("секрет таймера: принимает отдельный ключ и webhook-секрет, отклоняет чужой и пустой", () => {
+    const token = "123:tok";
+    expect(checkCronSecret(webhookSecret(token), token, "dedicated-secret")).toBe(true);
+    expect(checkCronSecret("dedicated-secret", token, "dedicated-secret")).toBe(true);
+    expect(checkCronSecret("wrong", token, "dedicated-secret")).toBe(false);
+    expect(checkCronSecret("", token, "dedicated-secret")).toBe(false);
+    expect(checkCronSecret("", token, "")).toBe(false);
   });
 });
 

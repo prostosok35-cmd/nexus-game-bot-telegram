@@ -36,6 +36,8 @@ async function sendMessage(botToken: string, payload: unknown): Promise<boolean>
 }
 
 // Один вечерний проход: кому напомнить и кому уже нельзя (лимит 1 в сутки).
+// Идём по всем включившим напоминания страницами по `limit` (курсор по id),
+// чтобы игроки после первой сотни тоже получали напоминание.
 export async function runEveningNotify(
   store: D1Store,
   botToken: string,
@@ -43,52 +45,66 @@ export async function runEveningNotify(
   day = dayKey(),
   limit = 100,
 ): Promise<{ sent: number; skipped: number; failed: number }> {
-  const rows = await store.all<{ id: string; name: string; last_seal: string | null; current: number | null }>(
-    `SELECT p.id, p.name, p.last_seal, s.current
-     FROM player_notify n
-     JOIN players p ON p.id = n.player_id
-     LEFT JOIN player_streaks s ON s.player_id = p.id
-     WHERE n.enabled = 1 LIMIT ?1`,
-    Math.max(1, Math.min(500, limit)),
-  );
+  const pageSize = Math.max(1, Math.min(500, limit));
   let sent = 0;
   let skipped = 0;
   let failed = 0;
-  for (const p of rows) {
-    if (p.last_seal === day) {
-      skipped++;
-      continue;
-    }
-    // Не спамим новых игроков в первый день жизни.
-    const created = await store.get<{ created_at: number }>("SELECT created_at FROM players WHERE id = ?1", p.id);
-    if (created && Date.now() - created.created_at < DAY_MS && p.last_seal === null) {
-      skipped++;
-      continue;
-    }
-    const claimed = await store.runChanges(
-      "INSERT OR IGNORE INTO notify_log (player_id, day, kind, at) VALUES (?1, ?2, 'evening', ?3)",
-      p.id,
-      day,
-      Date.now(),
+  let cursor = "";
+  for (;;) {
+    const rows = await store.all<{
+      id: string;
+      name: string;
+      last_seal: string | null;
+      current: number | null;
+      created_at: number;
+    }>(
+      `SELECT p.id, p.name, p.last_seal, p.created_at, s.current
+       FROM player_notify n
+       JOIN players p ON p.id = n.player_id
+       LEFT JOIN player_streaks s ON s.player_id = p.id
+       WHERE n.enabled = 1 AND p.id > ?1
+       ORDER BY p.id LIMIT ?2`,
+      cursor,
+      pageSize,
     );
-    if (!claimed) {
-      skipped++;
-      continue;
+    if (rows.length === 0) break;
+    cursor = rows[rows.length - 1].id;
+    for (const p of rows) {
+      if (p.last_seal === day) {
+        skipped++;
+        continue;
+      }
+      // Не спамим новых игроков в первый день жизни.
+      if (p.created_at && Date.now() - p.created_at < DAY_MS && p.last_seal === null) {
+        skipped++;
+        continue;
+      }
+      const claimed = await store.runChanges(
+        "INSERT OR IGNORE INTO notify_log (player_id, day, kind, at) VALUES (?1, ?2, 'evening', ?3)",
+        p.id,
+        day,
+        Date.now(),
+      );
+      if (!claimed) {
+        skipped++;
+        continue;
+      }
+      const streak = p.current && p.current > 0 ? `Серия — ${p.current} ${pluralDays(p.current)}. ` : "";
+      const ok = await sendMessage(botToken, {
+        chat_id: p.id,
+        text:
+          `🌙 <b>Печать ещё не стоит</b>\n\n` +
+          `${streak}Загляни в «Ночной альбом» — дневная печать даст +40 искр и +1 эхо.`,
+        parse_mode: "HTML",
+        reply_markup: { inline_keyboard: [[{ text: "🌙 Открыть игру", web_app: { url: webAppUrl } }]] },
+      });
+      if (ok) sent++;
+      else {
+        failed++;
+        await store.run("DELETE FROM notify_log WHERE player_id = ?1 AND day = ?2 AND kind = 'evening'", p.id, day);
+      }
     }
-    const streak = p.current && p.current > 0 ? `Серия — ${p.current} ${pluralDays(p.current)}. ` : "";
-    const ok = await sendMessage(botToken, {
-      chat_id: p.id,
-      text:
-        `🌙 <b>Печать ещё не стоит</b>\n\n` +
-        `${streak}Загляни в «Ночной альбом» — дневная печать даст +40 искр и +1 эхо.`,
-      parse_mode: "HTML",
-      reply_markup: { inline_keyboard: [[{ text: "🌙 Открыть игру", web_app: { url: webAppUrl } }]] },
-    });
-    if (ok) sent++;
-    else {
-      failed++;
-      await store.run("DELETE FROM notify_log WHERE player_id = ?1 AND day = ?2 AND kind = 'evening'", p.id, day);
-    }
+    if (rows.length < pageSize) break;
   }
   return { sent, skipped, failed };
 }

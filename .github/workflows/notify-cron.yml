@@ -1,0 +1,43 @@
+name: Evening reminders
+
+# Каждый день в 20:00 по Москве (17:00 UTC) будит напоминания бота.
+# Секрет NOYUME_CRON_SECRET лежит в Settings → Secrets and variables → Actions.
+on:
+  schedule:
+    - cron: "0 17 * * *"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: noyume-notify-cron
+  cancel-in-progress: false
+
+jobs:
+  notify:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Run evening reminders
+        env:
+          CRON_SECRET: ${{ secrets.NOYUME_CRON_SECRET }}
+          GAME_URL: https://noyume-night-album-i0y96p.freebuff.site
+        run: |
+          set -euo pipefail
+          if [ -z "${CRON_SECRET}" ]; then
+            echo "::error::NOYUME_CRON_SECRET is empty. Add it in repository Settings → Secrets → Actions."
+            exit 1
+          fi
+          body_file="$(mktemp)"
+          code="$(curl -sS -o "${body_file}" -w '%{http_code}' \
+            -X POST "${GAME_URL}/api/notify/run" \
+            -H "x-noyume-cron: ${CRON_SECRET}" \
+            -H "content-type: application/json" \
+            -d '{}')"
+          echo "HTTP ${code}"
+          cat "${body_file}"; echo
+          if [ "${code}" != "200" ]; then
+            echo "::error::Reminder run failed with HTTP ${code}"
+            exit 1
+          fi

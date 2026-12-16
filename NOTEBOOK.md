@@ -137,7 +137,7 @@
 - [ ] Дни рождения: сверить даты (сейчас выдуманы для игры) или оставить как есть.
 
 ### Механики и рост
-- [ ] Cron для вечерних напоминаний: вызвать `POST /api/notify/run` с заголовком `x-noyume-cron` = HMAC токена бота, если платформа не умеет `scheduled`.
+- [ ] Cron для вечерних напоминаний: GitHub Actions `.github/workflows/notify-cron.yml` (ежедневно 20:00 МСК) → `POST /api/notify/run` с заголовком `x-noyume-cron: NOTIFY_CRON_SECRET`. Секрет добавлен в Sites (prod + preview) и в GitHub Actions (`NOYUME_CRON_SECRET`). Ждёт production-деплой и пуш в `main`.
 - [ ] Лидерборды (башня, искры за неделю, испытания) — по когортам.
 - [ ] Недельный ивент + архив историй.
 - [ ] Рефералы/Affiliate Telegram.
@@ -170,3 +170,11 @@
 - Лимит загрузки сайта — около 10 МБ на весь сайт: с двумя треками public стал 11,57 МБ и деплой отклонялся.
 - Удалены 8 старых бандлов из `public/assets` (остался только текущий `index-WzrZWWNS.js`) и 10 неиспользуемых артов (`sucrose-1`, `iris-1`, `raiden-1`, `fischl-1`, `yume-1`, `arle-1`, `yuki-1..4`). `backdrop.jpg` используется в `styles.css` — оставлен.
 - После чистки public = 8,78 МБ, превью задеплоилось. В `public/audio`: `theme.mp3` (1,55 МБ) и `battle.mp3` (1,47 МБ).
+
+
+## Таймер напоминаний (2026-12-16)
+- Платформа Freebuff Sites не умеет cron-триггеры (`scheduled` не вызывается), поэтому таймер — GitHub Actions в репозитории: `.github/workflows/notify-cron.yml`, ежедневно `0 17 * * *` UTC = 20:00 МСК, плюс ручной запуск `workflow_dispatch`.
+- Авторизация: новый отдельный секрет `NOTIFY_CRON_SECRET` в заголовке `x-noyume-cron` (query `?secret=` убран). Старый webhook-секрет тоже принимается. Секрет создан и положен в Sites secrets production и preview, а также в GitHub Actions secret `NOYUME_CRON_SECRET`.
+- `server/notify.ts`: `runEveningNotify` теперь идёт по всем игрокам страницами с курсором по `id` (раньше `LIMIT 100` навсегда отсекал всех после первых 100), `created_at` берётся из общего запроса.
+- Тесты: `bun test` 93 pass / 0 fail (добавлены пагинация напоминаний и проверка секрета таймера). Воркер пересобран (`worker/index.js`), превью задеплоено: `POST /api/notify/run` отвечает `{"error":"Бот не настроен"}` (400) — маршрут жив, но на превью нет токена бота.
+- Чтобы таймер заработал: (1) production-деплой с новым воркером (на production сейчас старая версия без этого маршрута), (2) `git push origin main`, чтобы workflow появился на GitHub. Оба шага ждут явного «да» пользователя.

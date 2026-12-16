@@ -1011,44 +1011,53 @@ async function sendMessage(botToken, payload) {
   }
 }
 async function runEveningNotify(store, botToken, webAppUrl, day = dayKey(), limit = 100) {
-  const rows = await store.all(`SELECT p.id, p.name, p.last_seal, s.current
-     FROM player_notify n
-     JOIN players p ON p.id = n.player_id
-     LEFT JOIN player_streaks s ON s.player_id = p.id
-     WHERE n.enabled = 1 LIMIT ?1`, Math.max(1, Math.min(500, limit)));
+  const pageSize = Math.max(1, Math.min(500, limit));
   let sent = 0;
   let skipped = 0;
   let failed = 0;
-  for (const p of rows) {
-    if (p.last_seal === day) {
-      skipped++;
-      continue;
-    }
-    const created = await store.get("SELECT created_at FROM players WHERE id = ?1", p.id);
-    if (created && Date.now() - created.created_at < DAY_MS && p.last_seal === null) {
-      skipped++;
-      continue;
-    }
-    const claimed = await store.runChanges("INSERT OR IGNORE INTO notify_log (player_id, day, kind, at) VALUES (?1, ?2, 'evening', ?3)", p.id, day, Date.now());
-    if (!claimed) {
-      skipped++;
-      continue;
-    }
-    const streak = p.current && p.current > 0 ? `\u0421\u0435\u0440\u0438\u044F \u2014 ${p.current} ${pluralDays(p.current)}. ` : "";
-    const ok = await sendMessage(botToken, {
-      chat_id: p.id,
-      text: `\uD83C\uDF19 <b>\u041F\u0435\u0447\u0430\u0442\u044C \u0435\u0449\u0451 \u043D\u0435 \u0441\u0442\u043E\u0438\u0442</b>
+  let cursor = "";
+  for (;; ) {
+    const rows = await store.all(`SELECT p.id, p.name, p.last_seal, p.created_at, s.current
+       FROM player_notify n
+       JOIN players p ON p.id = n.player_id
+       LEFT JOIN player_streaks s ON s.player_id = p.id
+       WHERE n.enabled = 1 AND p.id > ?1
+       ORDER BY p.id LIMIT ?2`, cursor, pageSize);
+    if (rows.length === 0)
+      break;
+    cursor = rows[rows.length - 1].id;
+    for (const p of rows) {
+      if (p.last_seal === day) {
+        skipped++;
+        continue;
+      }
+      if (p.created_at && Date.now() - p.created_at < DAY_MS && p.last_seal === null) {
+        skipped++;
+        continue;
+      }
+      const claimed = await store.runChanges("INSERT OR IGNORE INTO notify_log (player_id, day, kind, at) VALUES (?1, ?2, 'evening', ?3)", p.id, day, Date.now());
+      if (!claimed) {
+        skipped++;
+        continue;
+      }
+      const streak = p.current && p.current > 0 ? `\u0421\u0435\u0440\u0438\u044F \u2014 ${p.current} ${pluralDays(p.current)}. ` : "";
+      const ok = await sendMessage(botToken, {
+        chat_id: p.id,
+        text: `\uD83C\uDF19 <b>\u041F\u0435\u0447\u0430\u0442\u044C \u0435\u0449\u0451 \u043D\u0435 \u0441\u0442\u043E\u0438\u0442</b>
 
 ` + `${streak}\u0417\u0430\u0433\u043B\u044F\u043D\u0438 \u0432 \xAB\u041D\u043E\u0447\u043D\u043E\u0439 \u0430\u043B\u044C\u0431\u043E\u043C\xBB \u2014 \u0434\u043D\u0435\u0432\u043D\u0430\u044F \u043F\u0435\u0447\u0430\u0442\u044C \u0434\u0430\u0441\u0442 +40 \u0438\u0441\u043A\u0440 \u0438 +1 \u044D\u0445\u043E.`,
-      parse_mode: "HTML",
-      reply_markup: { inline_keyboard: [[{ text: "\uD83C\uDF19 \u041E\u0442\u043A\u0440\u044B\u0442\u044C \u0438\u0433\u0440\u0443", web_app: { url: webAppUrl } }]] }
-    });
-    if (ok)
-      sent++;
-    else {
-      failed++;
-      await store.run("DELETE FROM notify_log WHERE player_id = ?1 AND day = ?2 AND kind = 'evening'", p.id, day);
+        parse_mode: "HTML",
+        reply_markup: { inline_keyboard: [[{ text: "\uD83C\uDF19 \u041E\u0442\u043A\u0440\u044B\u0442\u044C \u0438\u0433\u0440\u0443", web_app: { url: webAppUrl } }]] }
+      });
+      if (ok)
+        sent++;
+      else {
+        failed++;
+        await store.run("DELETE FROM notify_log WHERE player_id = ?1 AND day = ?2 AND kind = 'evening'", p.id, day);
+      }
     }
+    if (rows.length < pageSize)
+      break;
   }
   return { sent, skipped, failed };
 }
@@ -3789,6 +3798,14 @@ async function handleUpdate(botToken, update, webAppUrl, store) {
     await callApi(botToken, "sendMessage", { chat_id: chatId, text: SUPPORT_ACK });
   }
 }
+function checkCronSecret(got, botToken, dedicated = "") {
+  if (!got)
+    return false;
+  const want = webhookSecret(botToken);
+  if (got.length === want.length && safeEqual2(got, want))
+    return true;
+  return !!dedicated && got.length === dedicated.length && safeEqual2(got, dedicated);
+}
 function checkWebhookSecret(req, botToken) {
   const got = req.headers.get("x-telegram-bot-api-secret-token") ?? "";
   const want = webhookSecret(botToken);
@@ -3895,8 +3912,8 @@ var worker_default = {
       if (path === "/api/notify/run" && method === "POST") {
         if (!botToken)
           return json({ error: "\u0411\u043E\u0442 \u043D\u0435 \u043D\u0430\u0441\u0442\u0440\u043E\u0435\u043D" }, 400);
-        const secret = req.headers.get("x-noyume-cron") ?? url.searchParams.get("secret") ?? "";
-        if (secret !== webhookSecret(botToken))
+        const got = req.headers.get("x-noyume-cron") ?? "";
+        if (!checkCronSecret(got, botToken, env.NOTIFY_CRON_SECRET ?? ""))
           return json({ error: "\u041F\u043B\u043E\u0445\u043E\u0439 \u0441\u0435\u043A\u0440\u0435\u0442" }, 401);
         return json(await runEveningNotify(store, botToken, url.origin));
       }

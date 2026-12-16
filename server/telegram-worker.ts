@@ -176,6 +176,14 @@ export async function handleUpdate(botToken: string, update: TgUpdate, webAppUrl
   }
 }
 
+/** Секрет для внешнего таймера (GitHub Actions): отдельный ключ, не равный webhook-секрету. */
+export function checkCronSecret(got: string, botToken: string, dedicated = ""): boolean {
+  if (!got) return false;
+  const want = webhookSecret(botToken);
+  if (got.length === want.length && safeEqual(got, want)) return true;
+  return !!dedicated && got.length === dedicated.length && safeEqual(got, dedicated);
+}
+
 /** Проверка секретного заголовка webhook. */
 export function checkWebhookSecret(req: Request, botToken: string): boolean {
   const got = req.headers.get("x-telegram-bot-api-secret-token") ?? "";

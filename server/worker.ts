@@ -13,7 +13,7 @@ import * as SH from "./shop";
 import * as ST from "./stars";
 import * as E from "./economy";
 import { D1Store } from "./d1-store";
-import { checkWebhookSecret, handleUpdate, setupBot, webhookSecret } from "./telegram-worker";
+import { checkCronSecret, checkWebhookSecret, handleUpdate, setupBot, webhookSecret } from "./telegram-worker";
 import * as NT from "./notify";
 import * as V from "./voices";
 
@@ -23,6 +23,7 @@ export interface Env {
   BOT_TOKEN?: string;
   BOT_TOKEN_TELEGRAM?: string;
   TELEGRAM_BOT_TOKEN?: string;
+  NOTIFY_CRON_SECRET?: string;
 }
 
 const json = (data: unknown, status = 200) =>
@@ -100,11 +101,11 @@ export default {
         return json(night);
       }
 
-      // Вечерние напоминания: запускает таймер платформы (или внешний cron) с секретом.
+      // Вечерние напоминания: запускает внешний таймер (GitHub Actions) с секретом в заголовке.
       if (path === "/api/notify/run" && method === "POST") {
         if (!botToken) return json({ error: "Бот не настроен" }, 400);
-        const secret = req.headers.get("x-noyume-cron") ?? url.searchParams.get("secret") ?? "";
-        if (secret !== webhookSecret(botToken)) return json({ error: "Плохой секрет" }, 401);
+        const got = req.headers.get("x-noyume-cron") ?? "";
+        if (!checkCronSecret(got, botToken, env.NOTIFY_CRON_SECRET ?? "")) return json({ error: "Плохой секрет" }, 401);
         return json(await NT.runEveningNotify(store, botToken, url.origin));
       }
 
