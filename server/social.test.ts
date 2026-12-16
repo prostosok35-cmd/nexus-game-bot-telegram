@@ -106,6 +106,10 @@ describe("бонд-чаты (6.1)", () => {
     await ownCard(store, "battle-bond", "dehya-1");
     await setTeam(store, "battle-bond", ["battle-bond-raiden-1", "battle-bond-ganyu-1", "battle-bond-dehya-1"]);
     const started = await startBattleApi(store, "battle-bond", "ch1-1", "normal");
+    // Боевой экран получает арт героини и её карточку прямо из спецификации юнита.
+    expect(started.state.specs.h0.art).toContain("/art/");
+    expect(started.state.specs.h0.heroineId).toBe("raiden");
+    expect(started.state.specs.h0.cardId).toBe("raiden-1");
     let s = started.state;
     for (let step = 0; step < 500; step++) {
       const actor = s.units.find((u) => u.uid === s.order[s.cursor])!;

@@ -3499,6 +3499,9 @@ async function heroSpec(store, playerId, instanceId, cardId, i) {
     name: card?.name ?? def.id,
     side: "team",
     kind: "hero",
+    art: card?.art,
+    cardId,
+    heroineId: card?.heroine,
     stats: statsWithProgress(def.stats, prog, rank),
     basic: { id: `${def.id}-basic`, name: "\u0411\u0430\u0437\u043E\u0432\u0430\u044F \u0430\u0442\u0430\u043A\u0430", kind: "damage", power: 1, cost: 0 },
     active: { ...def.active, cost: 50 }

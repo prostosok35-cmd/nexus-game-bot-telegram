@@ -5,6 +5,7 @@ import { api } from "../api";
 import { addToHomeScreenOnce, shareText } from "../tg";
 import { sfx } from "../sound";
 import { haptic, toast } from "./HomeScreen";
+import { enemyArt, enemyFilter, sceneForBattle, stageLabel } from "../battle-scenes";
 
 type DifficultyId = "normal" | "hard" | "expert" | "master";
 
@@ -111,7 +112,22 @@ interface SkillInfo {
 interface EngineState {
   turn: number;
   units: UnitState[];
-  specs: Record<string, { uid: string; name: string; side: "team" | "enemy"; kind: string; basic: SkillInfo; active: SkillInfo; active2?: SkillInfo; active3?: SkillInfo }>;
+  specs: Record<
+    string,
+    {
+      uid: string;
+      name: string;
+      side: "team" | "enemy";
+      kind: string;
+      art?: string;
+      cardId?: string;
+      heroineId?: string;
+      basic: SkillInfo;
+      active: SkillInfo;
+      active2?: SkillInfo;
+      active3?: SkillInfo;
+    }
+  >;
   order: string[];
   cursor: number;
   status: "active" | "win" | "lose";
@@ -142,6 +158,9 @@ interface BattleEvent {
   t?: string;
   crit?: boolean;
   text: string;
+  uid?: string;
+  target?: string;
+  amount?: number;
 }
 
 interface BattleStepResult extends BattleView {
@@ -160,6 +179,18 @@ function battleSound(events: BattleEvent[]) {
   else if (kinds.has("stun") || kinds.has("charm") || kinds.has("phase") || kinds.has("death")) sfx("debuff");
   else if (kinds.has("shield") || kinds.has("buff") || kinds.has("taunt")) sfx("ability");
 }
+
+const SKILL_KIND_RU: Record<string, string> = {
+  damage: "урон по цели",
+  damageAll: "урон по всем врагам",
+  heal: "лечит союзницу",
+  healAll: "лечит весь отряд",
+  shield: "щит союзнице",
+  buff: "усиление союзнице",
+  taunt: "вызывает огонь на себя",
+  stun: "оглушает врага",
+  charm: "подчиняет врага",
+};
 
 const KIND_RU: Record<string, string> = {
   hero: "Героиня",
@@ -213,6 +244,10 @@ export function AdventureScreen() {
   const [msg, setMsg] = useState<string | null>(null);
   const [rewards, setRewards] = useState<BattleRewards | null>(null);
   const [voice, setVoice] = useState<VoiceLine | null>(null);
+  const [floats, setFloats] = useState<Array<{ id: number; uid: string; text: string; kind: string }>>([]);
+  const [shake, setShake] = useState(false);
+  const floatIdRef = useRef(0);
+  const shakeTimerRef = useRef<number | null>(null);
   const busyRef = useRef(false);
 
   const loadChapters = useCallback(() => {
@@ -247,6 +282,43 @@ export function AdventureScreen() {
     setLog((prev) => [...events.map((e) => e.text).reverse(), ...prev].slice(0, 8));
   };
 
+  // Всплывающие числа урона/лечения над карточкой юнита + короткий толчок арены.
+  const showFloats = (events: BattleEvent[]) => {
+    const next: Array<{ uid: string; text: string; kind: string }> = [];
+    let damage = false;
+    for (const e of events) {
+      const amount = e.amount ?? 0;
+      if (amount <= 0) continue;
+      const uid = e.target ?? e.uid;
+      if (!uid) continue;
+      if (e.t === "damage") {
+        next.push({ uid, text: `-${amount}${e.crit ? "!" : ""}`, kind: e.crit ? "crit" : "dmg" });
+        damage = true;
+      } else if (e.t === "heal") {
+        next.push({ uid, text: `+${amount}`, kind: "heal" });
+      } else if (e.t === "shield") {
+        next.push({ uid, text: `◈${amount}`, kind: "shield" });
+      }
+    }
+    if (next.length === 0) return;
+    const base = floatIdRef.current;
+    floatIdRef.current += next.length;
+    const withIds = next.map((f, i) => ({ ...f, id: base + i + 1 }));
+    setFloats((prev) => [...prev.slice(-10), ...withIds]);
+    const ids = new Set(withIds.map((f) => f.id));
+    window.setTimeout(() => setFloats((prev) => prev.filter((f) => !ids.has(f.id))), 1050);
+    if (damage) {
+      setShake(true);
+      if (shakeTimerRef.current) window.clearTimeout(shakeTimerRef.current);
+      shakeTimerRef.current = window.setTimeout(() => setShake(false), 280);
+    }
+  };
+
+  const applyEvents = (events: BattleEvent[]) => {
+    pushLog(events);
+    showFloats(events);
+  };
+
   const step = useCallback(async (view: BattleView, action: StepAction) => {
     if (busyRef.current) return;
     busyRef.current = true;
@@ -259,7 +331,7 @@ export function AdventureScreen() {
         action,
       });
       setBattle({ battleId: r.battleId, stageId: r.stageId, status: r.status, state: r.state });
-      pushLog(r.events);
+      applyEvents(r.events);
       if (r.rewards) setRewards(r.rewards);
       if (r.status === "active") battleSound(r.events);
       while (r.status === "active" && actorOf(r.state)?.side === "enemy") {
@@ -268,7 +340,7 @@ export function AdventureScreen() {
           action: { type: "basic", unitIdx: r.state.cursor, targetIdx: r.state.cursor },
         });
         setBattle({ battleId: r.battleId, stageId: r.stageId, status: r.status, state: r.state });
-        pushLog(r.events);
+        applyEvents(r.events);
         if (r.rewards) setRewards(r.rewards);
         if (r.status === "active") battleSound(r.events);
       }
@@ -294,6 +366,8 @@ export function AdventureScreen() {
     setVoice(null);
     setLog([]);
     setPending(null);
+    setFloats([]);
+    setShake(false);
     try {
       const r = await api.post<{ battleId: string; stageId: string; state: EngineState }>("/api/battle/start", {
         stageId,
@@ -321,7 +395,9 @@ export function AdventureScreen() {
 
   const onUnitClick = (u: UnitState) => {
     if (!battle || !pending || busy || !u.alive || u.side !== pending.targetSide) return;
-    void step(battle, { type: pending.type, unitIdx: battle.state.cursor, targetIdx: battle.state.order.indexOf(u.uid) });
+    const action = { type: pending.type, unitIdx: battle.state.cursor, targetIdx: battle.state.order.indexOf(u.uid) };
+    setPending(null);
+    void step(battle, action);
   };
 
   const claimStep = async (heroineId: string, stepNo: number) => {
@@ -350,39 +426,69 @@ export function AdventureScreen() {
     const ended = state.status !== "active";
     const targeting = pending !== null && !busy;
 
+    const scene = sceneForBattle(battle.stageId, battle.battleId);
+    const orderUnits = state.order
+      .map((uid) => state.units.find((u) => u.uid === uid))
+      .filter((u): u is UnitState => !!u);
+    const unitArt = (u: UnitState) =>
+      u.side === "team" ? state.specs[u.uid]?.art || "/art/backdrop.jpg" : enemyArt(u.uid);
+
     const unitCard = (u: UnitState) => {
       const isTarget = targeting && u.alive && u.side === pending!.targetSide;
       const hpPct = Math.max(0, Math.round((u.hp / u.maxHp) * 100));
+      const acting = actor?.uid === u.uid;
+      const myFloats = floats.filter((f) => f.uid === u.uid);
       return (
         <button
           key={u.uid}
           className={
-            "unit" +
-            (u.alive ? "" : " dead") +
-            (isTarget ? " clickable" : "") +
-            (actor?.uid === u.uid ? " acting" : "")
+            `au ${u.side} ${u.kind}` +
+            (u.alive ? "" : " is-dead") +
+            (isTarget ? " is-target" : "") +
+            (acting ? " is-acting" : "")
           }
           onClick={() => onUnitClick(u)}
           disabled={!isTarget}
+          aria-label={`${u.name}, ${u.hp} из ${u.maxHp}`}
         >
-          <span className="unit-top">
-            <span className="unit-name">{u.name}</span>
-            <span className="unit-badge">{KIND_RU[u.kind] ?? u.kind}</span>
+          <span className="au-art">
+            <img
+              src={unitArt(u)}
+              alt={u.name}
+              style={u.side === "enemy" ? { filter: enemyFilter(u.uid) } : undefined}
+            />
+            {acting && <span className="au-turn-glow" aria-hidden="true" />}
+            {myFloats.map((f) => (
+              <span key={f.id} className={`au-float is-${f.kind}`}>
+                {f.text}
+              </span>
+            ))}
           </span>
-          <span className="hp-bar">
-            <i style={{ width: `${hpPct}%` }} />
-          </span>
-          <span className="unit-nums">
-            {u.hp}/{u.maxHp}
-            {u.shield > 0 ? ` +🛡${u.shield}` : ""}
-          </span>
-          <span className="unit-buffs">
-            {u.side === "team" ? `⚡${u.energy}` : ""}
-            {u.tauntTurns > 0 ? " 😠" : ""}
-            {u.atkBuffTurns > 0 ? " 💪" : ""}
-            {(u.stunTurns ?? 0) > 0 || (u.charmTurns ?? 0) > 0 ? " 💫" : ""}
-            {u.phase === 2 ? " 🔥фаза 2" : ""}
-            {u.phase === 3 ? " ☠️фаза 3" : ""}
+          <span className="au-plate">
+            <span className="au-name">{u.name}</span>
+            <span className="hp-bar">
+              <i style={{ width: `${hpPct}%` }} />
+            </span>
+            <span className="au-nums">
+              <span>
+                {u.hp}/{u.maxHp}
+              </span>
+              {u.shield > 0 && <span className="au-shield">◈{u.shield}</span>}
+            </span>
+            {u.side === "team" ? (
+              <span className="au-energy-bar" title={`Энергия ${u.energy}/100`}>
+                <i style={{ width: `${Math.max(0, Math.min(100, u.energy))}%` }} />
+              </span>
+            ) : (
+              <span className="au-kind">{KIND_RU[u.kind] ?? u.kind}</span>
+            )}
+            <span className="au-tags">
+              {u.tauntTurns > 0 && <span title="Провокация">😠</span>}
+              {u.atkBuffTurns > 0 && <span title="Усиление атаки">💪</span>}
+              {((u.stunTurns ?? 0) > 0 || (u.charmTurns ?? 0) > 0) && <span title="Контроль">💫</span>}
+              {u.phase === 2 && <span className="au-phase">фаза 2</span>}
+              {u.phase === 3 && <span className="au-phase">фаза 3</span>}
+            </span>
           </span>
         </button>
       );
@@ -395,30 +501,77 @@ export function AdventureScreen() {
         : "enemy";
 
     return (
-      <section className="screen">
-        <h2 className="screen-title">Бой</h2>
-        <div className="battle-turn">Ход {state.turn} · {ended ? "" : `ходит: ${actor?.name ?? "…"}`}</div>
-        <div className="battle-row">{enemies.map(unitCard)}</div>
-        <div className="battle-row">{team.map(unitCard)}</div>
+      <section className="screen battle-screen">
+        <div
+          className={`arena weather-${scene.weather} ${
+            state.status === "win" ? "is-win" : state.status === "lose" ? "is-lose" : ""
+          } ${shake ? "is-shake" : ""}`}
+          style={{ backgroundImage: `url(${scene.bg})` }}
+        >
+          <div className="arena-shade" />
+          {scene.weather !== "none" && <div className={`arena-weather w-${scene.weather}`} aria-hidden="true" />}
+          <div className="arena-top">
+            <span className="arena-loc">
+              <b>{scene.name}</b>
+              <i>{stageLabel(battle.stageId)}</i>
+            </span>
+            <span className="arena-turn">Ход {state.turn}</span>
+          </div>
+          <div className="arena-order" aria-label="Очередь хода">
+            {orderUnits.map((u) => (
+              <span
+                key={u.uid}
+                className={`ao ${u.side} ${actor?.uid === u.uid ? "is-now" : ""} ${u.alive ? "" : "is-dead"}`}
+              >
+                <img
+                  src={unitArt(u)}
+                  alt=""
+                  style={u.side === "enemy" ? { filter: enemyFilter(u.uid) } : undefined}
+                />
+              </span>
+            ))}
+          </div>
+          <div className="arena-side arena-enemies">{enemies.map(unitCard)}</div>
+          <div className="arena-side arena-team">{team.map(unitCard)}</div>
+          <div className="arena-intro" key={battle.battleId}>
+            <b>{scene.name}</b>
+            <span>{stageLabel(battle.stageId)}</span>
+          </div>
+        </div>
 
         {!ended && (
-          <div className="battle-actions">
+          <div className="battle-dock">
             {pending ? (
-              <div className="note">
-                Выбери цель: {pending.targetSide === "enemy" ? "врага" : "союзницу"}
-                <button className="card-btn" onClick={() => setPending(null)} disabled={busy}>
+              <div className="dock-target">
+                <span>
+                  Выбери цель: <b>{pending.targetSide === "enemy" ? "врага" : "союзницу"}</b>
+                </span>
+                <button className="btn btn-ghost btn-sm" onClick={() => setPending(null)} disabled={busy}>
                   Отмена
                 </button>
               </div>
-            ) : (
-              actor?.side === "team" &&
-              skill && (
-                <>
-                  <button className="card-btn" disabled={busy} onClick={() => setPending({ type: "basic", targetSide: "enemy" })}>
-                    Базовая атака
+            ) : actor?.side === "team" && skill ? (
+              <>
+                <div className="dock-actor">
+                  {state.specs[actor.uid]?.art && <img src={state.specs[actor.uid].art} alt="" />}
+                  <div className="dock-info">
+                    <b>{actor.name}</b>
+                    <span>
+                      ⚡ {actor.energy}/100 · {skill.name}
+                    </span>
+                  </div>
+                </div>
+                <div className="dock-actions">
+                  <button
+                    className="dock-btn"
+                    disabled={busy}
+                    onClick={() => setPending({ type: "basic", targetSide: "enemy" })}
+                  >
+                    <b>Атака</b>
+                    <i>обычный удар</i>
                   </button>
                   <button
-                    className="card-btn"
+                    className="dock-btn is-skill"
                     disabled={busy || actor.energy < skill.cost}
                     onClick={() => {
                       if (isMass) {
@@ -429,26 +582,36 @@ export function AdventureScreen() {
                       }
                     }}
                   >
-                    {skill.name} (⚡{skill.cost})
+                    <b>{skill.name}</b>
+                    <i>
+                      ⚡{skill.cost} · {SKILL_KIND_RU[skill.kind] ?? "приём"}
+                    </i>
                   </button>
-                </>
-              )
+                </div>
+              </>
+            ) : (
+              <div className="dock-wait">
+                <span className="dock-wait-dot" />
+                Ходит {actor?.name ?? "…"}…
+              </div>
             )}
           </div>
         )}
 
         {log.length > 0 && (
-          <div className="battle-log">
-            {log.map((line, i) => (
-              <div key={i}>{line}</div>
+          <div className="battle-log arena-log">
+            {log.slice(0, 3).map((line, i) => (
+              <div key={i} className={i === 0 ? "is-last" : ""}>
+                {line}
+              </div>
             ))}
           </div>
         )}
         {msg && <div className="note error">{msg}</div>}
 
         {ended && (
-          <div className="battle-end">
-            {state.status === "win" ? "Победа!" : "Поражение…"}
+          <div className={`battle-end arena-result ${state.status === "win" ? "is-win" : "is-lose"}`}>
+            <div className="result-title">{state.status === "win" ? "Победа!" : "Поражение…"}</div>
             {voice && (
               <blockquote className="voice-line">
                 «{voice.line}»<cite>— {voice.name}</cite>

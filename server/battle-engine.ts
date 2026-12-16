@@ -27,6 +27,10 @@ export interface UnitSpec {
   name: string;
   side: "team" | "enemy";
   kind: "hero" | "normal" | "guard" | "support" | "elite" | "boss";
+  // Для боевого экрана: арт героини и её карточка (у врагов арт берётся по uid на клиенте).
+  art?: string;
+  cardId?: string;
+  heroineId?: string;
   stats: Stats;
   basic: SkillDef;
   active: SkillDef;
