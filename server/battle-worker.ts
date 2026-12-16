@@ -21,6 +21,7 @@ import { addBattleXp, rankOf } from "./progression";
 import { questEvent } from "./quests";
 import { achievementEvent } from "./achievements";
 import { trialEvent } from "./trials";
+import { bondEvent } from "./bonds";
 import { battleVoiceLine } from "./voices";
 
 const MAX_TEAM = 3;
@@ -379,6 +380,8 @@ export async function battleAction(
       );
       const cardById = new Map(instRows.map((r) => [r.id, r.card_id]));
       const winCardIds = battleInstanceIds.map((id) => cardById.get(id)).filter((c): c is string => !!c);
+      // Бонд-чаты: победа с героиней в отряде приближает её следующую главу.
+      await bondEvent(store, playerId, winCardIds);
       const teamUnits = state.units.filter((u) => u.side === "team");
       const noLoss = teamUnits.length > 0 && teamUnits.every((u) => u.alive);
       const isBoss = (tower ? towerEnemySpecs(tower) : enemySpecsFor(stage)).some((e) => e.kind === "boss");

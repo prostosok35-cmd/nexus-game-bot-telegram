@@ -16,6 +16,10 @@ import { D1Store } from "./d1-store";
 import { checkCronSecret, checkWebhookSecret, handleUpdate, setupBot, webhookSecret } from "./telegram-worker";
 import * as NT from "./notify";
 import * as V from "./voices";
+import * as BD from "./bonds";
+import * as PR from "./profile";
+import * as LB from "./leaderboards";
+import * as EV from "./events";
 
 export interface Env {
   DB: D1Database;
@@ -101,6 +105,19 @@ export default {
         return json(night);
       }
 
+      // Публичный профиль (витрина и main) — для шеринга, без входа и без личных балансов.
+      if (path.startsWith("/api/profile/") && method === "GET") {
+        let id = path.slice("/api/profile/".length);
+        try {
+          id = decodeURIComponent(id);
+        } catch {
+          return json({ error: "Плохой id" }, 400);
+        }
+        const profile = await PR.publicProfile(store, id);
+        if (!profile) return json({ error: "Профиль не найден" }, 404);
+        return json(profile);
+      }
+
       // Вечерние напоминания: запускает внешний таймер (GitHub Actions) с секретом в заголовке.
       if (path === "/api/notify/run" && method === "POST") {
         if (!botToken) return json({ error: "Бот не настроен" }, 400);
@@ -117,6 +134,24 @@ export default {
       });
 
       if (path === "/api/state" && method === "GET") return json(await G.stateView(store, player, authMode));
+      if (path === "/api/profile" && method === "GET") return json(await PR.profileView(store, player.id));
+      if (path === "/api/profile" && method === "POST") {
+        const body = await readJson<{ mainCardId?: string | null; showcase?: string[] }>(req);
+        return json(await PR.saveProfile(store, player.id, { mainCardId: body.mainCardId ?? null, showcase: body.showcase ?? [] }));
+      }
+      if (path === "/api/bonds" && method === "GET") return json(await BD.bondsView(store, player.id));
+      if (path === "/api/bonds/open" && method === "POST") {
+        const body = await readJson<{ heroineId?: string; chapter?: number }>(req);
+        if (!body.heroineId) return json({ error: "Нужен heroineId" }, 400);
+        return json(await BD.openBond(store, player.id, body.heroineId, Number(body.chapter ?? 1)));
+      }
+      if (path === "/api/leaderboards" && method === "GET") return json(await LB.leaderboardsView(store, player.id));
+      if (path === "/api/events" && method === "GET") return json(await EV.eventsView(store, player.id));
+      if (path === "/api/events/claim" && method === "POST") {
+        const body = await readJson<{ goalId?: string }>(req);
+        if (!body.goalId) return json({ error: "Нужен goalId" }, 400);
+        return json(await EV.claimEventGoal(store, player.id, body.goalId));
+      }
       if (path === "/api/notify" && method === "GET") return json({ enabled: await NT.notifyEnabled(store, player.id) });
       if (path === "/api/notify" && method === "POST") {
         const body = await readJson<{ enabled?: boolean }>(req);

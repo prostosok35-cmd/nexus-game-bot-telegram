@@ -102,6 +102,12 @@ const STATEMENTS = [
   `CREATE TABLE IF NOT EXISTS player_notify (player_id TEXT PRIMARY KEY, enabled INTEGER NOT NULL DEFAULT 0, at INTEGER NOT NULL DEFAULT 0)`,
   `CREATE TABLE IF NOT EXISTS notify_log (player_id TEXT NOT NULL, day TEXT NOT NULL, kind TEXT NOT NULL, at INTEGER NOT NULL, PRIMARY KEY (player_id, day, kind))`,
   `CREATE TABLE IF NOT EXISTS support_messages (id INTEGER PRIMARY KEY AUTOINCREMENT, player_id TEXT NOT NULL, text TEXT NOT NULL, at INTEGER NOT NULL)`,
+  // Итерация 6: бонд-чаты, профиль и main, лидерборды, недельные события.
+  `CREATE TABLE IF NOT EXISTS heroine_wins (player_id TEXT NOT NULL, heroine_id TEXT NOT NULL, wins INTEGER NOT NULL DEFAULT 0, updated_at INTEGER NOT NULL DEFAULT 0, PRIMARY KEY (player_id, heroine_id))`,
+  `CREATE TABLE IF NOT EXISTS bond_reads (player_id TEXT NOT NULL, heroine_id TEXT NOT NULL, chapter INTEGER NOT NULL, at INTEGER NOT NULL, PRIMARY KEY (player_id, heroine_id, chapter))`,
+  `CREATE TABLE IF NOT EXISTS player_profile (player_id TEXT PRIMARY KEY, main_card_id TEXT, showcase TEXT NOT NULL DEFAULT '[]', updated_at INTEGER NOT NULL DEFAULT 0)`,
+  `CREATE TABLE IF NOT EXISTS leaderboard_snapshots (week TEXT NOT NULL, board TEXT NOT NULL, player_id TEXT NOT NULL, name TEXT NOT NULL, main_card_id TEXT, score INTEGER NOT NULL, rank INTEGER NOT NULL, at INTEGER NOT NULL, PRIMARY KEY (week, board, player_id))`,
+  `CREATE TABLE IF NOT EXISTS event_claims (player_id TEXT NOT NULL, event_key TEXT NOT NULL, goal_id TEXT NOT NULL, at INTEGER NOT NULL, PRIMARY KEY (player_id, event_key, goal_id))`,
 ];
 
 export class D1Store {
