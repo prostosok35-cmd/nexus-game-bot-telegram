@@ -1,5 +1,6 @@
 import { api } from "../api";
-import { tg } from "../tg";
+import { requestWriteAccess, tg } from "../tg";
+import { sfx } from "../sound";
 import { useEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import type { StateView, CardInfo } from "../App";
@@ -47,6 +48,13 @@ const ICONS: Record<string, string> = {
   bag: '<path d="M5 8.5h14l-1 11a2 2 0 0 1-2 1.8H8a2 2 0 0 1-2-1.8Z"/><path d="M9 8.5V7a3 3 0 0 1 6 0v1.5"/>',
   close: '<path d="M6.5 6.5l11 11M17.5 6.5l-11 11"/>',
   check: '<path d="M4.5 12.5l5 5L19.5 6.5"/>',
+  sound:
+    '<path d="M4 9.5v5h3.5L12 18V6L7.5 9.5Z"/><path d="M15.5 9a4.2 4.2 0 0 1 0 6"/><path d="M18 6.5a7.6 7.6 0 0 1 0 11"/>',
+  mute:
+    '<path d="M4 9.5v5h3.5L12 18V6L7.5 9.5Z"/><path d="M16 9.5l5 5M21 9.5l-5 5"/>',
+  info: '<circle cx="12" cy="12" r="9"/><path d="M12 11v5"/><path d="M12 7.6v.4"/>',
+  bell: '<path d="M6 16.5h12l-1.5-2.2V11a4.5 4.5 0 0 0-9 0v3.3Z"/><path d="M10 19a2 2 0 0 0 4 0"/>',
+  share: '<path d="M12 15V4"/><path d="M8 8l4-4 4 4"/><path d="M5 13v5.5A1.5 1.5 0 0 0 6.5 20h11a1.5 1.5 0 0 0 1.5-1.5V13"/>',
 };
 
 export function Icon({ name, cls = "" }: { name: string; cls?: string }) {
@@ -91,6 +99,14 @@ export function toast(message: string, kind: "" | "good" | "error" = "") {
     el.style.transform = "translateY(6px)";
     setTimeout(() => el.remove(), 260);
   }, 2600);
+}
+
+function pluralDays(n: number): string {
+  const mod10 = n % 10;
+  const mod100 = n % 100;
+  if (mod10 === 1 && mod100 !== 11) return "день";
+  if (mod10 >= 2 && mod10 <= 4 && (mod100 < 12 || mod100 > 14)) return "дня";
+  return "дней";
 }
 
 function lookClass(cardId: string) {
@@ -146,7 +162,9 @@ function ManifestOverlay({
   const meterRef = useRef<HTMLElement>(null);
   const [finished, setFinished] = useState(false);
   const [saving, setSaving] = useState(false);
+  const [saved, setSaved] = useState(false);
   const [lines, setLines] = useState<string[]>([]);
+  const [gift, setGift] = useState<{ name: string; line: string } | null>(null);
   const [gained, setGained] = useState<number | null>(null);
   const engine = useRef({
     grid: new Uint8Array(18 * 26),
@@ -209,6 +227,7 @@ function ManifestOverlay({
       if (st.done) return;
       st.done = true;
       haptic("success");
+      sfx("manifest");
       setFinished(true);
       canvas.style.transition = "opacity 700ms ease";
       canvas.style.opacity = "0";
@@ -300,14 +319,19 @@ function ManifestOverlay({
     if (!finished || saving) return;
     setSaving(true);
     try {
-      const res = await api.post<{ card?: { lines?: string[] }; gained?: number }>("/api/manifest", {
-        instanceId,
-      });
+      const res = await api.post<{
+        card?: { lines?: string[] };
+        gained?: number;
+        gift?: { name: string; line: string } | null;
+      }>("/api/manifest", { instanceId });
       setLines(res.card?.lines ?? []);
       setGained(res.gained ?? 0);
+      setGift(res.gift ?? null);
+      setSaved(true);
+      sfx("pick");
       if (res.gained) toast(`+${res.gained} искр за проявку`, "good");
-      onClose();
     } catch (e) {
+      sfx("error");
       toast(String((e as Error).message ?? e), "error");
     } finally {
       setSaving(false);
@@ -337,9 +361,14 @@ function ManifestOverlay({
           {lines.map((line, i) => (
             <p key={i}>{line}</p>
           ))}
+          {gift && (
+            <p className="manifest-gift">
+              <b>{gift.name}:</b> «{gift.line}»
+            </p>
+          )}
         </div>
-        <button className="btn btn-primary" disabled={!finished || saving} onClick={save}>
-          {saving ? "Записываю в альбом…" : gained ? `В альбом · +${gained} искр` : "В альбом"}
+        <button className="btn btn-primary" disabled={!finished || saving} onClick={saved ? onClose : save}>
+          {saving ? "Записываю в альбом…" : saved ? (gained ? `Готово · +${gained} искр` : "Готово") : "В альбом"}
         </button>
       </div>
     </div>,
@@ -386,6 +415,7 @@ function QuestsPanel({ reload }: { reload: () => void }) {
     try {
       const r = await api.post<{ sparks: number }>("/api/quests/claim", { questId: id });
       haptic("success");
+      sfx("coin");
       toast(`+${r.sparks} искр`, "good");
       reload();
       api
@@ -455,6 +485,7 @@ function AchievementsPanel({ reload }: { reload: () => void }) {
     try {
       const r = await api.post<{ sparks: number }>("/api/achievements/claim", { id });
       haptic("success");
+      sfx("coin");
       toast(`+${r.sparks} искр`, "good");
       setList(null);
       reload();
@@ -524,6 +555,8 @@ export function HomeScreen({ state, reload, onOpenShop }: { state: StateView; re
   const [pickedId, setPickedId] = useState<string | null>(null);
   const [overlay, setOverlay] = useState<Overlay>(null);
   const [meta, setMeta] = useState<MetaLite | null>(null);
+  const [notifyBusy, setNotifyBusy] = useState(false);
+  const [bdayBusy, setBdayBusy] = useState(false);
 
   const econ = state.constants ?? {
     chestSpark: CHEST_COST_FALLBACK,
@@ -560,9 +593,11 @@ export function HomeScreen({ state, reload, onOpenShop }: { state: StateView; re
     try {
       await api.post("/api/chest/open", { kind: "spark" });
       haptic("success");
+      sfx("chest");
       reload();
       setOverlay({ kind: "offer" });
     } catch (e) {
+      sfx("error");
       toast(String((e as Error).message ?? e), "error");
     } finally {
       setBusy(false);
@@ -580,6 +615,7 @@ export function HomeScreen({ state, reload, onOpenShop }: { state: StateView; re
         instanceId?: string | null;
       }>("/api/chest/pick", { offerId: offer.id, cardId: card.id });
       haptic("success");
+      sfx("pick");
       reload();
       if (res.converted) {
         toast(`Лимит копий — +${res.pigment} пигмента`, "good");
@@ -592,6 +628,7 @@ export function HomeScreen({ state, reload, onOpenShop }: { state: StateView; re
         setPickedId(null);
       }
     } catch (e) {
+      sfx("error");
       toast(String((e as Error).message ?? e), "error");
       setPickedId(null);
     } finally {
@@ -603,13 +640,62 @@ export function HomeScreen({ state, reload, onOpenShop }: { state: StateView; re
     if (busy) return;
     setBusy(true);
     try {
-      await api.post("/api/seal");
+      const r = await api.post<{ gained: number; streak?: { current: number; bonus: number; milestone: number } }>("/api/seal");
       haptic("success");
+      sfx("seal");
+      if (r.streak?.bonus) {
+        sfx("coin");
+        toast(`Серия ${r.streak.current} дн. · +${r.streak.bonus} искр`, "good");
+      }
       reload();
     } catch (e) {
+      sfx("error");
       toast(String((e as Error).message ?? e), "error");
     } finally {
       setBusy(false);
+    }
+  };
+
+  const claimBirthday = async (heroineId: string) => {
+    if (bdayBusy) return;
+    setBdayBusy(true);
+    try {
+      const r = await api.post<{ gained: number; echoLine?: { name: string; line: string } | null }>("/api/birthday/claim", {
+        heroineId,
+      });
+      haptic("success");
+      sfx("birthday");
+      toast(r.echoLine ? `${r.echoLine.name}: «${r.echoLine.line}»` : `+${r.gained} искр`, "good");
+      reload();
+    } catch (e) {
+      sfx("error");
+      toast(String((e as Error).message ?? e), "error");
+    } finally {
+      setBdayBusy(false);
+    }
+  };
+
+  const toggleNotify = async () => {
+    if (notifyBusy) return;
+    const enable = !state.notify;
+    setNotifyBusy(true);
+    try {
+      if (enable && state.authMode !== "dev") {
+        const granted = await requestWriteAccess();
+        if (!granted) {
+          toast("Без разрешения бот не сможет написать первым", "error");
+          return;
+        }
+      }
+      await api.post("/api/notify", { enabled: enable });
+      sfx(enable ? "seal" : "tap");
+      toast(enable ? "Напоминания включены: один раз вечером" : "Напоминания выключены", "good");
+      reload();
+    } catch (e) {
+      sfx("error");
+      toast(String((e as Error).message ?? e), "error");
+    } finally {
+      setNotifyBusy(false);
     }
   };
 
@@ -669,6 +755,60 @@ export function HomeScreen({ state, reload, onOpenShop }: { state: StateView; re
         </div>
       )}
 
+      {state.birthdays
+        ?.filter((b) => !b.claimed)
+        .map((b) => (
+          <div className="birthday-card" key={b.heroineId}>
+            <span className="birthday-kanji">{b.kanji}</span>
+            <div className="birthday-text">
+              <b>Сегодня день рождения {b.name}</b>
+              <i>
+                {b.title} · подарок +{b.sparks} искр
+              </i>
+            </div>
+            <button className="quest-claim" disabled={bdayBusy} onClick={() => claimBirthday(b.heroineId)}>
+              +{b.sparks}
+            </button>
+          </div>
+        ))}
+      {state.birthdays
+        ?.filter((b) => b.claimed)
+        .map((b) => (
+          <p className="muted center" key={b.heroineId}>
+            Подарок ко дню рождения {b.name} уже получен
+          </p>
+        ))}
+
+      {state.streak && (
+        <div className="pity streak-card">
+          <div className="row-between">
+            <span className="eyebrow">Серия печатей</span>
+            <span className="muted" style={{ fontSize: 11 }}>
+              лучшая — {state.streak.best} дн.
+            </span>
+          </div>
+          <div className="streak-main">
+            <b>{state.streak.current || 0}</b>
+            <span>{pluralDays(state.streak.current || 0)} подряд</span>
+          </div>
+          <p className="streak-hint">
+            {state.streak.current > 0
+              ? state.streak.graceAvailable
+                ? "Один пропуск в неделю не сломает серию."
+                : `Прощающий день вернётся через ${state.streak.graceDaysLeft} дн.`
+              : "Забирай печать каждый день — на 3, 7, 14 и 28 день ждут бонусы искр."}
+          </p>
+        </div>
+      )}
+
+      <button
+        className={"btn btn-ghost notify-row" + (state.notify ? " is-on" : "")}
+        disabled={notifyBusy}
+        onClick={toggleNotify}
+      >
+        <Icon name="bell" /> {state.notify ? "Напоминания вечером включены" : "Напоминать вечером о печати"}
+      </button>
+
       <div className="pity">
         <div className="row-between" style={{ marginBottom: 2 }}>
           <span className="eyebrow">Шкала гарантий</span>
@@ -706,6 +846,14 @@ export function HomeScreen({ state, reload, onOpenShop }: { state: StateView; re
           <b style={{ color: "var(--gold-2)" }}>{state.featured.name}</b>
         </div>
       </div>
+
+      {state.lineOfNight && (
+        <div className="line-of-night">
+          <span className="eyebrow">Строка ночи</span>
+          <p>«{state.lineOfNight.line}»</p>
+          <i>— {state.lineOfNight.name}</i>
+        </div>
+      )}
 
       <QuestsPanel reload={reload} />
       <AchievementsPanel reload={reload} />

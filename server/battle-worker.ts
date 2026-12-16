@@ -21,6 +21,7 @@ import { addBattleXp, rankOf } from "./progression";
 import { questEvent } from "./quests";
 import { achievementEvent } from "./achievements";
 import { trialEvent } from "./trials";
+import { battleVoiceLine } from "./voices";
 
 const MAX_TEAM = 3;
 const FIRST_SEED = 1_000_000;
@@ -405,7 +406,15 @@ export async function battleAction(
       state.status,
       battleId,
     );
-    return { battleId, stageId: parsed.stageId, status: state.status, state, events, rewards };
+    // Строка героини на исход боя (итерация 5): говорит первая карточка отряда.
+    let voice = null;
+    const firstInstId = battleInstanceIds[0];
+    if (firstInstId) {
+      const inst = await store.get<{ card_id: string }>("SELECT card_id FROM instances WHERE id = ?1", firstInstId);
+      const card = inst ? CARD_BY_ID.get(inst.card_id) : null;
+      voice = battleVoiceLine(card?.heroine, win);
+    }
+    return { battleId, stageId: parsed.stageId, status: state.status, state, events, rewards, voice };
   }
 
   await store.run(

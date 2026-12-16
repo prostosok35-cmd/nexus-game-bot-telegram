@@ -91,3 +91,29 @@
 1. Пользователь смотрит превью (магазин, витрина, архив, Stars в тестовом режиме, история).
 2. Production — только после явного подтверждения (реальные Stars-платежи работают только там, webhook бота на production).
 3. Пуш в origin — после проверки.
+
+## Итерация 5 — Качество и вовлечение (5.1–5.6) — завершена
+План: `docs/superpowers/plans/2026-12-16-iteration-5-quality.md`. Основа — `docs/research/2026-12-15-quality-and-engagement.md`.
+| Задача | Что внутри |
+|---|---|
+| 5.1 строки героинь | `content/voices.ts` (31×4 строки + даты рождения), `server/voices.ts`; `voice` в бою, `gift` в проявке, `lineOfNight` в состоянии |
+| 5.2 серия печатей | `server/streak.ts`, таблица `player_streaks`, прощающий день раз в 7 дней, рубежи 3/7/14/28 (+20/50/100/200, далее каждые 28), журнал `streak` |
+| 5.3 дни рождения | таблица `birthday_gifts`, `/api/birthday/claim` (+50 искр раз в год в сам день), баннер на главном |
+| 5.4 напоминания | `server/notify.ts`, таблицы `player_notify`/`notify_log`, `/api/notify`, `/api/notify/run` (секрет webhook) + `scheduled` воркера, `/notify` в боте |
+| 5.5 бот и возвраты | `/terms`, `/paysupport`, `/support`, `support_messages`; `refunded_payment` → `handleRefundedPayment` |
+| 5.6 звук/UI | `client/src/sound.ts` (WebAudio SFX + `/audio/theme.mp3`), выключатель звука, `shareText`, `addToHomeScreenOnce`, `AboutSheet` «Как сделана игра», CSS |
+### Ловушки итерации 5
+- `content/voices.ts` — рукописный текст: дни рождения выдуманы для игры (не канон), менять свободно.
+- Серия считается по UTC-номерам строк `YYYY-MM-DD`; повторный `touchStreak` в тот же день ничего не меняет.
+- `notify/run` — секрет в заголовке `x-noyume-cron` (HMAC токена бота, как у webhook), не в query по умолчанию.
+- `handleUpdate` теперь обрабатывает `message.refunded_payment`; обычный текст сохраняется в `support_messages` и отвечает SUPPORT_ACK.
+- Звук синтезируется в браузере; музыка играет только если есть `public/audio/theme.mp3` (иначе тишина).
+### Проверки итерации 5
+- `bun test`: 90 pass / 0 fail / 1505 expect.
+- `bun tests/smoke.ts`: SMOKE OK (35 шагов).
+- Клиент: `public/assets/index-Dc6_clq3.js`; воркер `worker/index.js` (239.3 KB).
+- Preview задеплоен: `https://noyume-night-album-i0y96p-preview.freebuff.site`.
+### Следующий шаг
+1. Пользователь смотрит превью (главный: серия, строка ночи, напоминания, инфо; бой: голос героини, шеринг).
+2. Production итераций 4–5 — только после явного «да».
+3. Осталось: аудит арта, музыка от пользователя, cron напоминаний, бонд-чаты/профиль/лидерборды.

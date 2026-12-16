@@ -248,8 +248,14 @@ export async function refundPayment(store: D1Store, chargeId: string, botToken: 
     });
     if (!resp.ok) throw new ApiError(502, `Telegram не принял возврат: ${resp.description ?? "ошибка"}`);
   }
+  await markRefunded(store, pay);
+  return { ok: true, already: false };
+}
+
+// Пометить платёж возвращённым и отозвать товар. Общая часть для refundPayment и вебхука.
+async function markRefunded(store: D1Store, pay: PaymentRow): Promise<void> {
   const now = Date.now();
-  await store.run("UPDATE stars_payments SET status = 'refunded', refunded_at = ?1 WHERE charge_id = ?2", now, chargeId);
+  await store.run("UPDATE stars_payments SET status = 'refunded', refunded_at = ?1 WHERE charge_id = ?2", now, pay.charge_id);
   const product = getStarsProduct(pay.product_id);
   if (product?.kind === "pass") {
     await store.run("UPDATE player_passes SET until = MIN(until, ?1) WHERE player_id = ?2", now, pay.player_id);
@@ -264,6 +270,17 @@ export async function refundPayment(store: D1Store, chargeId: string, botToken: 
     );
     if (inst) await store.run("DELETE FROM instances WHERE id = ?1", inst.id);
   }
+}
+
+// Вебхук refunded_payment: возврат уже сделал Telegram (или разработчик), отзываем товар один раз.
+export async function handleRefundedPayment(
+  store: D1Store,
+  rp: { telegram_payment_charge_id: string },
+): Promise<{ ok: boolean; already?: boolean; reason?: string }> {
+  const pay = await store.get<PaymentRow>("SELECT * FROM stars_payments WHERE charge_id = ?1", rp.telegram_payment_charge_id);
+  if (!pay) return { ok: false, reason: "unknown_payment" };
+  if (pay.status === "refunded") return { ok: true, already: true };
+  await markRefunded(store, pay);
   return { ok: true, already: false };
 }
 

@@ -2,7 +2,9 @@
 // Токен: env.BOT_TOKEN (запасные имена BOT_TOKEN_TELEGRAM, TELEGRAM_BOT_TOKEN).
 import { createHmac, timingSafeEqual } from "node:crypto";
 import type { D1Store } from "./d1-store";
-import { STARS_PAYLOAD_PREFIX, handleSuccessfulPayment } from "./stars";
+import { STARS_PAYLOAD_PREFIX, handleSuccessfulPayment, handleRefundedPayment } from "./stars";
+import { NOTIFY_DISABLED_TEXT, NOTIFY_ENABLED_TEXT, PAYSUPPORT_TEXT, SUPPORT_ACK, SUPPORT_TEXT, TERMS_TEXT } from "../content/legal";
+import { notifyEnabled, setNotify } from "./notify";
 
 export interface TgUser {
   id: number;
@@ -27,9 +29,22 @@ export interface TgPreCheckoutQuery {
   invoice_payload: string;
 }
 
+export interface TgRefundedPayment {
+  currency: string;
+  total_amount: number;
+  invoice_payload: string;
+  telegram_payment_charge_id: string;
+}
+
 export interface TgUpdate {
   update_id: number;
-  message?: { chat: { id: number }; from?: TgUser; text?: string; successful_payment?: TgSuccessfulPayment };
+  message?: {
+    chat: { id: number };
+    from?: TgUser;
+    text?: string;
+    successful_payment?: TgSuccessfulPayment;
+    refunded_payment?: TgRefundedPayment;
+  };
   callback_query?: { from: TgUser };
   pre_checkout_query?: TgPreCheckoutQuery;
 }
@@ -105,20 +120,59 @@ export async function handleUpdate(botToken: string, update: TgUpdate, webAppUrl
     return;
   }
 
+  // Возврат Stars: отзываем товар один раз по charge_id.
+  if (update.message?.refunded_payment) {
+    if (store) await handleRefundedPayment(store, update.message.refunded_payment);
+    return;
+  }
+
   const from = update.message?.from ?? update.callback_query?.from;
   const chatId = update.message?.chat.id;
   const text = (update.message?.text ?? "").trim();
+  const cmd = text.split(/\s+/)[0].split("@")[0].toLowerCase();
+  const openButton = { inline_keyboard: [[{ text: "🌙 Открыть игру", web_app: { url: WEB_APP_URL ?? "" } }]] };
 
-  if (chatId && (text.startsWith("/start") || text.startsWith("/game") || text === "/")) {
+  if (chatId && (cmd === "/start" || cmd === "/game" || text === "/")) {
     await callApi(botToken, "sendMessage", startPayload(chatId));
     return;
   }
-  if (chatId && from && text) {
-    // Любое другое сообщение — короткая подсказка.
+  if (chatId && cmd === "/terms") {
+    await callApi(botToken, "sendMessage", { chat_id: chatId, text: TERMS_TEXT, parse_mode: "HTML", reply_markup: openButton });
+    return;
+  }
+  if (chatId && cmd === "/paysupport") {
+    await callApi(botToken, "sendMessage", { chat_id: chatId, text: PAYSUPPORT_TEXT, parse_mode: "HTML" });
+    return;
+  }
+  if (chatId && cmd === "/support") {
+    await callApi(botToken, "sendMessage", { chat_id: chatId, text: SUPPORT_TEXT, parse_mode: "HTML" });
+    return;
+  }
+  if (chatId && cmd === "/notify") {
+    let enabled = false;
+    if (store) {
+      const current = await notifyEnabled(store, String(chatId));
+      enabled = !current;
+      await setNotify(store, String(chatId), enabled);
+    }
     await callApi(botToken, "sendMessage", {
       chat_id: chatId,
-      text: "Игра открывается кнопкой в меню или командой /start 🌙",
+      text: enabled ? NOTIFY_ENABLED_TEXT : NOTIFY_DISABLED_TEXT,
+      reply_markup: openButton,
     });
+    return;
+  }
+  if (chatId && from && text) {
+    // Сообщение в поддержку: сохраняем, чтобы владелец мог прочитать.
+    if (store) {
+      await store.run(
+        "INSERT INTO support_messages (player_id, text, at) VALUES (?1, ?2, ?3)",
+        String(from.id),
+        text.slice(0, 2000),
+        Date.now(),
+      );
+    }
+    await callApi(botToken, "sendMessage", { chat_id: chatId, text: SUPPORT_ACK });
   }
 }
 
@@ -140,6 +194,10 @@ export async function setupBot(botToken: string, webAppUrl: string, webhookUrl: 
     commands: [
       { command: "start", description: "Открыть Ночной альбом" },
       { command: "game", description: "Открыть игру" },
+      { command: "notify", description: "Напоминания вечером: вкл/выкл" },
+      { command: "support", description: "Поддержка" },
+      { command: "paysupport", description: "Покупки и возврат Stars" },
+      { command: "terms", description: "Условия игры" },
     ],
   });
   out.setCommands = setCommands.ok ? "ok" : setCommands.description;

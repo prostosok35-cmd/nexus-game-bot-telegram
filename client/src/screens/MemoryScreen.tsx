@@ -3,6 +3,7 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { api } from "../api";
 import { Icon, haptic, toast } from "./HomeScreen";
+import { sfx } from "../sound";
 
 interface MemoryStart {
   day: string;
@@ -52,6 +53,7 @@ export function MemoryScreen() {
         window.setTimeout(() => {
           setLit(moon);
           haptic("light");
+          sfx("heal");
         }, i * 680 + 400),
       );
       timersRef.current.push(window.setTimeout(() => setLit(null), i * 680 + 400 + 420));
@@ -83,6 +85,7 @@ export function MemoryScreen() {
     const next = [...picked, moon];
     setPicked(next);
     haptic("light");
+    sfx("tap");
     const seq = gameRef.current.moons;
     if (next.length >= seq.length) {
       finish(next);
@@ -101,9 +104,11 @@ export function MemoryScreen() {
       setGamesLeft(res.gamesLeft);
       if (res.correct) {
         haptic("success");
+        sfx("win");
         toast(`В память ночи +${res.sparks} искр`, "good");
       } else {
         haptic("error");
+        sfx("error");
       }
     } catch (e) {
       setError(String((e as Error).message ?? e));

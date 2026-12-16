@@ -3047,3 +3047,229 @@ h3 {
     box-shadow: 0 0 24px rgba(231, 192, 124, 0.75);
   }
 }
+
+/* ── итерация 5: серия, день рождения, строка ночи, голос героини, «как сделана игра» ── */
+
+.streak-card {
+  gap: 4px;
+}
+
+.streak-main {
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
+}
+
+.streak-main b {
+  font-family: var(--font-display);
+  font-size: 34px;
+  line-height: 1;
+  color: var(--gold-2);
+}
+
+.streak-main span {
+  font-size: 13px;
+  color: var(--muted);
+}
+
+.streak-hint {
+  margin: 2px 0 0;
+  font-size: 11.5px;
+  color: var(--muted);
+  line-height: 1.45;
+}
+
+.birthday-card {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 12px 14px;
+  border-radius: var(--radius-m, 16px);
+  border: 1px solid rgba(255, 122, 162, 0.35);
+  background: linear-gradient(135deg, rgba(255, 122, 162, 0.14), rgba(231, 192, 124, 0.07));
+  animation: reveal-pop 380ms var(--ease-pop) both;
+}
+
+.birthday-kanji {
+  width: 42px;
+  height: 42px;
+  display: grid;
+  place-items: center;
+  flex: none;
+  border-radius: 12px;
+  font-family: var(--font-display);
+  font-size: 20px;
+  color: #ffd7e2;
+  background: rgba(255, 122, 162, 0.18);
+}
+
+.birthday-text {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  flex: 1;
+  min-width: 0;
+}
+
+.birthday-text b {
+  font-size: 13.5px;
+}
+
+.birthday-text i {
+  font-style: normal;
+  font-size: 11.5px;
+  color: var(--muted);
+}
+
+.notify-row {
+  font-size: 12.5px;
+}
+
+.notify-row.is-on {
+  border-color: rgba(231, 192, 124, 0.45);
+  color: var(--gold-2);
+}
+
+.line-of-night {
+  padding: 12px 14px;
+  border-left: 2px solid rgba(231, 192, 124, 0.5);
+  background: rgba(255, 255, 255, 0.02);
+  border-radius: 0 var(--radius-m, 14px) var(--radius-m, 14px) 0;
+}
+
+.line-of-night p {
+  margin: 4px 0 4px;
+  font-family: var(--font-display);
+  font-size: 17px;
+  line-height: 1.35;
+  color: var(--text);
+}
+
+.line-of-night i {
+  font-style: normal;
+  font-size: 11.5px;
+  color: var(--muted);
+}
+
+.voice-line {
+  margin: 0;
+  padding: 10px 14px;
+  border-left: 2px solid rgba(231, 192, 124, 0.55);
+  font-family: var(--font-display);
+  font-size: 17px;
+  line-height: 1.35;
+  color: var(--gold-2);
+}
+
+.voice-line cite {
+  display: block;
+  margin-top: 4px;
+  font-style: normal;
+  font-family: var(--font-body, inherit);
+  font-size: 11.5px;
+  color: var(--muted);
+}
+
+.battle-share {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.manifest-gift {
+  margin-top: 8px;
+  padding-top: 8px;
+  border-top: 1px solid rgba(231, 192, 124, 0.2);
+  color: var(--gold-2) !important;
+  font-family: var(--font-display);
+  font-size: 15px !important;
+}
+
+.about-overlay {
+  position: fixed;
+  inset: 0;
+  z-index: 60;
+  display: flex;
+  align-items: flex-end;
+  justify-content: center;
+  background: rgba(4, 4, 10, 0.78);
+  backdrop-filter: blur(6px);
+  animation: shop-in 220ms ease both;
+}
+
+.about-sheet {
+  width: min(560px, 100%);
+  max-height: 88dvh;
+  overflow-y: auto;
+  padding: 18px var(--pad) calc(20px + var(--safe-b, 0px));
+  border-radius: 22px 22px 0 0;
+  border: 1px solid var(--line);
+  border-bottom: none;
+  background: linear-gradient(180deg, #171426, #0c0b16);
+  box-shadow: 0 -18px 60px rgba(0, 0, 0, 0.6);
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  animation: about-up 260ms var(--ease-pop, ease) both;
+}
+
+.about-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+
+.about-sheet h2 {
+  margin: 0;
+  font-family: var(--font-display);
+  font-size: 26px;
+  font-weight: 600;
+  color: var(--gold-2);
+}
+
+.about-sheet h3 {
+  margin: 8px 0 0;
+  font-size: 13px;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  color: var(--muted);
+}
+
+.about-sheet p {
+  margin: 0;
+  font-size: 13.5px;
+  line-height: 1.55;
+  color: var(--text);
+}
+
+.about-sheet ul {
+  margin: 0;
+  padding-left: 18px;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  font-size: 13px;
+  line-height: 1.5;
+  color: var(--text);
+}
+
+.about-sheet b {
+  color: var(--gold-2);
+}
+
+.about-sign {
+  font-family: var(--font-display);
+  font-size: 16px !important;
+  color: var(--gold-2) !important;
+}
+
+@keyframes about-up {
+  from {
+    transform: translateY(24px);
+    opacity: 0;
+  }
+  to {
+    transform: none;
+    opacity: 1;
+  }
+}

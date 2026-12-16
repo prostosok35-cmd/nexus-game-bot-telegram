@@ -96,6 +96,12 @@ const STATEMENTS = [
   `CREATE TABLE IF NOT EXISTS pass_days (player_id TEXT NOT NULL, day TEXT NOT NULL, PRIMARY KEY (player_id, day))`,
   `CREATE TABLE IF NOT EXISTS player_cosmetics (player_id TEXT NOT NULL, item_id TEXT NOT NULL, at INTEGER NOT NULL, PRIMARY KEY (player_id, item_id))`,
   `CREATE TABLE IF NOT EXISTS player_portraits (player_id TEXT NOT NULL, card_id TEXT NOT NULL, at INTEGER NOT NULL, PRIMARY KEY (player_id, card_id))`,
+  // Итерация 5: серия печатей, дни рождения, напоминания бота.
+  `CREATE TABLE IF NOT EXISTS player_streaks (player_id TEXT PRIMARY KEY, current INTEGER NOT NULL DEFAULT 0, best INTEGER NOT NULL DEFAULT 0, last_day TEXT, grace_at INTEGER NOT NULL DEFAULT 0)`,
+  `CREATE TABLE IF NOT EXISTS birthday_gifts (player_id TEXT NOT NULL, heroine_id TEXT NOT NULL, year INTEGER NOT NULL, at INTEGER NOT NULL, PRIMARY KEY (player_id, heroine_id, year))`,
+  `CREATE TABLE IF NOT EXISTS player_notify (player_id TEXT PRIMARY KEY, enabled INTEGER NOT NULL DEFAULT 0, at INTEGER NOT NULL DEFAULT 0)`,
+  `CREATE TABLE IF NOT EXISTS notify_log (player_id TEXT NOT NULL, day TEXT NOT NULL, kind TEXT NOT NULL, at INTEGER NOT NULL, PRIMARY KEY (player_id, day, kind))`,
+  `CREATE TABLE IF NOT EXISTS support_messages (id INTEGER PRIMARY KEY AUTOINCREMENT, player_id TEXT NOT NULL, text TEXT NOT NULL, at INTEGER NOT NULL)`,
 ];
 
 export class D1Store {

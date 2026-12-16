@@ -359,6 +359,10 @@ var ARCHIVE_CARD_PRICE = 5;
 var PASS_DURATION_DAYS = 28;
 var PASS_DAILY_SPARKS = 40;
 var PASS_DAILY_ECHO = 1;
+var STREAK_BONUS = { 3: 20, 7: 50, 14: 100, 28: 200 };
+var STREAK_GRACE_DAYS = 7;
+var STREAK_BEST_REWARD = 200;
+var BIRTHDAY_SPARKS = 50;
 var STARS_PRICES = {
   pass: 250,
   "portrait-epic": 150,
@@ -398,6 +402,8 @@ var LEDGER_SOURCE_TITLES = {
   pass: "\u043B\u0443\u043D\u043D\u044B\u0439 \u043F\u0440\u043E\u043F\u0443\u0441\u043A",
   stars: "\u043F\u043E\u043A\u0443\u043F\u043A\u0430 \u0437\u0430 Stars",
   refund: "\u0432\u043E\u0437\u0432\u0440\u0430\u0442",
+  streak: "\u0441\u0435\u0440\u0438\u044F \u043F\u0435\u0447\u0430\u0442\u0435\u0439",
+  birthday: "\u0434\u0435\u043D\u044C \u0440\u043E\u0436\u0434\u0435\u043D\u0438\u044F \u0433\u0435\u0440\u043E\u0438\u043D\u0438",
   other: "\u043E\u043F\u0435\u0440\u0430\u0446\u0438\u044F"
 };
 async function creditSparks(store, playerId, delta, source, ref = "") {
@@ -616,6 +622,444 @@ function starsDescriptionFor(product, card) {
     return `\u041A\u0430\u0440\u0442\u043E\u0447\u043A\u0430 \xAB${card.name}\xBB (${rarity}). \u0413\u0430\u0440\u0430\u043D\u0442\u0438\u0440\u043E\u0432\u0430\u043D\u043D\u043E, \u0431\u0435\u0437 \u0441\u043B\u0443\u0447\u0430\u0439\u043D\u043E\u0441\u0442\u0438.`;
   }
   return product.description;
+}
+
+// server/streak.ts
+function dayNum(day) {
+  const [y, m, d] = day.split("-").map(Number);
+  return Math.floor(Date.UTC(y, (m || 1) - 1, d || 1) / 86400000);
+}
+async function rowOf(store, playerId) {
+  return store.get("SELECT * FROM player_streaks WHERE player_id = ?1", playerId);
+}
+function graceAvailable(lastDay, graceAt, today) {
+  if (!lastDay)
+    return true;
+  const todayN = dayNum(today);
+  if (todayN - dayNum(lastDay) <= 1)
+    return true;
+  return todayN - graceAt > STREAK_GRACE_DAYS;
+}
+function graceDaysLeft(lastDay, graceAt, today) {
+  if (!lastDay)
+    return 0;
+  const todayN = dayNum(today);
+  if (todayN - dayNum(lastDay) <= 1)
+    return 0;
+  return Math.max(0, STREAK_GRACE_DAYS + 1 - (todayN - graceAt));
+}
+function milestoneBonus(current) {
+  if (current <= 0)
+    return 0;
+  if (STREAK_BONUS[current])
+    return STREAK_BONUS[current];
+  if (current > 28 && current % 28 === 0)
+    return STREAK_BEST_REWARD;
+  return 0;
+}
+async function streakView(store, playerId, today = dayKey()) {
+  const row = await rowOf(store, playerId);
+  const current = row?.current ?? 0;
+  const lastDay = row?.last_day ?? null;
+  const graceAt = row?.grace_at ?? 0;
+  const gap = lastDay ? dayNum(today) - dayNum(lastDay) : 0;
+  const alive = current > 0 && gap <= 1 ? true : current > 0 && gap === 2 && graceAvailable(lastDay, graceAt, today);
+  return {
+    current: alive ? current : 0,
+    best: row?.best ?? 0,
+    lastDay,
+    graceAvailable: graceAvailable(lastDay, graceAt, today),
+    graceDaysLeft: graceDaysLeft(lastDay, graceAt, today),
+    broken: current > 0 && !alive
+  };
+}
+async function touchStreak(store, playerId, today = dayKey()) {
+  const row = await rowOf(store, playerId);
+  const todayN = dayNum(today);
+  let current = 1;
+  let graceAt = row?.grace_at ?? 0;
+  let graceUsed = false;
+  const lastDay = row?.last_day ?? null;
+  if (row && lastDay && lastDay !== today) {
+    const diff = todayN - dayNum(lastDay);
+    if (diff === 1) {
+      current = row.current + 1;
+    } else if (diff === 2 && todayN - graceAt > STREAK_GRACE_DAYS) {
+      current = row.current + 1;
+      graceAt = todayN;
+      graceUsed = true;
+    }
+  } else if (row && lastDay === today) {
+    return { current: row.current, best: row.best, bonus: 0, graceUsed: false, milestone: 0 };
+  }
+  const best = Math.max(row?.best ?? 0, current);
+  await store.run(`INSERT INTO player_streaks (player_id, current, best, last_day, grace_at) VALUES (?1, ?2, ?3, ?4, ?5)
+     ON CONFLICT(player_id) DO UPDATE SET current = ?2, best = ?3, last_day = ?4, grace_at = ?5`, playerId, current, best, today, graceAt);
+  const bonus = milestoneBonus(current);
+  if (bonus > 0)
+    await creditSparks(store, playerId, bonus, "streak", `${current} \u0434\u043D\u0435\u0439`);
+  const milestone = STREAK_BONUS[current] ? current : current > 28 && current % 28 === 0 ? current : 0;
+  return { current, best, bonus, graceUsed, milestone };
+}
+
+// content/voices.ts
+var HEROINE_VOICES = {
+  raiden: {
+    birthday: "06-26",
+    win: "\u0413\u0440\u043E\u0437\u0430 \u0441\u0442\u0438\u0445\u043B\u0430. \u041F\u043E\u043A\u0430 \u2014 \u0441\u0442\u0438\u0445\u043B\u0430.",
+    lose: "\u042F \u0437\u0430\u043F\u043E\u043C\u043D\u044E \u044D\u0442\u043E\u0442 \u0443\u0434\u0430\u0440. \u0418 \u0432\u0435\u0440\u043D\u0443 \u0435\u0433\u043E \u0441 \u043F\u0440\u043E\u0446\u0435\u043D\u0442\u0430\u043C\u0438.",
+    gift: "\u0422\u044B \u043F\u0440\u0438\u0448\u0451\u043B \u0432 \u0431\u0443\u0440\u044E. \u0421\u0430\u0434\u0438\u0441\u044C, \u0447\u0430\u0439 \u0435\u0449\u0451 \u0433\u043E\u0440\u044F\u0447\u0438\u0439.",
+    night: "\u0421\u0447\u0438\u0442\u0430\u0439 \u0432\u0441\u043F\u044B\u0448\u043A\u0438. \u041D\u0430 \u0447\u0435\u0442\u0432\u0451\u0440\u0442\u043E\u0439 \u0437\u0430\u0433\u0430\u0434\u044B\u0432\u0430\u0439."
+  },
+  yume: {
+    birthday: "07-07",
+    win: "\u0422\u0435\u043D\u044C \u0441\u043D\u043E\u0432\u0430 \u043B\u0435\u0433\u043B\u0430 \u043D\u0430 \u043B\u043E\u043F\u0430\u0442\u043A\u0438.",
+    lose: "\u041D\u0438\u0447\u0435\u0433\u043E. \u0417\u0430\u0432\u0442\u0440\u0430 \u0442\u0435\u043D\u044C \u043F\u043E\u043B\u0443\u0447\u0438\u0442 \u0441\u0432\u043E\u0451.",
+    gift: "\u041F\u0435\u0440\u0447\u0430\u0442\u043A\u0430 \u043D\u043E\u0432\u0430\u044F, \u0430 \u0440\u0443\u043A\u0430 \u0432\u0441\u0451 \u0442\u0430 \u0436\u0435. \u0421\u043F\u0430\u0441\u0438\u0431\u043E.",
+    night: "\u041D\u0435 \u0431\u0443\u0434\u0438 \u043C\u0435\u043D\u044F \u0434\u043E \u0442\u0440\u0435\u0442\u044C\u0435\u0433\u043E \u0433\u043E\u043D\u0433\u0430."
+  },
+  fischl: {
+    birthday: "05-27",
+    win: "\u0422\u0430\u043A \u043F\u0430\u0434\u0430\u0435\u0442 \u0432\u0441\u044F\u043A\u0438\u0439, \u043A\u0442\u043E \u043D\u0435 \u0432\u0435\u0440\u0438\u043B \u0432 \u043F\u0440\u0438\u043D\u0446\u0435\u0441\u0441\u0443!",
+    lose: "\u042D\u0442\u043E \u043B\u0438\u0448\u044C \u0442\u0451\u043C\u043D\u0430\u044F \u0433\u043B\u0430\u0432\u0430. \u0412\u043E\u0440\u043E\u043D \u0443\u0436\u0435 \u043F\u0438\u0448\u0435\u0442 \u0441\u043B\u0435\u0434\u0443\u044E\u0449\u0443\u044E.",
+    gift: "\u041F\u0440\u0438\u043C\u0438 \u0437\u043D\u0430\u043A \u0431\u043B\u0430\u0433\u043E\u0441\u043A\u043B\u043E\u043D\u043D\u043E\u0441\u0442\u0438 \u0435\u0451 \u0432\u044B\u0441\u043E\u0447\u0435\u0441\u0442\u0432\u0430!",
+    night: "\u0421\u0432\u0435\u0447\u0430 \u0434\u043E\u0433\u043E\u0440\u0438\u0442 \u2014 \u0438 \u043D\u0430\u0447\u043D\u0451\u0442\u0441\u044F \u043D\u0430\u0441\u0442\u043E\u044F\u0449\u0430\u044F \u0441\u043A\u0430\u0437\u043A\u0430."
+  },
+  sucrose: {
+    birthday: "11-26",
+    win: "\u041E\u0439! \u0420\u0430\u0441\u0447\u0451\u0442 \u043E\u043A\u0430\u0437\u0430\u043B\u0441\u044F \u0432\u0435\u0440\u043D\u044B\u043C. \u042F... \u044F \u0440\u0430\u0434\u0430.",
+    lose: "\u041F\u043E\u0433\u0440\u0435\u0448\u043D\u043E\u0441\u0442\u044C \u0441\u043B\u0438\u0448\u043A\u043E\u043C \u0432\u0435\u043B\u0438\u043A\u0430. \u041D\u0430\u0434\u043E \u0437\u0430\u043F\u0438\u0441\u0430\u0442\u044C.",
+    gift: "\u0421\u043F\u0430\u0441\u0438\u0431\u043E. \u042F \u0441\u043E\u0445\u0440\u0430\u043D\u044E \u044D\u0442\u043E \u0432 \u0433\u0435\u0440\u0431\u0430\u0440\u0438\u0438, \u043C\u0435\u0436\u0434\u0443 \u043B\u0438\u0441\u0442\u0430\u043C\u0438.",
+    night: "\u0422\u0438\u0448\u0435. \u0420\u0430\u0441\u0442\u0435\u043D\u0438\u044F \u043B\u044E\u0431\u044F\u0442, \u043A\u043E\u0433\u0434\u0430 \u0437\u0430\u0441\u044B\u043F\u0430\u044E\u0442 \u043F\u0440\u0438 \u043D\u0438\u0445."
+  },
+  arle: {
+    birthday: "08-17",
+    win: "\u0421\u043A\u0443\u0447\u043D\u043E. \u041A\u0442\u043E \u0441\u043B\u0435\u0434\u0443\u044E\u0449\u0438\u0439?",
+    lose: "\u0425\u043E\u0440\u043E\u0448\u043E. \u0411\u043E\u043B\u044C \u2014 \u0442\u043E\u0436\u0435 \u0440\u0430\u0437\u0433\u043E\u0432\u043E\u0440.",
+    gift: "\u0422\u044B \u0437\u043D\u0430\u0435\u0448\u044C, \u0447\u0442\u043E \u0434\u0430\u0440\u0438\u0442\u044C \u0421\u043B\u0443\u0433\u0435. \u0417\u0430\u043F\u043E\u043C\u043D\u044E.",
+    night: "\u0421\u0430\u0434\u0438\u0441\u044C \u0440\u044F\u0434\u043E\u043C. \u0416\u0434\u0430\u0442\u044C \u0432\u0434\u0432\u043E\u0451\u043C \u0432\u0435\u0441\u0435\u043B\u0435\u0435."
+  },
+  iris: {
+    birthday: "12-21",
+    win: "\u041C\u0435\u0441\u0441\u0430 \u043E\u043A\u043E\u043D\u0447\u0435\u043D\u0430. \u0412\u0441\u0435 \u0436\u0438\u0432\u044B \u2014 \u0443\u0436\u0435 \u0447\u0443\u0434\u043E.",
+    lose: "\u041F\u0440\u043E\u0441\u0442\u0438, \u0447\u0442\u043E \u043D\u0435 \u0434\u043E\u043D\u0435\u0441\u043B\u0430 \u0441\u0432\u0435\u0442 \u0434\u043E \u043A\u043E\u043D\u0446\u0430.",
+    gift: "\u0421\u043D\u0435\u0433 \u0438\u0434\u0451\u0442 \u0438 \u0432\u043D\u0443\u0442\u0440\u0438 \u0441\u043E\u0431\u043E\u0440\u0430. \u0417\u043D\u0430\u0447\u0438\u0442, \u0442\u044B \u0434\u043E\u043C\u0430.",
+    night: "\u041F\u043E\u0441\u0438\u0434\u0438 \u0441\u043E \u043C\u043D\u043E\u0439 \u0434\u043E \u0443\u0442\u0440\u0430. \u042F \u043D\u0435 \u043B\u044E\u0431\u043B\u044E \u043F\u0443\u0441\u0442\u044B\u0435 \u0441\u043A\u0430\u043C\u044C\u0438."
+  },
+  clorinde: {
+    birthday: "09-23",
+    win: "\u0412\u044B\u043F\u0430\u0434 \u0431\u044B\u043B \u043F\u0440\u0435\u0434\u0441\u043A\u0430\u0437\u0443\u0435\u043C. \u0418 \u0432\u0441\u0451 \u0436\u0435 \u0431\u044B\u0441\u0442\u0440.",
+    lose: "\u0428\u043F\u0430\u0433\u0430 \u0446\u0435\u043B\u0430. \u0417\u043D\u0430\u0447\u0438\u0442, \u0431\u0443\u0434\u0435\u0442 \u0438 \u0432\u0442\u043E\u0440\u0430\u044F \u043F\u043E\u043F\u044B\u0442\u043A\u0430.",
+    gift: "\u0414\u0435\u0440\u0436\u0438. \u042D\u0442\u043E \u043D\u0435 \u043F\u043E\u0434\u0430\u0440\u043E\u043A, \u0430... \u043F\u043E\u0432\u043E\u0434 \u0432\u0441\u0442\u0440\u0435\u0442\u0438\u0442\u044C\u0441\u044F.",
+    night: "\u041D\u043E\u0447\u044C \u2014 \u043B\u0443\u0447\u0448\u0435\u0435 \u0432\u0440\u0435\u043C\u044F \u0434\u043B\u044F \u0447\u0435\u0441\u0442\u043D\u043E\u0433\u043E \u043F\u043E\u0435\u0434\u0438\u043D\u043A\u0430."
+  },
+  dehya: {
+    birthday: "01-12",
+    win: "\u0425\u0430! \u041A\u043E\u0441\u0442\u0451\u0440 \u0435\u0449\u0451 \u043D\u0435 \u043F\u043E\u0433\u0430\u0441, \u0430 \u043E\u043D\u0438 \u0443\u0436\u0435 \u043D\u0435\u0442.",
+    lose: "\u041D\u0435 \u0431\u0435\u0434\u0430. \u0423\u0442\u0440\u043E \u0432\u0441\u0451 \u0440\u0430\u0432\u043D\u043E \u0431\u0443\u0434\u0435\u0442.",
+    gift: "\u041E\u0433\u043E! \u042D\u0442\u043E \u044F \u0432\u043E\u0437\u044C\u043C\u0443. \u0418 \u0442\u0435\u0431\u044F \u0441 \u0441\u043E\u0431\u043E\u0439.",
+    night: "\u0418\u0434\u0438 \u043A \u043E\u0433\u043D\u044E, \u0442\u0430\u043C \u0442\u0435\u043F\u043B\u0435\u0435."
+  },
+  furina: {
+    birthday: "10-13",
+    win: "\u0411\u0440\u0430\u0432\u043E! \u0410\u043F\u043B\u043E\u0434\u0438\u0441\u043C\u0435\u043D\u0442\u044B \u0437\u0430\u043B\u0430 \u2014 \u043C\u043D\u0435! \u041D\u0443 \u0438 \u0442\u0435\u0431\u0435 \u043D\u0435\u043C\u043D\u043E\u0433\u043E.",
+    lose: "\u0417\u0430\u043D\u0430\u0432\u0435\u0441... \u0417\u0430\u043D\u0430\u0432\u0435\u0441! \u0414\u0430\u0439\u0442\u0435 \u0430\u043A\u0442\u0451\u0440\u0443 \u043F\u0430\u0443\u0437\u0443.",
+    gift: "\u0414\u043B\u044F \u043C\u0435\u043D\u044F? \u0414\u043B\u044F \u043C\u0435\u043D\u044F! \u0422\u044B \u0437\u043D\u0430\u0435\u0448\u044C \u0442\u043E\u043B\u043A \u0432 \u0441\u0446\u0435\u043D\u0435.",
+    night: "\u0412\u043E\u0434\u0430 \u0432 \u043A\u0443\u043B\u0438\u0441\u0430\u0445 \u0448\u0443\u043C\u0438\u0442. \u0417\u043D\u0430\u0447\u0438\u0442, \u0437\u0430\u0432\u0442\u0440\u0430 \u043E\u043F\u044F\u0442\u044C \u043F\u0440\u0435\u043C\u044C\u0435\u0440\u0430."
+  },
+  ganyu: {
+    birthday: "12-02",
+    win: "\u0421\u0432\u0438\u0442\u043E\u043A \u0434\u043E\u043F\u0438\u0441\u0430\u043D. \u041F\u0435\u0447\u0430\u0442\u044C \u043F\u043E\u0441\u0442\u0430\u0432\u043B\u0435\u043D\u0430.",
+    lose: "\u041E\u0448\u0438\u0431\u043A\u0430 \u0432 \u0440\u0430\u0441\u0447\u0451\u0442\u0430\u0445. \u042F \u0438\u0441\u043F\u0440\u0430\u0432\u043B\u044E \u0435\u0451 \u0434\u043E \u0440\u0430\u0441\u0441\u0432\u0435\u0442\u0430.",
+    gift: "\u0421\u043F\u0430\u0441\u0438\u0431\u043E... \u041C\u043E\u0436\u043D\u043E \u044F \u0441\u044A\u0435\u043C \u044D\u0442\u043E \u043F\u0440\u044F\u043C\u043E \u0441\u0435\u0439\u0447\u0430\u0441?",
+    night: "\u0427\u0435\u0440\u043D\u0438\u043B\u0430 \u0437\u0430\u043C\u0451\u0440\u0437\u043B\u0438. \u041F\u0440\u043E\u0434\u043E\u043B\u0436\u0438\u043C \u043F\u0440\u0438 \u043B\u0443\u043D\u0435."
+  },
+  mona: {
+    birthday: "08-31",
+    win: "\u0417\u0432\u0451\u0437\u0434\u044B \u043D\u0435 \u0441\u043E\u0432\u0440\u0430\u043B\u0438. \u042F \u0442\u043E\u0436\u0435, \u043A\u043E\u043D\u0435\u0447\u043D\u043E.",
+    lose: "\u0417\u0432\u0451\u0437\u0434\u044B \u043C\u043E\u043B\u0447\u0430\u0442. \u042D\u0442\u043E... \u043D\u0435 \u043F\u0440\u043E \u043C\u0435\u043D\u044F.",
+    gift: "\u041E! \u0422\u044B \u0443\u0433\u0430\u0434\u0430\u043B. \u042F \u043A\u0430\u043A \u0440\u0430\u0437... \u0432 \u043E\u0431\u0449\u0435\u043C, \u0441\u043F\u0430\u0441\u0438\u0431\u043E.",
+    night: "\u041D\u0435 \u043C\u0435\u0448\u0430\u0439. \u041F\u043E\u0445\u043E\u0436\u0435, \u0441\u0435\u0433\u043E\u0434\u043D\u044F \u0445\u043E\u0440\u043E\u0448\u0438\u0439 \u0433\u043E\u0440\u043E\u0441\u043A\u043E\u043F."
+  },
+  skirk: {
+    birthday: "02-28",
+    win: "\u0411\u0435\u0437\u0434\u043D\u0430 \u043F\u0440\u0438\u043D\u044F\u043B\u0430 \u0438\u0445 \u043E\u0431\u0440\u0430\u0442\u043D\u043E.",
+    lose: "\u0414\u0430\u0436\u0435 \u0442\u0435\u043D\u0438 \u043D\u0435 \u0432\u0441\u0451 \u043F\u043E \u0441\u0438\u043B\u0430\u043C.",
+    gift: "\u0422\u0435\u043F\u043B\u043E? \u042F \u043D\u0435 \u0437\u043D\u0430\u043B\u0430, \u0447\u0442\u043E \u044D\u0442\u043E \u0442\u0430\u043A... \u0443\u043C\u0435\u0441\u0442\u043D\u043E.",
+    night: "\u0421\u043C\u043E\u0442\u0440\u0438 \u0432 \u0432\u043E\u0434\u0443. \u041E\u043D\u0430 \u043F\u043E\u043C\u043D\u0438\u0442 \u0431\u043E\u043B\u044C\u0448\u0435, \u0447\u0435\u043C \u043B\u044E\u0434\u0438."
+  },
+  yae: {
+    birthday: "06-27",
+    win: "\u041C\u0438\u043B\u044B\u0439 \u043A\u043E\u043D\u0435\u0446. \u042F \u0431\u044B \u0434\u0430\u0436\u0435 \u043F\u0435\u0440\u0435\u0447\u0438\u0442\u0430\u043B\u0430.",
+    lose: "\u041E, \u044D\u0442\u043E \u0438\u043D\u0442\u0435\u0440\u0435\u0441\u043D\u043E. \u041F\u0440\u043E\u0434\u043E\u043B\u0436\u0430\u0439, \u044F \u0441\u043B\u0443\u0448\u0430\u044E.",
+    gift: "\u0410\u0445, \u0442\u044B \u043F\u043E\u043C\u043D\u0438\u0448\u044C. \u0425\u043E\u0440\u043E\u0448\u0438\u0439 \u043C\u0430\u043B\u044C\u0447\u0438\u043A... \u0442\u043E \u0435\u0441\u0442\u044C, \u0441\u043F\u0430\u0441\u0438\u0431\u043E.",
+    night: "\u041B\u0438\u0441\u044C\u0438 \u043E\u0433\u043D\u0438 \u0443\u0436\u0435 \u0437\u0430\u0436\u0433\u043B\u0438\u0441\u044C. \u041F\u043E\u0439\u0434\u0451\u043C \u043F\u043E\u0441\u043C\u043E\u0442\u0440\u0438\u043C?"
+  },
+  yelan: {
+    birthday: "04-20",
+    win: "\u041D\u0438\u0442\u044C \u043D\u0430\u0442\u044F\u043D\u0443\u043B\u0430\u0441\u044C \u2014 \u0438 \u043F\u0440\u0438\u0432\u0435\u043B\u0430 \u043A\u0443\u0434\u0430 \u043D\u0430\u0434\u043E.",
+    lose: "\u0423\u0437\u0435\u043B. \u0411\u044B\u0432\u0430\u0435\u0442. \u042F \u0440\u0430\u0441\u043F\u0443\u0442\u0430\u044E.",
+    gift: "\u0425\u043C. \u0422\u044B \u043F\u043E\u043F\u0430\u043B \u0432 \u0442\u043E\u0447\u043A\u0443. \u042D\u0442\u043E \u0431\u044B\u0432\u0430\u0435\u0442 \u043D\u0435\u0447\u0430\u0441\u0442\u043E.",
+    night: "\u0412 \u0442\u0435\u043C\u043D\u043E\u0442\u0435 \u0432\u0441\u0435 \u0448\u0432\u044B \u0432\u0438\u0434\u043D\u044B. \u041C\u043D\u0435 \u043D\u0440\u0430\u0432\u0438\u0442\u0441\u044F."
+  },
+  blackswan: {
+    birthday: "03-14",
+    win: "\u0418\u0445 \u0432\u043E\u0441\u043F\u043E\u043C\u0438\u043D\u0430\u043D\u0438\u044F \u044F \u0441\u043E\u0445\u0440\u0430\u043D\u044E. \u041D\u0435\u043D\u0430\u0434\u043E\u043B\u0433\u043E.",
+    lose: "\u042D\u0442\u043E\u0442 \u0441\u043E\u043D \u043C\u043D\u0435 \u043D\u0435 \u043D\u0440\u0430\u0432\u0438\u0442\u0441\u044F. \u041F\u0440\u043E\u0441\u043D\u0438\u0441\u044C.",
+    gift: "\u0422\u044B \u043F\u043E\u0434\u0430\u0440\u0438\u043B \u043C\u043D\u0435 \u043F\u0430\u043C\u044F\u0442\u044C. \u042F \u0443\u043C\u0435\u044E \u0441 \u043D\u0438\u043C\u0438 \u043E\u0431\u0440\u0430\u0449\u0430\u0442\u044C\u0441\u044F.",
+    night: "\u0422\u0438\u0448\u0435. \u042F \u0440\u0430\u0441\u043F\u043B\u0435\u0442\u0430\u044E \u0447\u044C\u044E-\u0442\u043E \u0438\u0441\u0442\u043E\u0440\u0438\u044E."
+  },
+  feixiao: {
+    birthday: "01-28",
+    win: "\u0412\u0435\u0442\u0435\u0440 \u0433\u043E\u043D\u0438\u0442 \u0441\u0442\u0440\u0435\u043B\u0443 \u0442\u043E\u0447\u043D\u043E \u0432 \u0446\u0435\u043B\u044C.",
+    lose: "\u0412\u0435\u0442\u0435\u0440 \u0441\u043C\u0435\u043D\u0438\u043B\u0441\u044F. \u041F\u043E\u0441\u0447\u0438\u0442\u0430\u0435\u043C \u0437\u0430\u043D\u043E\u0432\u043E.",
+    gift: "\u041E, \u044D\u0442\u043E \u043F\u043E \u043C\u043D\u0435. \u041F\u043E\u0439\u0434\u0451\u043C, \u043E\u0442\u043F\u0440\u0430\u0437\u0434\u043D\u0443\u0435\u043C \u043D\u0430 \u0441\u043A\u043E\u0440\u043E\u0441\u0442\u0438.",
+    night: "\u0412\u0435\u0442\u0435\u0440 \u0441\u0432\u0435\u0436\u0438\u0439. \u0421\u0430\u043C\u043E\u0435 \u0432\u0440\u0435\u043C\u044F \u0434\u043B\u044F \u043F\u0440\u043E\u0433\u0443\u043B\u043A\u0438 \u043F\u043E \u043A\u0440\u044B\u0448\u0430\u043C."
+  },
+  astra: {
+    birthday: "12-31",
+    win: "\u041D\u043E\u0442\u0430 \u0432\u0437\u044F\u0442\u0430. \u0417\u0430\u043B \u0432 \u043D\u0430\u0448\u0435\u043C \u043A\u0430\u0440\u043C\u0430\u043D\u0435.",
+    lose: "\u0411\u044B\u0432\u0430\u0435\u0442. \u041F\u0435\u0440\u0435\u0440\u044B\u0432 \u2014 \u0438 \u0441\u043D\u043E\u0432\u0430 \u043D\u0430 \u0441\u0446\u0435\u043D\u0443.",
+    gift: "\u041A\u0430\u043A \u043A\u0440\u0430\u0441\u0438\u0432\u043E \u0437\u0432\u0443\u0447\u0438\u0442. \u0421\u043F\u0430\u0441\u0438\u0431\u043E, \u044F \u0441\u043F\u043E\u044E \u044D\u0442\u043E \u043F\u0440\u043E \u0442\u0435\u0431\u044F.",
+    night: "\u0413\u043E\u0440\u043E\u0434 \u0437\u0430\u0441\u044B\u043F\u0430\u0435\u0442 \u043F\u043E\u0434 \u043C\u043E\u0439 \u0433\u043E\u043B\u043E\u0441. \u0421\u043B\u044B\u0448\u0438\u0448\u044C?"
+  },
+  caesar: {
+    birthday: "05-01",
+    win: "\u041A\u043E\u0440\u043E\u043D\u0430 \u043D\u0430 \u043C\u0435\u0441\u0442\u0435. \u0414\u043E\u0440\u043E\u0433\u0430 \u0441\u0432\u043E\u0431\u043E\u0434\u043D\u0430.",
+    lose: "\u0423\u043F\u0430\u043B\u0438 \u2014 \u0432\u0441\u0442\u0430\u043B\u0438. \u0411\u0430\u0439\u043A\u0435\u0440\u044B \u043F\u043E-\u0434\u0440\u0443\u0433\u043E\u043C\u0443 \u043D\u0435 \u0443\u043C\u0435\u044E\u0442.",
+    gift: "\u041F\u043E\u0434\u0430\u0440\u043E\u043A \u0434\u043B\u044F \u041A\u043E\u0440\u043E\u043B\u044F? \u0422\u044B \u0442\u043E\u0447\u043D\u043E \u043C\u043E\u0439 \u0447\u0435\u043B\u043E\u0432\u0435\u043A.",
+    night: "\u041F\u0430\u0445\u043D\u0435\u0442 \u0431\u0435\u043D\u0437\u0438\u043D\u043E\u043C \u0438 \u0434\u043E\u0436\u0434\u0451\u043C. \u041D\u043E\u0447\u044C \u043D\u0430\u0448\u0430."
+  },
+  ellen: {
+    birthday: "03-03",
+    win: "\u0412\u043E\u0442 \u0438 \u0432\u0441\u0451. \u042F \u043F\u043E\u0439\u0434\u0443 \u0441\u043F\u0430\u0442\u044C.",
+    lose: "\u0425\u0432\u043E\u0441\u0442 \u0431\u043E\u043B\u0438\u0442. \u0418 \u0433\u043E\u0440\u0434\u043E\u0441\u0442\u044C. \u041D\u0435\u043C\u043D\u043E\u0433\u043E.",
+    gift: "\u0421\u043F\u0430\u0441\u0438\u0431\u043E. \u042F... \u043D\u0435 \u043F\u0440\u043E\u0442\u0438\u0432 \u0442\u0430\u043A\u0438\u0445 \u0441\u044E\u0440\u043F\u0440\u0438\u0437\u043E\u0432.",
+    night: "\u041D\u043E\u0447\u044C \u2014 \u043C\u043E\u0439 \u0447\u0430\u0441. \u041D\u0435 \u043C\u0435\u0448\u0430\u0439 \u0430\u043A\u0443\u043B\u0435 \u043F\u043B\u0430\u0432\u0430\u0442\u044C."
+  },
+  evelyn: {
+    birthday: "11-11",
+    win: "\u041E\u0434\u0438\u043D \u0432\u044B\u0441\u0442\u0440\u0435\u043B. \u0412\u0442\u043E\u0440\u043E\u0439 \u043D\u0435 \u043F\u043E\u043D\u0430\u0434\u043E\u0431\u0438\u043B\u0441\u044F.",
+    lose: "\u041F\u0435\u0440\u0447\u0430\u0442\u043A\u0430 \u0431\u044B\u043B\u0430 \u043D\u0435 \u043F\u043E \u0440\u0443\u043A\u0435. \u0412 \u0441\u043B\u0435\u0434\u0443\u044E\u0449\u0438\u0439 \u0440\u0430\u0437 \u2014 \u043F\u043E \u0440\u0443\u043A\u0435.",
+    gift: "\u0422\u044B \u0437\u043D\u0430\u0435\u0448\u044C, \u0447\u0442\u043E \u044D\u0442\u043E \u0437\u043D\u0430\u0447\u0438\u0442. \u042F \u043D\u0435 \u0437\u0430\u0431\u0443\u0434\u0443.",
+    night: "\u0412 \u043F\u043E\u043B\u043D\u043E\u0447\u044C \u0432\u0441\u0435 \u043C\u0430\u0441\u043A\u0438 \u0441\u043D\u0438\u043C\u0430\u044E\u0442. \u0414\u0430\u0436\u0435 \u043C\u043E\u044E."
+  },
+  sunbringer: {
+    birthday: "06-21",
+    win: "\u0421\u043E\u043B\u043D\u0446\u0435 \u043D\u0435 \u0433\u0430\u0441\u043D\u0435\u0442 \u2014 \u0434\u0430\u0436\u0435 \u043D\u043E\u0447\u044C\u044E.",
+    lose: "\u0422\u0435\u043D\u044C \u043B\u0435\u0433\u043B\u0430 \u043D\u0430 \u0449\u0438\u0442. \u041E\u043D\u0430 \u0443\u0439\u0434\u0451\u0442.",
+    gift: "\u0421\u0432\u0435\u0442 \u2014 \u044D\u0442\u043E \u0442\u043E, \u0447\u0442\u043E \u0434\u0430\u0440\u044F\u0442. \u0421\u043F\u0430\u0441\u0438\u0431\u043E.",
+    night: "\u042F \u0431\u0443\u0434\u0443 \u0441\u0432\u0435\u0442\u0438\u0442\u044C \u0432 \u0442\u0435\u043C\u043D\u043E\u0442\u0435. \u0414\u0435\u0440\u0436\u0438\u0441\u044C \u0440\u044F\u0434\u043E\u043C."
+  },
+  trigger: {
+    birthday: "10-04",
+    win: "\u0426\u0435\u043B\u044C \u043F\u043E\u0440\u0430\u0436\u0435\u043D\u0430. \u0420\u0430\u0431\u043E\u0442\u0430 \u0437\u0430\u043A\u0440\u044B\u0442\u0430.",
+    lose: "\u041F\u0440\u043E\u043C\u0430\u0445. \u0411\u0435\u0440\u0443 \u043F\u043E\u043F\u0440\u0430\u0432\u043A\u0443 \u043D\u0430 \u0431\u0443\u0434\u0443\u0449\u0435\u0435.",
+    gift: "\u041F\u0440\u0438\u043D\u044F\u0442\u043E. \u0417\u0430\u043F\u0438\u0441\u0430\u043D\u043E. \u0421\u043F\u0430\u0441\u0438\u0431\u043E.",
+    night: "\u041D\u0430 \u043A\u0440\u044B\u0448\u0435 \u043B\u0443\u0447\u0448\u0438\u0439 \u043E\u0431\u0437\u043E\u0440. \u0418 \u043B\u0443\u0447\u0448\u0438\u0439 \u0437\u0430\u043A\u0430\u0442."
+  },
+  zhuyuan: {
+    birthday: "04-09",
+    win: "\u041F\u0430\u0442\u0440\u0443\u043B\u044C \u0441\u043F\u0440\u0430\u0432\u0438\u043B\u0441\u044F. \u041D\u0438\u043A\u0442\u043E \u043D\u0435 \u043F\u043E\u0441\u0442\u0440\u0430\u0434\u0430\u043B? \u041E\u0442\u043B\u0438\u0447\u043D\u043E.",
+    lose: "\u041D\u0430\u0440\u0443\u0448\u0438\u0442\u0435\u043B\u0438 \u043E\u043A\u0430\u0437\u0430\u043B\u0438\u0441\u044C \u0448\u0443\u0441\u0442\u0440\u0435\u0435. \u0412 \u0441\u043B\u0435\u0434\u0443\u044E\u0449\u0438\u0439 \u0440\u0430\u0437 \u2014 \u043D\u0435\u0442.",
+    gift: "\u0421\u043F\u0430\u0441\u0438\u0431\u043E. \u041F\u043E\u0441\u043B\u0435 \u0441\u043C\u0435\u043D\u044B \u0437\u0430\u0439\u0434\u0443 \u0437\u0430 \u0442\u043E\u0431\u043E\u0439.",
+    night: "\u0413\u043E\u0440\u043E\u0434 \u0441\u043F\u0438\u0442. \u0417\u043D\u0430\u0447\u0438\u0442, \u044F \u043D\u0430 \u043F\u043E\u0441\u0442\u0443."
+  },
+  asuna: {
+    birthday: "09-30",
+    win: "\u0412\u043E\u0442 \u0438 \u0432\u0441\u0451! \u0410 \u0442\u0435\u043F\u0435\u0440\u044C \u2014 \u043F\u0435\u0440\u0435\u043A\u0443\u0441\u0438\u043C?",
+    lose: "\u041D\u0438\u0447\u0435\u0433\u043E, \u044F \u0431\u044B\u0441\u0442\u0440\u043E \u0443\u0447\u0443\u0441\u044C.",
+    gift: "\u0421\u043F\u0430\u0441\u0438\u0431\u043E! \u042F \u0438\u0441\u043F\u0435\u043A\u0443 \u0447\u0442\u043E-\u043D\u0438\u0431\u0443\u0434\u044C \u0432\u043A\u0443\u0441\u043D\u043E\u0435 \u0432 \u043E\u0442\u0432\u0435\u0442.",
+    night: "\u041D\u043E\u0447\u044C \u0442\u0438\u0445\u0430\u044F. \u041C\u043E\u0436\u043D\u043E \u043F\u0440\u043E\u0441\u0442\u043E \u043F\u043E\u0441\u0438\u0434\u0435\u0442\u044C \u0440\u044F\u0434\u043E\u043C."
+  },
+  echidna: {
+    birthday: "02-14",
+    win: "\u0425\u043E\u0440\u043E\u0448\u043E. \u042D\u0442\u0430 \u043F\u043E\u0431\u0435\u0434\u0430 \u0431\u0443\u0434\u0435\u0442 \u043C\u043E\u0435\u0439 \u043B\u044E\u0431\u0438\u043C\u043E\u0439.",
+    lose: "\u041F\u043E\u0440\u0430\u0436\u0435\u043D\u0438\u0435? \u041A\u0430\u043A\u043E\u0439 \u0440\u0435\u0434\u043A\u0438\u0439 \u044D\u043A\u0437\u0435\u043C\u043F\u043B\u044F\u0440. \u0418\u0437\u0443\u0447\u0443.",
+    gift: "\u0414\u043B\u044F \u043C\u0435\u043D\u044F? \u042F \u0438 \u043D\u0435 \u0437\u043D\u0430\u043B\u0430, \u0447\u0442\u043E \u044D\u0442\u043E \u0442\u0430\u043A \u043F\u0440\u0438\u044F\u0442\u043D\u043E.",
+    night: "\u0422\u0438\u0448\u0438\u043D\u0430 \u2014 \u0440\u0435\u0434\u043A\u0438\u0439 \u0432\u0438\u0434. \u0414\u0430\u0432\u0430\u0439 \u043F\u043E\u0441\u0438\u0434\u0438\u043C \u0432 \u043D\u0435\u0439."
+  },
+  emilia: {
+    birthday: "09-22",
+    win: "\u041F\u043E\u043B\u0443\u0447\u0438\u043B\u043E\u0441\u044C! \u042F \u0440\u0430\u0434\u0430, \u0447\u0442\u043E \u043C\u044B \u0441\u043F\u0440\u0430\u0432\u0438\u043B\u0438\u0441\u044C.",
+    lose: "\u041D\u0438\u0447\u0435\u0433\u043E \u0441\u0442\u0440\u0430\u0448\u043D\u043E\u0433\u043E. \u0413\u043B\u0430\u0432\u043D\u043E\u0435 \u2014 \u0432\u0441\u0435 \u0436\u0438\u0432\u044B.",
+    gift: "\u0421\u043F\u0430\u0441\u0438\u0431\u043E. \u042D\u0442\u043E \u043E\u0447\u0435\u043D\u044C \u0442\u0451\u043F\u043B\u044B\u0439 \u043F\u043E\u0434\u0430\u0440\u043E\u043A.",
+    night: "\u041B\u0443\u043D\u0430 \u0441\u0435\u0433\u043E\u0434\u043D\u044F \u0442\u0430\u043A\u0430\u044F \u044F\u0441\u043D\u0430\u044F. \u041F\u043E\u0439\u0434\u0451\u043C \u0441\u043C\u043E\u0442\u0440\u0435\u0442\u044C?"
+  },
+  gura: {
+    birthday: "06-20",
+    win: "\u0410\u0445\u0430-\u0430-\u0445\u0430! \u0410\u043A\u0443\u043B\u0430 \u043A\u0443\u0441\u0430\u0435\u0442 \u0431\u043E\u043B\u044C\u043D\u043E!",
+    lose: "\u0410\u0439! \u041D\u0443 \u043B\u0430\u0434\u043D\u043E. \u0410\u043A\u0443\u043B\u044B \u0443\u043C\u0435\u044E\u0442 \u043F\u043B\u0430\u0432\u0430\u0442\u044C \u0434\u0430\u043B\u044C\u0448\u0435.",
+    gift: "\u041E\u0439-\u043E\u0439! \u0421\u043F\u0430\u0441\u0438\u0431\u043E-\u0441\u043F\u0430\u0441\u0438\u0431\u043E! \u0422\u044B \u043B\u0443\u0447\u0448\u0438\u0439!",
+    night: "\u041D\u043E\u0447\u044C \u2014 \u0432\u0440\u0435\u043C\u044F \u043F\u0440\u0438\u043B\u0438\u0432\u043E\u0432. \u041F\u043E\u0439\u0434\u0451\u043C \u0448\u0443\u043C\u0435\u0442\u044C!"
+  },
+  makima: {
+    birthday: "03-07",
+    win: "\u0412\u0441\u0451 \u0448\u043B\u043E \u043F\u043E \u043F\u043B\u0430\u043D\u0443. \u0422\u0432\u043E\u0435\u043C\u0443 \u0438\u043B\u0438 \u043C\u043E\u0435\u043C\u0443 \u2014 \u043D\u0435\u0432\u0430\u0436\u043D\u043E.",
+    lose: "\u041D\u0435\u043E\u0436\u0438\u0434\u0430\u043D\u043D\u043E. \u041B\u044E\u0431\u043B\u044E \u043D\u0435\u043E\u0436\u0438\u0434\u0430\u043D\u043D\u043E\u0435.",
+    gift: "\u0422\u044B \u0434\u0430\u0440\u0438\u0448\u044C \u043C\u043D\u0435 \u0432\u0435\u0449\u0438. \u041A\u0430\u043A \u043C\u0438\u043B\u043E.",
+    night: "\u0421\u044F\u0434\u044C. \u042F \u0445\u043E\u0447\u0443 \u043F\u043E\u0441\u043B\u0443\u0448\u0430\u0442\u044C, \u043E \u0447\u0451\u043C \u0442\u044B \u043C\u043E\u043B\u0447\u0438\u0448\u044C."
+  },
+  marin: {
+    birthday: "05-05",
+    win: "\u041A\u044C\u044E! \u041C\u044B \u044D\u0442\u043E \u0441\u0434\u0435\u043B\u0430\u043B\u0438!",
+    lose: "\u0423-\u0443-\u0443... \u041D\u043E \u044F \u043D\u0435 \u0441\u0434\u0430\u043C\u0441\u044F, \u0432\u043E\u0442 \u0443\u0432\u0438\u0434\u0438\u0448\u044C!",
+    gift: "\u0414\u043B\u044F \u043C\u0435\u043D\u044F? \u041A\u044C\u044E-\u0443! \u0422\u044B \u043F\u0440\u043E\u0441\u0442\u043E \u0434\u0443\u0448\u043A\u0430.",
+    night: "\u041D\u043E\u0447\u044C, \u043A\u043E\u0441\u043F\u043B\u0435\u0439, \u043B\u0443\u043D\u0430... \u0418\u0434\u0435\u0430\u043B\u044C\u043D\u043E!"
+  },
+  rem: {
+    birthday: "02-02",
+    win: "\u0420\u0435\u043C \u0441\u043F\u0440\u0430\u0432\u0438\u043B\u0430\u0441\u044C. \u041F\u043E\u0436\u0430\u043B\u0443\u0439\u0441\u0442\u0430, \u043D\u0435 \u0445\u0432\u0430\u043B\u0438\u0442\u0435 \u0441\u043B\u0438\u0448\u043A\u043E\u043C \u0441\u0438\u043B\u044C\u043D\u043E.",
+    lose: "\u041F\u0440\u043E\u0441\u0442\u0438\u0442\u0435. \u0420\u0435\u043C \u0438\u0441\u043F\u0440\u0430\u0432\u0438\u0442\u0441\u044F.",
+    gift: "\u0414\u043B\u044F \u0420\u0435\u043C? \u042F... \u044F \u043E\u0447\u0435\u043D\u044C \u0442\u0440\u043E\u043D\u0443\u0442\u0430. \u0421\u043F\u0430\u0441\u0438\u0431\u043E.",
+    night: "\u0420\u0435\u043C \u043F\u043E\u0441\u043B\u0435\u0434\u0438\u0442, \u0447\u0442\u043E\u0431\u044B \u0442\u044B \u0445\u043E\u0440\u043E\u0448\u043E \u0441\u043F\u0430\u043B."
+  },
+  yoruichi: {
+    birthday: "01-01",
+    win: "\u0411\u044B\u0441\u0442\u0440\u043E? \u042D\u0442\u043E \u043C\u0435\u0434\u043B\u0435\u043D\u043D\u043E. \u041D\u043E \u0441\u043E\u0439\u0434\u0451\u0442.",
+    lose: "\u0425\u043E\u0440\u043E\u0448\u0438\u0439 \u0445\u043E\u0434. \u0414\u0430\u0436\u0435 \u044F \u043D\u0435 \u043E\u0436\u0438\u0434\u0430\u043B\u0430.",
+    gift: "\u0425\u043C, \u043D\u0435\u043F\u043B\u043E\u0445\u043E. \u0418\u0437 \u0442\u0435\u0431\u044F \u0432\u044B\u0439\u0434\u0435\u0442 \u0442\u043E\u043B\u043A.",
+    night: "\u0412\u0441\u043F\u044B\u0448\u043A\u0430 \u0432\u0438\u0434\u043D\u0430 \u0442\u043E\u043B\u044C\u043A\u043E \u0432 \u0442\u0435\u043C\u043D\u043E\u0442\u0435. \u041F\u043E\u0431\u0435\u0436\u0430\u043B\u0438?"
+  }
+};
+function voiceOf(heroineId) {
+  return HEROINE_VOICES[heroineId];
+}
+function birthdaysOn(monthDay) {
+  return Object.entries(HEROINE_VOICES).filter(([, v]) => v.birthday === monthDay).map(([id]) => id);
+}
+
+// server/voices.ts
+function lineFor(heroineId, kind) {
+  const v = voiceOf(heroineId);
+  const h = HEROINE_BY_ID.get(heroineId);
+  if (!v || !h)
+    return null;
+  return { heroineId, name: h.name, line: v[kind] };
+}
+function battleVoiceLine(heroineId, win) {
+  if (!heroineId)
+    return null;
+  return lineFor(heroineId, win ? "win" : "lose");
+}
+function giftVoiceLine(heroineId) {
+  return lineFor(heroineId, "gift");
+}
+function lineOfNight(day = dayNumber()) {
+  const h = HEROINES[(day % HEROINES.length + HEROINES.length) % HEROINES.length];
+  return lineFor(h.id, "night");
+}
+async function birthdayView(store, playerId, today = dayKey()) {
+  const year = Number(today.slice(0, 4));
+  const ids = birthdaysOn(today.slice(5));
+  const out = [];
+  for (const id of ids) {
+    const h = HEROINE_BY_ID.get(id);
+    if (!h)
+      continue;
+    const row = await store.get("SELECT 1 AS x FROM birthday_gifts WHERE player_id = ?1 AND heroine_id = ?2 AND year = ?3", playerId, id, year);
+    out.push({
+      heroineId: id,
+      name: h.name,
+      title: h.title,
+      kanji: h.kanji,
+      claimed: !!row,
+      sparks: BIRTHDAY_SPARKS
+    });
+  }
+  return out;
+}
+async function claimBirthday(store, playerId, heroineId, today = dayKey()) {
+  if (!birthdaysOn(today.slice(5)).includes(heroineId)) {
+    const err = new Error("\u0421\u0435\u0433\u043E\u0434\u043D\u044F \u043D\u0435 \u0435\u0451 \u0434\u0435\u043D\u044C \u0440\u043E\u0436\u0434\u0435\u043D\u0438\u044F");
+    err.status = 400;
+    throw err;
+  }
+  const year = Number(today.slice(0, 4));
+  const changed = await store.runChanges("INSERT OR IGNORE INTO birthday_gifts (player_id, heroine_id, year, at) VALUES (?1, ?2, ?3, ?4)", playerId, heroineId, year, Date.now());
+  if (!changed) {
+    const err = new Error("\u041F\u043E\u0434\u0430\u0440\u043E\u043A \u0437\u0430 \u044D\u0442\u043E\u0442 \u0434\u0435\u043D\u044C \u0440\u043E\u0436\u0434\u0435\u043D\u0438\u044F \u0443\u0436\u0435 \u043F\u043E\u043B\u0443\u0447\u0435\u043D");
+    err.status = 409;
+    throw err;
+  }
+  const sparks = await creditSparks(store, playerId, BIRTHDAY_SPARKS, "birthday", heroineId);
+  return { gained: BIRTHDAY_SPARKS, sparks, echoLine: giftVoiceLine(heroineId) };
+}
+
+// server/notify.ts
+var DAY_MS = 86400000;
+async function setNotify(store, playerId, enabled) {
+  await store.run(`INSERT INTO player_notify (player_id, enabled, at) VALUES (?1, ?2, ?3)
+     ON CONFLICT(player_id) DO UPDATE SET enabled = ?2, at = ?3`, playerId, enabled ? 1 : 0, Date.now());
+  return { enabled };
+}
+async function notifyEnabled(store, playerId) {
+  const row = await store.get("SELECT enabled FROM player_notify WHERE player_id = ?1", playerId);
+  return !!row?.enabled;
+}
+async function sendMessage(botToken, payload) {
+  try {
+    const res = await fetch(`https://api.telegram.org/bot${botToken}/sendMessage`, {
+      method: "POST",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify(payload)
+    });
+    const data = await res.json().catch(() => ({ ok: false }));
+    return !!data.ok;
+  } catch {
+    return false;
+  }
+}
+async function runEveningNotify(store, botToken, webAppUrl, day = dayKey(), limit = 100) {
+  const rows = await store.all(`SELECT p.id, p.name, p.last_seal, s.current
+     FROM player_notify n
+     JOIN players p ON p.id = n.player_id
+     LEFT JOIN player_streaks s ON s.player_id = p.id
+     WHERE n.enabled = 1 LIMIT ?1`, Math.max(1, Math.min(500, limit)));
+  let sent = 0;
+  let skipped = 0;
+  let failed = 0;
+  for (const p of rows) {
+    if (p.last_seal === day) {
+      skipped++;
+      continue;
+    }
+    const created = await store.get("SELECT created_at FROM players WHERE id = ?1", p.id);
+    if (created && Date.now() - created.created_at < DAY_MS && p.last_seal === null) {
+      skipped++;
+      continue;
+    }
+    const claimed = await store.runChanges("INSERT OR IGNORE INTO notify_log (player_id, day, kind, at) VALUES (?1, ?2, 'evening', ?3)", p.id, day, Date.now());
+    if (!claimed) {
+      skipped++;
+      continue;
+    }
+    const streak = p.current && p.current > 0 ? `\u0421\u0435\u0440\u0438\u044F \u2014 ${p.current} ${pluralDays(p.current)}. ` : "";
+    const ok = await sendMessage(botToken, {
+      chat_id: p.id,
+      text: `\uD83C\uDF19 <b>\u041F\u0435\u0447\u0430\u0442\u044C \u0435\u0449\u0451 \u043D\u0435 \u0441\u0442\u043E\u0438\u0442</b>
+
+` + `${streak}\u0417\u0430\u0433\u043B\u044F\u043D\u0438 \u0432 \xAB\u041D\u043E\u0447\u043D\u043E\u0439 \u0430\u043B\u044C\u0431\u043E\u043C\xBB \u2014 \u0434\u043D\u0435\u0432\u043D\u0430\u044F \u043F\u0435\u0447\u0430\u0442\u044C \u0434\u0430\u0441\u0442 +40 \u0438\u0441\u043A\u0440 \u0438 +1 \u044D\u0445\u043E.`,
+      parse_mode: "HTML",
+      reply_markup: { inline_keyboard: [[{ text: "\uD83C\uDF19 \u041E\u0442\u043A\u0440\u044B\u0442\u044C \u0438\u0433\u0440\u0443", web_app: { url: webAppUrl } }]] }
+    });
+    if (ok)
+      sent++;
+    else {
+      failed++;
+      await store.run("DELETE FROM notify_log WHERE player_id = ?1 AND day = ?2 AND kind = 'evening'", p.id, day);
+    }
+  }
+  return { sent, skipped, failed };
+}
+function pluralDays(n) {
+  const mod10 = n % 10;
+  const mod100 = n % 100;
+  if (mod10 === 1 && mod100 !== 11)
+    return "\u0434\u0435\u043D\u044C";
+  if (mod10 >= 2 && mod10 <= 4 && (mod100 < 12 || mod100 > 14))
+    return "\u0434\u043D\u044F";
+  return "\u0434\u043D\u0435\u0439";
 }
 
 // content/cards.ts
@@ -931,6 +1375,10 @@ async function stateView(store, player, authMode) {
     pendingOffer: offerRow ? offerView(offerRow) : null,
     album: { owned: albumCount?.n ?? 0, total: CARDS.length },
     hallSeals: { used: sealsToday?.n ?? 0, limit: ECONOMY.hallSealLimit },
+    streak: await streakView(store, player.id, day),
+    birthdays: await birthdayView(store, player.id, day),
+    lineOfNight: lineOfNight(dn),
+    notify: await notifyEnabled(store, player.id),
     constants: ECONOMY,
     authMode
   };
@@ -1076,7 +1524,13 @@ async function manifestCard(store, player, instanceId) {
     throw new ApiError(404, "\u041A\u0430\u0440\u0442\u043E\u0447\u043A\u0430 \u043D\u0435 \u043D\u0430\u0439\u0434\u0435\u043D\u0430");
   const card = CARD_BY_ID.get(inst.card_id);
   if (inst.manifested) {
-    return { already: true, card: cardData(card, true), sparks: player.sparks, gained: 0 };
+    return {
+      already: true,
+      card: cardData(card, true),
+      sparks: player.sparks,
+      gained: 0,
+      gift: giftVoiceLine(card.heroine)
+    };
   }
   await store.run("UPDATE instances SET manifested = 1 WHERE id = ?1", instanceId);
   await addSparks(store, player.id, ECONOMY.manifestSparks, "manifest", card.id);
@@ -1087,7 +1541,8 @@ async function manifestCard(store, player, instanceId) {
     already: false,
     card: cardData(card, true),
     gained: ECONOMY.manifestSparks,
-    sparks: fresh.sparks
+    sparks: fresh.sparks,
+    gift: giftVoiceLine(card.heroine)
   };
 }
 function scoreHits(cards, theme) {
@@ -1237,8 +1692,9 @@ async function dailySeal(store, player) {
   await addSparks(store, player.id, ECONOMY.sealSparks, "seal", day);
   await log(store, player.id, "seal", ECONOMY.sealSparks, day);
   const echo = await addEcho(store, player.id, ECHO_PER_SEAL);
+  const streak = await touchStreak(store, player.id, day);
   const fresh = await getPlayer(store, player.id);
-  return { gained: ECONOMY.sealSparks, sparks: fresh.sparks, echo };
+  return { gained: ECONOMY.sealSparks, sparks: fresh.sparks, echo, streak };
 }
 async function dismantle(store, player, instanceId) {
   const inst = await store.get("SELECT * FROM instances WHERE id = ?1", instanceId);
@@ -2568,7 +3024,14 @@ async function battleAction(store, playerId, battleId, action) {
          ON CONFLICT(battle_id) DO NOTHING`, battleId, playerId, stage.id, JSON.stringify(rewards ?? { sparks: 0 }), Date.now());
     }
     await store.run("UPDATE battle_states SET state = ?1, seq = seq + 1, status = ?2 WHERE battle_id = ?3", JSON.stringify(state), state.status, battleId);
-    return { battleId, stageId: parsed.stageId, status: state.status, state, events, rewards };
+    let voice = null;
+    const firstInstId = battleInstanceIds[0];
+    if (firstInstId) {
+      const inst = await store.get("SELECT card_id FROM instances WHERE id = ?1", firstInstId);
+      const card = inst ? CARD_BY_ID.get(inst.card_id) : null;
+      voice = battleVoiceLine(card?.heroine, win);
+    }
+    return { battleId, stageId: parsed.stageId, status: state.status, state, events, rewards, voice };
   }
   await store.run("UPDATE battle_states SET state = ?1, seq = seq + 1 WHERE battle_id = ?2", JSON.stringify(state), battleId);
   return { battleId, stageId: parsed.stageId, status: state.status, state, events };
@@ -2888,7 +3351,7 @@ async function buyArchiveItem(store, playerId, itemId, day = dayKey()) {
 }
 
 // server/stars.ts
-var DAY_MS = 86400000;
+var DAY_MS2 = 86400000;
 var STARS_PAYLOAD_PREFIX = "noyume-pay:";
 async function tgApi(botToken, method, payload) {
   try {
@@ -2989,7 +3452,7 @@ async function deliverProduct(store, playerId, product, cardId) {
   if (product.kind === "pass") {
     const row = await store.get("SELECT until FROM player_passes WHERE player_id = ?1", playerId);
     const base = row && row.until > now ? row.until : now;
-    const until = base + PASS_DURATION_DAYS * DAY_MS;
+    const until = base + PASS_DURATION_DAYS * DAY_MS2;
     await store.run(`INSERT INTO player_passes (player_id, until, bought_at) VALUES (?1, ?2, ?3)
        ON CONFLICT(player_id) DO UPDATE SET until = ?2, bought_at = ?3`, playerId, until, now);
   } else if (product.kind === "cosmetic") {
@@ -3020,6 +3483,30 @@ async function devPay(store, playerId, invoiceId) {
     currency: "XTR"
   });
 }
+async function markRefunded(store, pay) {
+  const now = Date.now();
+  await store.run("UPDATE stars_payments SET status = 'refunded', refunded_at = ?1 WHERE charge_id = ?2", now, pay.charge_id);
+  const product = getStarsProduct(pay.product_id);
+  if (product?.kind === "pass") {
+    await store.run("UPDATE player_passes SET until = MIN(until, ?1) WHERE player_id = ?2", now, pay.player_id);
+  } else if (product?.kind === "cosmetic") {
+    await store.run("DELETE FROM player_cosmetics WHERE player_id = ?1 AND item_id = ?2", pay.player_id, product.id);
+  } else if (product?.kind === "portrait" && pay.card_id) {
+    await store.run("DELETE FROM player_portraits WHERE player_id = ?1 AND card_id = ?2", pay.player_id, pay.card_id);
+    const inst = await store.get("SELECT id FROM instances WHERE player_id = ?1 AND card_id = ?2 AND source = 'stars' ORDER BY acquired_at DESC LIMIT 1", pay.player_id, pay.card_id);
+    if (inst)
+      await store.run("DELETE FROM instances WHERE id = ?1", inst.id);
+  }
+}
+async function handleRefundedPayment(store, rp) {
+  const pay = await store.get("SELECT * FROM stars_payments WHERE charge_id = ?1", rp.telegram_payment_charge_id);
+  if (!pay)
+    return { ok: false, reason: "unknown_payment" };
+  if (pay.status === "refunded")
+    return { ok: true, already: true };
+  await markRefunded(store, pay);
+  return { ok: true, already: false };
+}
 async function claimPassDaily(store, playerId, day = dayKey()) {
   const row = await store.get("SELECT until FROM player_passes WHERE player_id = ?1", playerId);
   if (!row || row.until <= Date.now())
@@ -3048,7 +3535,7 @@ async function starsView(store, playerId) {
   const pass = await store.get("SELECT until FROM player_passes WHERE player_id = ?1", playerId);
   const now = Date.now();
   const active = !!pass && pass.until > now;
-  const daysLeft = active ? Math.ceil((pass.until - now) / DAY_MS) : 0;
+  const daysLeft = active ? Math.ceil((pass.until - now) / DAY_MS2) : 0;
   const claimedToday = await store.get("SELECT 1 AS x FROM pass_days WHERE player_id = ?1 AND day = ?2", playerId, dayKey());
   const cosmetics = await store.all("SELECT item_id FROM player_cosmetics WHERE player_id = ?1", playerId);
   const portraits = await store.all("SELECT card_id FROM player_portraits WHERE player_id = ?1", playerId);
@@ -3116,7 +3603,12 @@ var STATEMENTS = [
   `CREATE TABLE IF NOT EXISTS player_passes (player_id TEXT PRIMARY KEY, until INTEGER NOT NULL DEFAULT 0, bought_at INTEGER NOT NULL)`,
   `CREATE TABLE IF NOT EXISTS pass_days (player_id TEXT NOT NULL, day TEXT NOT NULL, PRIMARY KEY (player_id, day))`,
   `CREATE TABLE IF NOT EXISTS player_cosmetics (player_id TEXT NOT NULL, item_id TEXT NOT NULL, at INTEGER NOT NULL, PRIMARY KEY (player_id, item_id))`,
-  `CREATE TABLE IF NOT EXISTS player_portraits (player_id TEXT NOT NULL, card_id TEXT NOT NULL, at INTEGER NOT NULL, PRIMARY KEY (player_id, card_id))`
+  `CREATE TABLE IF NOT EXISTS player_portraits (player_id TEXT NOT NULL, card_id TEXT NOT NULL, at INTEGER NOT NULL, PRIMARY KEY (player_id, card_id))`,
+  `CREATE TABLE IF NOT EXISTS player_streaks (player_id TEXT PRIMARY KEY, current INTEGER NOT NULL DEFAULT 0, best INTEGER NOT NULL DEFAULT 0, last_day TEXT, grace_at INTEGER NOT NULL DEFAULT 0)`,
+  `CREATE TABLE IF NOT EXISTS birthday_gifts (player_id TEXT NOT NULL, heroine_id TEXT NOT NULL, year INTEGER NOT NULL, at INTEGER NOT NULL, PRIMARY KEY (player_id, heroine_id, year))`,
+  `CREATE TABLE IF NOT EXISTS player_notify (player_id TEXT PRIMARY KEY, enabled INTEGER NOT NULL DEFAULT 0, at INTEGER NOT NULL DEFAULT 0)`,
+  `CREATE TABLE IF NOT EXISTS notify_log (player_id TEXT NOT NULL, day TEXT NOT NULL, kind TEXT NOT NULL, at INTEGER NOT NULL, PRIMARY KEY (player_id, day, kind))`,
+  `CREATE TABLE IF NOT EXISTS support_messages (id INTEGER PRIMARY KEY AUTOINCREMENT, player_id TEXT NOT NULL, text TEXT NOT NULL, at INTEGER NOT NULL)`
 ];
 
 class D1Store {
@@ -3161,6 +3653,37 @@ class D1Store {
 
 // server/telegram-worker.ts
 import { createHmac as createHmac2, timingSafeEqual as timingSafeEqual2 } from "node:crypto";
+
+// content/legal.ts
+var TERMS_TEXT = `\uD83D\uDCDC <b>\u0423\u0441\u043B\u043E\u0432\u0438\u044F NoYume</b>
+
+` + `\u2022 \u0418\u0433\u0440\u0430 \u0431\u0435\u0441\u043F\u043B\u0430\u0442\u043D\u0430\u044F. \u041F\u043B\u0430\u0442\u043D\u044B\u0435 \u0442\u043E\u0432\u0430\u0440\u044B \u2014 \u0442\u043E\u043B\u044C\u043A\u043E \u0437\u0430 Telegram Stars \u0438 \u0442\u043E\u043B\u044C\u043A\u043E \u0441 \u0438\u0437\u0432\u0435\u0441\u0442\u043D\u044B\u043C \u0441\u043E\u0441\u0442\u0430\u0432\u043E\u043C: \u043B\u0443\u043D\u043D\u044B\u0439 \u043F\u0440\u043E\u043F\u0443\u0441\u043A, \u043F\u043E\u0440\u0442\u0440\u0435\u0442\u044B \u043A\u0430\u0440\u0442\u043E\u0447\u0435\u043A, \u043A\u043E\u0441\u043C\u0435\u0442\u0438\u043A\u0430 \u0437\u0430\u043B\u0430.
+` + `\u2022 \u0421\u043B\u0443\u0447\u0430\u0439\u043D\u044B\u0435 \u043D\u0430\u0433\u0440\u0430\u0434\u044B (\u0448\u043A\u0430\u0442\u0443\u043B\u043A\u0430) \u043F\u043E\u043A\u0443\u043F\u0430\u044E\u0442\u0441\u044F \u0442\u043E\u043B\u044C\u043A\u043E \u0437\u0430 \u0438\u0433\u0440\u043E\u0432\u044B\u0435 \u0438\u0441\u043A\u0440\u044B. \u0417\u0430 Stars \u0441\u043B\u0443\u0447\u0430\u0439\u043D\u044B\u0445 \u043D\u0430\u0433\u0440\u0430\u0434 \u043D\u0435\u0442.
+` + `\u2022 \u0412\u0441\u0435 \u0446\u0435\u043D\u044B \u0438 \u0441\u043E\u0441\u0442\u0430\u0432 \u0443\u043A\u0430\u0437\u0430\u043D\u044B \u043D\u0430 \u044D\u043A\u0440\u0430\u043D\u0435 \u043E\u043F\u043B\u0430\u0442\u044B \u0434\u043E \u0441\u043F\u0438\u0441\u0430\u043D\u0438\u044F.
+` + `\u2022 \u0418\u0433\u0440\u043E\u0432\u043E\u0439 \u043F\u0440\u043E\u0433\u0440\u0435\u0441\u0441 \u0445\u0440\u0430\u043D\u0438\u0442\u0441\u044F \u043D\u0430 \u0441\u0435\u0440\u0432\u0435\u0440\u0435 \u0438 \u043F\u0440\u0438\u0432\u044F\u0437\u0430\u043D \u043A \u0442\u0432\u043E\u0435\u043C\u0443 Telegram-\u0430\u043A\u043A\u0430\u0443\u043D\u0442\u0443.
+` + `\u2022 \u0412\u0435\u0440\u043D\u0443\u0442\u044C Stars \u0437\u0430 \u043F\u043E\u043A\u0443\u043F\u043A\u0443 \u043C\u043E\u0436\u043D\u043E \u0447\u0435\u0440\u0435\u0437 /paysupport. \u041F\u043E\u0441\u043B\u0435 \u0432\u043E\u0437\u0432\u0440\u0430\u0442\u0430 \u0442\u043E\u0432\u0430\u0440 \u043E\u0442\u0437\u044B\u0432\u0430\u0435\u0442\u0441\u044F.
+` + "\u2022 \u0418\u0433\u0440\u0430 \u0438\u0441\u043F\u043E\u043B\u044C\u0437\u0443\u0435\u0442 \u0438\u0437\u043E\u0431\u0440\u0430\u0436\u0435\u043D\u0438\u044F \u043F\u0435\u0440\u0441\u043E\u043D\u0430\u0436\u0435\u0439 \u043A\u0430\u043A \u0444\u0430\u043D\u0430\u0442\u0441\u043A\u0438\u0439 \u0432\u044B\u043C\u044B\u0448\u043B\u0435\u043D\u043D\u044B\u0439 \u0430\u043B\u044C\u0431\u043E\u043C; \u043F\u0440\u0430\u0432\u0430 \u043D\u0430 \u0433\u0435\u0440\u043E\u0438\u043D\u044C \u043F\u0440\u0438\u043D\u0430\u0434\u043B\u0435\u0436\u0430\u0442 \u0438\u0445 \u0430\u0432\u0442\u043E\u0440\u0430\u043C.";
+var PAYSUPPORT_TEXT = `\uD83D\uDCAB <b>\u041F\u043E\u043A\u0443\u043F\u043A\u0438 \u0438 \u0432\u043E\u0437\u0432\u0440\u0430\u0442</b>
+
+` + `\u041F\u043E \u0432\u043E\u043F\u0440\u043E\u0441\u0430\u043C \u043E\u043F\u043B\u0430\u0442\u044B \u0438 \u0432\u043E\u0437\u0432\u0440\u0430\u0442\u0430 Stars \u043F\u0438\u0448\u0438 \u0441\u044E\u0434\u0430: /support.
+` + `\u0423\u043A\u0430\u0436\u0438 \u0434\u0430\u0442\u0443 \u043F\u043E\u043A\u0443\u043F\u043A\u0438 \u0438 \u0447\u0442\u043E \u0438\u043C\u0435\u043D\u043D\u043E \u043A\u0443\u043F\u0438\u043B \u2014 \u043C\u044B \u043D\u0430\u0439\u0434\u0451\u043C \u043F\u043B\u0430\u0442\u0451\u0436.
+
+` + `\u0412\u0435\u0440\u043D\u0443\u0442\u044C Stars \u043C\u043E\u0436\u043D\u043E, \u0435\u0441\u043B\u0438 \u0442\u043E\u0432\u0430\u0440 \u043D\u0435 \u0438\u0441\u043F\u043E\u043B\u044C\u0437\u043E\u0432\u0430\u043D \u0438\u043B\u0438 \u043A\u0443\u043F\u043B\u0435\u043D \u043F\u043E \u043E\u0448\u0438\u0431\u043A\u0435. \u041F\u043E\u0441\u043B\u0435 \u0432\u043E\u0437\u0432\u0440\u0430\u0442\u0430 \u043F\u0440\u043E\u043F\u0443\u0441\u043A, \u043F\u043E\u0440\u0442\u0440\u0435\u0442 \u0438\u043B\u0438 \u043A\u043E\u0441\u043C\u0435\u0442\u0438\u043A\u0430 \u043E\u0442\u0437\u044B\u0432\u0430\u044E\u0442\u0441\u044F. \u0421\u0440\u043E\u043A \u0437\u0430\u0447\u0438\u0441\u043B\u0435\u043D\u0438\u044F \u0432\u043E\u0437\u0432\u0440\u0430\u0442\u0430 \u0437\u0430\u0432\u0438\u0441\u0438\u0442 \u043E\u0442 Telegram.
+
+` + "\u041F\u043E\u0434\u0434\u0435\u0440\u0436\u043A\u0430 Telegram \u0437\u0432\u0451\u0437\u0434\u044B \u0437\u0430 \u043F\u043E\u043A\u0443\u043F\u043A\u0438 \u0432 \u0431\u043E\u0442\u0435 \u043D\u0435 \u0432\u043E\u0437\u0432\u0440\u0430\u0449\u0430\u0435\u0442 \u2014 \u0432\u043E\u0437\u0432\u0440\u0430\u0442 \u0434\u0435\u043B\u0430\u0435\u0442 \u0440\u0430\u0437\u0440\u0430\u0431\u043E\u0442\u0447\u0438\u043A.";
+var SUPPORT_TEXT = `\uD83D\uDEDF <b>\u041F\u043E\u0434\u0434\u0435\u0440\u0436\u043A\u0430 NoYume</b>
+
+` + `\u041D\u0430\u043F\u0438\u0448\u0438 \u0441\u044E\u0434\u0430 \u0432 \u0431\u043E\u0442: \u043A\u043E\u0440\u043E\u0442\u043A\u043E, \u0447\u0442\u043E \u0441\u043B\u0443\u0447\u0438\u043B\u043E\u0441\u044C \u0438 \u043A\u043E\u0433\u0434\u0430. \u0421\u043E\u043E\u0431\u0449\u0435\u043D\u0438\u0435 \u0441\u043E\u0445\u0440\u0430\u043D\u0438\u0442\u0441\u044F, \u0438 \u043C\u044B \u043E\u0442\u0432\u0435\u0442\u0438\u043C \u0442\u0435\u0431\u0435 \u0432 \u044D\u0442\u043E\u043C \u0436\u0435 \u0447\u0430\u0442\u0435.
+
+` + `\u041F\u043E \u0434\u0435\u043D\u044C\u0433\u0430\u043C \u0438 \u0432\u043E\u0437\u0432\u0440\u0430\u0442\u0430\u043C Stars \u2014 \u043A\u043E\u043C\u0430\u043D\u0434\u0430 /paysupport.
+` + "\u0423\u0441\u043B\u043E\u0432\u0438\u044F \u0438\u0433\u0440\u044B \u2014 /terms.";
+var SUPPORT_ACK = "\uD83D\uDEDF \u0421\u043E\u043E\u0431\u0449\u0435\u043D\u0438\u0435 \u043F\u0435\u0440\u0435\u0434\u0430\u043D\u043E. \u041E\u0442\u0432\u0435\u0442 \u043F\u0440\u0438\u0434\u0451\u0442 \u0432 \u044D\u0442\u043E\u0442 \u0447\u0430\u0442.";
+var NOTIFY_ENABLED_TEXT = `\uD83C\uDF19 \u041D\u0430\u043F\u043E\u043C\u0438\u043D\u0430\u043D\u0438\u044F \u0432\u043A\u043B\u044E\u0447\u0435\u043D\u044B.
+
+\u0412\u0435\u0447\u0435\u0440\u043E\u043C \u0431\u043E\u0442 \u043E\u0434\u0438\u043D \u0440\u0430\u0437 \u043D\u0430\u043F\u0438\u0448\u0435\u0442, \u0435\u0441\u043B\u0438 \u0434\u043D\u0435\u0432\u043D\u0430\u044F \u043F\u0435\u0447\u0430\u0442\u044C \u0435\u0449\u0451 \u043D\u0435 \u0441\u0442\u043E\u0438\u0442. \u041E\u0442\u043A\u043B\u044E\u0447\u0438\u0442\u044C \u2014 /notify.`;
+var NOTIFY_DISABLED_TEXT = "\uD83C\uDF19 \u041D\u0430\u043F\u043E\u043C\u0438\u043D\u0430\u043D\u0438\u044F \u0432\u044B\u043A\u043B\u044E\u0447\u0435\u043D\u044B. \u0412\u0435\u0440\u043D\u0443\u0442\u044C \u2014 /notify.";
+
+// server/telegram-worker.ts
 function safeEqual2(a, b) {
   const ba = Buffer.from(a);
   const bb = Buffer.from(b);
@@ -3214,18 +3737,51 @@ async function handleUpdate(botToken, update, webAppUrl, store) {
       await handleSuccessfulPayment(store, update.message.successful_payment);
     return;
   }
+  if (update.message?.refunded_payment) {
+    if (store)
+      await handleRefundedPayment(store, update.message.refunded_payment);
+    return;
+  }
   const from = update.message?.from ?? update.callback_query?.from;
   const chatId = update.message?.chat.id;
   const text = (update.message?.text ?? "").trim();
-  if (chatId && (text.startsWith("/start") || text.startsWith("/game") || text === "/")) {
+  const cmd = text.split(/\s+/)[0].split("@")[0].toLowerCase();
+  const openButton = { inline_keyboard: [[{ text: "\uD83C\uDF19 \u041E\u0442\u043A\u0440\u044B\u0442\u044C \u0438\u0433\u0440\u0443", web_app: { url: WEB_APP_URL ?? "" } }]] };
+  if (chatId && (cmd === "/start" || cmd === "/game" || text === "/")) {
     await callApi(botToken, "sendMessage", startPayload(chatId));
     return;
   }
-  if (chatId && from && text) {
+  if (chatId && cmd === "/terms") {
+    await callApi(botToken, "sendMessage", { chat_id: chatId, text: TERMS_TEXT, parse_mode: "HTML", reply_markup: openButton });
+    return;
+  }
+  if (chatId && cmd === "/paysupport") {
+    await callApi(botToken, "sendMessage", { chat_id: chatId, text: PAYSUPPORT_TEXT, parse_mode: "HTML" });
+    return;
+  }
+  if (chatId && cmd === "/support") {
+    await callApi(botToken, "sendMessage", { chat_id: chatId, text: SUPPORT_TEXT, parse_mode: "HTML" });
+    return;
+  }
+  if (chatId && cmd === "/notify") {
+    let enabled = false;
+    if (store) {
+      const current = await notifyEnabled(store, String(chatId));
+      enabled = !current;
+      await setNotify(store, String(chatId), enabled);
+    }
     await callApi(botToken, "sendMessage", {
       chat_id: chatId,
-      text: "\u0418\u0433\u0440\u0430 \u043E\u0442\u043A\u0440\u044B\u0432\u0430\u0435\u0442\u0441\u044F \u043A\u043D\u043E\u043F\u043A\u043E\u0439 \u0432 \u043C\u0435\u043D\u044E \u0438\u043B\u0438 \u043A\u043E\u043C\u0430\u043D\u0434\u043E\u0439 /start \uD83C\uDF19"
+      text: enabled ? NOTIFY_ENABLED_TEXT : NOTIFY_DISABLED_TEXT,
+      reply_markup: openButton
     });
+    return;
+  }
+  if (chatId && from && text) {
+    if (store) {
+      await store.run("INSERT INTO support_messages (player_id, text, at) VALUES (?1, ?2, ?3)", String(from.id), text.slice(0, 2000), Date.now());
+    }
+    await callApi(botToken, "sendMessage", { chat_id: chatId, text: SUPPORT_ACK });
   }
 }
 function checkWebhookSecret(req, botToken) {
@@ -3240,7 +3796,11 @@ async function setupBot(botToken, webAppUrl, webhookUrl) {
   const setCommands = await callApi(botToken, "setMyCommands", {
     commands: [
       { command: "start", description: "\u041E\u0442\u043A\u0440\u044B\u0442\u044C \u041D\u043E\u0447\u043D\u043E\u0439 \u0430\u043B\u044C\u0431\u043E\u043C" },
-      { command: "game", description: "\u041E\u0442\u043A\u0440\u044B\u0442\u044C \u0438\u0433\u0440\u0443" }
+      { command: "game", description: "\u041E\u0442\u043A\u0440\u044B\u0442\u044C \u0438\u0433\u0440\u0443" },
+      { command: "notify", description: "\u041D\u0430\u043F\u043E\u043C\u0438\u043D\u0430\u043D\u0438\u044F \u0432\u0435\u0447\u0435\u0440\u043E\u043C: \u0432\u043A\u043B/\u0432\u044B\u043A\u043B" },
+      { command: "support", description: "\u041F\u043E\u0434\u0434\u0435\u0440\u0436\u043A\u0430" },
+      { command: "paysupport", description: "\u041F\u043E\u043A\u0443\u043F\u043A\u0438 \u0438 \u0432\u043E\u0437\u0432\u0440\u0430\u0442 Stars" },
+      { command: "terms", description: "\u0423\u0441\u043B\u043E\u0432\u0438\u044F \u0438\u0433\u0440\u044B" }
     ]
   });
   out.setCommands = setCommands.ok ? "ok" : setCommands.description;
@@ -3278,6 +3838,15 @@ async function readJson(req) {
   }
 }
 var worker_default = {
+  async scheduled(_event, env) {
+    const botToken = env.BOT_TOKEN ?? env.BOT_TOKEN_TELEGRAM ?? env.TELEGRAM_BOT_TOKEN ?? "";
+    if (!botToken)
+      return;
+    const store = new D1Store(env.DB);
+    const origin = env.APP_URL ?? "";
+    if (origin)
+      await runEveningNotify(store, botToken, origin);
+  },
   async fetch(req, env) {
     const url = new URL(req.url);
     const path = url.pathname;
@@ -3318,6 +3887,14 @@ var worker_default = {
           return json({ error: "\u041D\u043E\u0447\u044C \u043D\u0435 \u043D\u0430\u0439\u0434\u0435\u043D\u0430" }, 404);
         return json(night);
       }
+      if (path === "/api/notify/run" && method === "POST") {
+        if (!botToken)
+          return json({ error: "\u0411\u043E\u0442 \u043D\u0435 \u043D\u0430\u0441\u0442\u0440\u043E\u0435\u043D" }, 400);
+        const secret = req.headers.get("x-noyume-cron") ?? url.searchParams.get("secret") ?? "";
+        if (secret !== webhookSecret(botToken))
+          return json({ error: "\u041F\u043B\u043E\u0445\u043E\u0439 \u0441\u0435\u043A\u0440\u0435\u0442" }, 401);
+        return json(await runEveningNotify(store, botToken, url.origin));
+      }
       const user = identify(req, botToken);
       const player = await ensurePlayer(store, user.id, {
         name: user.name,
@@ -3326,6 +3903,18 @@ var worker_default = {
       });
       if (path === "/api/state" && method === "GET")
         return json(await stateView(store, player, authMode));
+      if (path === "/api/notify" && method === "GET")
+        return json({ enabled: await notifyEnabled(store, player.id) });
+      if (path === "/api/notify" && method === "POST") {
+        const body = await readJson(req);
+        return json(await setNotify(store, player.id, !!body.enabled));
+      }
+      if (path === "/api/birthday/claim" && method === "POST") {
+        const body = await readJson(req);
+        if (!body.heroineId)
+          return json({ error: "\u041D\u0443\u0436\u0435\u043D heroineId" }, 400);
+        return json(await claimBirthday(store, player.id, body.heroineId));
+      }
       if (path === "/api/battle/team" && method === "GET")
         return json(await getTeam(store, player.id));
       if (path === "/api/battle/team" && method === "POST") {

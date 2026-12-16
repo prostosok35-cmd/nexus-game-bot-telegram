@@ -376,6 +376,37 @@ await step("economy: ledger, shop, Stars dev-оплата", async () => {
     hist.data.ledger?.[0]?.source === "pass"
   );
 });
+await step("quality: streak, line of night, notify opt-in", async () => {
+  const state = await call("GET", "/api/state", { headers: H });
+  if (state.status !== 200) return false;
+  if (!state.data.lineOfNight?.line) return false;
+  if (typeof state.data.streak?.current !== "number" || state.data.streak.current < 1) return false;
+  if (state.data.notify !== false) return false;
+  const on = await call("POST", "/api/notify", { headers: H, body: { enabled: true } });
+  if (on.status !== 200 || on.data.enabled !== true) return false;
+  const get = await call("GET", "/api/notify", { headers: H });
+  const st2 = await call("GET", "/api/state", { headers: H });
+  if (get.data.enabled !== true || st2.data.notify !== true) return false;
+  const bday = await call("POST", "/api/birthday/claim", { headers: H, body: { heroineId: "raiden" } });
+  if (bday.status === 500) return false;
+  const wrong = await call("POST", "/api/birthday/claim", { headers: H, body: {} });
+  return wrong.status === 400;
+});
+await step("notify cron: bad secret 401, right secret works", async () => {
+  const saved = env.BOT_TOKEN;
+  env.BOT_TOKEN = "123:tok";
+  try {
+    const bad = await call("POST", "/api/notify/run", { headers: { "x-noyume-cron": "bad" } });
+    if (bad.status !== 401) return false;
+    const { createHmac } = await import("node:crypto");
+    const secret = createHmac("sha256", "123:tok").update("noyume-webhook").digest("hex").slice(0, 32);
+    tgCalls.length = 0;
+    const ok = await call("POST", "/api/notify/run", { headers: { "x-noyume-cron": secret } });
+    return ok.status === 200 && typeof ok.data.sent === "number" && ok.data.sent === 0; // печать уже стоит — не пишем
+  } finally {
+    env.BOT_TOKEN = saved;
+  }
+});
 await step("battle view by id", async () => {
   const start = await call("POST", "/api/battle/start", { headers: H, body: { stageId: "ch1-1" } });
   const v = await call("GET", `/api/battle/view?battleId=${start.data.battleId}`, { headers: H });
@@ -478,6 +509,62 @@ await step("bot webhook: Stars payment credited once", async () => {
     env.BOT_TOKEN = saved;
   }
 });
+await step("bot commands: /terms /paysupport /support and support message", async () => {
+  const saved = env.BOT_TOKEN;
+  env.BOT_TOKEN = BOT;
+  const replies: string[] = [];
+  const fire = async (update_id: number, text: string) => {
+    tgCalls.length = 0;
+    const r = await call("POST", `/api/bot/hook/${HOOK_SECRET}`, {
+      headers: HOOK_HEADERS,
+      body: { update_id, message: { chat: { id: 42 }, from: { id: 42, first_name: "Tester" }, text } },
+    });
+    const sent = tgCalls.find((c) => c.method === "sendMessage");
+    if (r.status === 200 && sent?.body?.text) replies.push(String(sent.body.text));
+  };
+  try {
+    await fire(20, "/terms");
+    await fire(21, "/paysupport");
+    await fire(22, "/support");
+    await fire(23, "не пришёл пропуск");
+  } finally {
+    env.BOT_TOKEN = saved;
+  }
+  return (
+    replies.length === 4 &&
+    replies[0].includes("Условия NoYume") &&
+    replies[1].includes("Поддержка Telegram звёзды") &&
+    replies[2].includes("Поддержка NoYume") &&
+    replies[3].includes("Сообщение передано")
+  );
+});
+await step("bot refunded_payment revokes product", async () => {
+  const saved = env.BOT_TOKEN;
+  env.BOT_TOKEN = BOT;
+  try {
+    const r = await call("POST", `/api/bot/hook/${HOOK_SECRET}`, {
+      headers: HOOK_HEADERS,
+      body: {
+        update_id: 30,
+        message: {
+          chat: { id: 42 },
+          refunded_payment: {
+            currency: "XTR",
+            total_amount: 50,
+            invoice_payload: "noyume-pay:smoke",
+            telegram_payment_charge_id: "smoke-ch-1",
+          },
+        },
+      },
+    });
+    if (r.status !== 200) return false;
+  } finally {
+    env.BOT_TOKEN = saved;
+  }
+  const hist = await call("GET", "/api/shop/history", { headers: H });
+  const paid = hist.data.payments.find((p: any) => p.chargeId === "smoke-ch-1");
+  return !!paid && paid.status === "refunded";
+});
 await step("bot non-command gets hint", async () => {
   const saved = env.BOT_TOKEN;
   env.BOT_TOKEN = BOT;
@@ -488,7 +575,7 @@ await step("bot non-command gets hint", async () => {
   });
   const sent = tgCalls.find((c) => c.method === "sendMessage");
   env.BOT_TOKEN = saved;
-  return r.status === 200 && typeof sent?.body?.text === "string" && !sent.body.reply_markup;
+  return r.status === 200 && typeof sent?.body?.text === "string" && sent.body.text.includes("Сообщение передано");
 });
 
 console.log(failed === 0 ? `\nSMOKE OK (${Date.now() - started}ms)` : `\nSMOKE FAILED: ${failed}`);

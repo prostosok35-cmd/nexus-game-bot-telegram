@@ -163,6 +163,14 @@ export const PASS_DURATION_DAYS = 28;
 export const PASS_DAILY_SPARKS = 40;
 export const PASS_DAILY_ECHO = 1;
 
+// Серия дневных печатей (итерация 5): награда за рубежи, один пропуск в неделю прощается.
+export const STREAK_BONUS: Record<number, number> = { 3: 20, 7: 50, 14: 100, 28: 200 };
+export const STREAK_GRACE_DAYS = 7;
+export const STREAK_BEST_REWARD = 200;
+
+// Подарок за день рождения героини (один раз в год на героиню).
+export const BIRTHDAY_SPARKS = 50;
+
 // Товары за Stars (GDD: только известное содержимое, без случайности).
 export const STARS_PRICES: Record<string, number> = {
   pass: 250,

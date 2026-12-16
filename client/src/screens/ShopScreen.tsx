@@ -2,6 +2,7 @@ import { useCallback, useEffect, useState } from "react";
 import { api } from "../api";
 import { tg } from "../tg";
 import { Icon, haptic, toast } from "./HomeScreen";
+import { sfx } from "../sound";
 
 interface ShopCard {
   id: string;
@@ -148,6 +149,7 @@ export function ShopScreen({ reload }: { reload: () => void }) {
 
   const afterPurchase = (title: string, cards: ShopCard[]) => {
     haptic("success");
+    sfx("buy");
     if (cards.length > 0) setReveal({ title, cards });
     else toast(title, "good");
     load();
@@ -162,6 +164,7 @@ export function ShopScreen({ reload }: { reload: () => void }) {
       await fn();
     } catch (e) {
       haptic("error");
+      sfx("error");
       const text = String((e as Error).message ?? e);
       setMsg(text);
       toast(text, "error");
@@ -199,6 +202,7 @@ export function ShopScreen({ reload }: { reload: () => void }) {
         // Локальный режим: оплата без Telegram, тот же путь зачисления на сервере.
         await api.post("/api/shop/stars/dev-pay", { invoiceId: inv.invoiceId });
         haptic("success");
+        sfx("buy");
         toast(`Оплата (тест): ${inv.title}`, "good");
         setOpenRarity(null);
         setTimeout(load, 100);
@@ -210,6 +214,7 @@ export function ShopScreen({ reload }: { reload: () => void }) {
         app.openInvoice(inv.url, (status: string) => {
           if (status === "paid") {
             haptic("success");
+            sfx("buy");
             toast("Оплачено — спасибо! Товар уже твой", "good");
             // Вебхук Telegram может прийти на пару секунд позже — обновляем ещё раз.
             setTimeout(load, 1200);
@@ -221,6 +226,7 @@ export function ShopScreen({ reload }: { reload: () => void }) {
             reload();
           } else if (status === "failed") {
             haptic("error");
+            sfx("error");
             toast("Оплата не прошла", "error");
           }
         });

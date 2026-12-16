@@ -22,6 +22,8 @@ export const LEDGER_SOURCE_TITLES: Record<string, string> = {
   pass: "лунный пропуск",
   stars: "покупка за Stars",
   refund: "возврат",
+  streak: "серия печатей",
+  birthday: "день рождения героини",
   other: "операция",
 };
 

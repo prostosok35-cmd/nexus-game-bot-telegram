@@ -25,6 +25,9 @@ import { questEvent } from "./quests";
 import { addEcho, creditSparks, getEcho } from "./economy";
 import { ECHO_PER_SEAL } from "../content/balance";
 import { STARS_PRODUCTS } from "../content/shop";
+import { streakView, touchStreak } from "./streak";
+import { birthdayView, giftVoiceLine, lineOfNight } from "./voices";
+import { notifyEnabled } from "./notify";
 import { ROLE_OF } from "../content/cards";
 
 export class ApiError extends Error {
@@ -335,6 +338,10 @@ export async function stateView(store: D1Store, player: Player, authMode: string
     pendingOffer: offerRow ? offerView(offerRow) : null,
     album: { owned: albumCount?.n ?? 0, total: CARDS.length },
     hallSeals: { used: sealsToday?.n ?? 0, limit: ECONOMY.hallSealLimit },
+    streak: await streakView(store, player.id, day),
+    birthdays: await birthdayView(store, player.id, day),
+    lineOfNight: lineOfNight(dn),
+    notify: await notifyEnabled(store, player.id),
     constants: ECONOMY,
     authMode,
   };
@@ -526,7 +533,13 @@ export async function manifestCard(store: D1Store, player: Player, instanceId: s
 
   const card = CARD_BY_ID.get(inst.card_id)!;
   if (inst.manifested) {
-    return { already: true, card: cardData(card, true), sparks: player.sparks, gained: 0 };
+    return {
+      already: true,
+      card: cardData(card, true),
+      sparks: player.sparks,
+      gained: 0,
+      gift: giftVoiceLine(card.heroine),
+    };
   }
 
   await store.run("UPDATE instances SET manifested = 1 WHERE id = ?1", instanceId);
@@ -540,6 +553,7 @@ export async function manifestCard(store: D1Store, player: Player, instanceId: s
     card: cardData(card, true),
     gained: ECONOMY.manifestSparks,
     sparks: fresh.sparks,
+    gift: giftVoiceLine(card.heroine),
   };
 }
 
@@ -753,8 +767,9 @@ export async function dailySeal(store: D1Store, player: Player) {
   await addSparks(store, player.id, ECONOMY.sealSparks, "seal", day);
   await log(store, player.id, "seal", ECONOMY.sealSparks, day);
   const echo = await addEcho(store, player.id, ECHO_PER_SEAL);
+  const streak = await touchStreak(store, player.id, day);
   const fresh = (await getPlayer(store, player.id))!;
-  return { gained: ECONOMY.sealSparks, sparks: fresh.sparks, echo };
+  return { gained: ECONOMY.sealSparks, sparks: fresh.sparks, echo, streak };
 }
 
 /* ── разбор дубликата ─────────────────────────────────────── */

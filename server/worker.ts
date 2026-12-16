@@ -14,6 +14,8 @@ import * as ST from "./stars";
 import * as E from "./economy";
 import { D1Store } from "./d1-store";
 import { checkWebhookSecret, handleUpdate, setupBot, webhookSecret } from "./telegram-worker";
+import * as NT from "./notify";
+import * as V from "./voices";
 
 export interface Env {
   DB: D1Database;
@@ -41,6 +43,14 @@ async function readJson<T>(req: Request): Promise<T> {
 }
 
 export default {
+  // Если у платформы появится cron-триггер, этот обработчик отправит вечерние напоминания.
+  async scheduled(_event: unknown, env: Env): Promise<void> {
+    const botToken = env.BOT_TOKEN ?? env.BOT_TOKEN_TELEGRAM ?? env.TELEGRAM_BOT_TOKEN ?? "";
+    if (!botToken) return;
+    const store = new D1Store(env.DB);
+    const origin = (env as unknown as { APP_URL?: string }).APP_URL ?? "";
+    if (origin) await NT.runEveningNotify(store, botToken, origin);
+  },
   async fetch(req: Request, env: Env): Promise<Response> {
     const url = new URL(req.url);
     const path = url.pathname;
@@ -90,6 +100,14 @@ export default {
         return json(night);
       }
 
+      // Вечерние напоминания: запускает таймер платформы (или внешний cron) с секретом.
+      if (path === "/api/notify/run" && method === "POST") {
+        if (!botToken) return json({ error: "Бот не настроен" }, 400);
+        const secret = req.headers.get("x-noyume-cron") ?? url.searchParams.get("secret") ?? "";
+        if (secret !== webhookSecret(botToken)) return json({ error: "Плохой секрет" }, 401);
+        return json(await NT.runEveningNotify(store, botToken, url.origin));
+      }
+
       const user = identify(req, botToken);
       const player = await G.ensurePlayer(store, user.id, {
         name: user.name,
@@ -98,6 +116,16 @@ export default {
       });
 
       if (path === "/api/state" && method === "GET") return json(await G.stateView(store, player, authMode));
+      if (path === "/api/notify" && method === "GET") return json({ enabled: await NT.notifyEnabled(store, player.id) });
+      if (path === "/api/notify" && method === "POST") {
+        const body = await readJson<{ enabled?: boolean }>(req);
+        return json(await NT.setNotify(store, player.id, !!body.enabled));
+      }
+      if (path === "/api/birthday/claim" && method === "POST") {
+        const body = await readJson<{ heroineId?: string }>(req);
+        if (!body.heroineId) return json({ error: "Нужен heroineId" }, 400);
+        return json(await V.claimBirthday(store, player.id, body.heroineId));
+      }
 
       // --- Бой и главы (итерация 1) ---
       if (path === "/api/battle/team" && method === "GET") return json(await B.getTeam(store, player.id));
