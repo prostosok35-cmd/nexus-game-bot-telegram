@@ -138,10 +138,27 @@ interface VoiceLine {
   line: string;
 }
 
+interface BattleEvent {
+  t?: string;
+  crit?: boolean;
+  text: string;
+}
+
 interface BattleStepResult extends BattleView {
-  events: { text: string }[];
+  events: BattleEvent[];
   rewards?: BattleRewards;
   voice?: VoiceLine | null;
+}
+
+// Звук по событиям хода: один акцент на шаг, чтобы бой не превращался в кашу.
+function battleSound(events: BattleEvent[]) {
+  if (events.length === 0) return;
+  const kinds = new Set(events.map((e) => e.t));
+  if (events.some((e) => e.t === "damage" && e.crit)) sfx("crit");
+  else if (kinds.has("damage")) sfx("hit");
+  else if (kinds.has("heal")) sfx("heal");
+  else if (kinds.has("stun") || kinds.has("charm") || kinds.has("phase") || kinds.has("death")) sfx("debuff");
+  else if (kinds.has("shield") || kinds.has("buff") || kinds.has("taunt")) sfx("ability");
 }
 
 const KIND_RU: Record<string, string> = {
@@ -225,7 +242,7 @@ export function AdventureScreen() {
     loadTrials();
   }, [loadChapters, loadTower, loadTrials]);
 
-  const pushLog = (events: { text: string }[]) => {
+  const pushLog = (events: BattleEvent[]) => {
     if (events.length === 0) return;
     setLog((prev) => [...events.map((e) => e.text).reverse(), ...prev].slice(0, 8));
   };
@@ -244,7 +261,7 @@ export function AdventureScreen() {
       setBattle({ battleId: r.battleId, stageId: r.stageId, status: r.status, state: r.state });
       pushLog(r.events);
       if (r.rewards) setRewards(r.rewards);
-      if (r.status === "active" && r.events.length > 0) sfx("hit");
+      if (r.status === "active") battleSound(r.events);
       while (r.status === "active" && actorOf(r.state)?.side === "enemy") {
         r = await api.post<BattleStepResult>("/api/battle/action", {
           battleId: r.battleId,
@@ -253,7 +270,7 @@ export function AdventureScreen() {
         setBattle({ battleId: r.battleId, stageId: r.stageId, status: r.status, state: r.state });
         pushLog(r.events);
         if (r.rewards) setRewards(r.rewards);
-        if (r.status === "active" && r.events.length > 0) sfx("hit");
+        if (r.status === "active") battleSound(r.events);
       }
       if (r.status !== "active") {
         if (r.voice) setVoice(r.voice);
