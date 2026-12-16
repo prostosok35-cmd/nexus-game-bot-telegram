@@ -122,8 +122,8 @@
 Обновлено 2026-12-16. Отмечать сделанное прямо здесь.
 
 ### Релиз
-- [ ] Production-деплой итераций 4–5 (после явного «да» пользователя): real Stars, webhook бота, `/api/bot/setup?confirm=noyume-setup`.
-- [ ] Пуш в origin после проверки пользователем.
+- [x] Production-деплой итераций 4–5 + музыки + таймера напоминаний (2026-12-16, по явному «да» пользователя).
+- [x] Пуш в origin (2026-12-16): main = 50f7a26.
 - [x] Проверить старую базу: миграция `album.source` в `D1Store.ensure()` сделана и проверена на превью (2026-12-16). При деплое production она сработает сама.
 - [x] Проверить арты в интерфейсе (2026-12-16): отчёт `docs/research/2026-12-16-art-audit.md`; попутно исправлены выбор карты из шкатулки на старой базе и пустая вкладка «Команда» (фильтр по `instanceIds`).
 
@@ -137,7 +137,7 @@
 - [ ] Дни рождения: сверить даты (сейчас выдуманы для игры) или оставить как есть.
 
 ### Механики и рост
-- [ ] Cron для вечерних напоминаний: GitHub Actions `.github/workflows/notify-cron.yml` (ежедневно 20:00 МСК) → `POST /api/notify/run` с заголовком `x-noyume-cron: NOTIFY_CRON_SECRET`. Секрет добавлен в Sites (prod + preview) и в GitHub Actions (`NOYUME_CRON_SECRET`). Ждёт production-деплой и пуш в `main`.
+- [x] Cron для вечерних напоминаний: GitHub Actions `.github/workflows/notify-cron.yml` (ежедневно 20:00 МСК) → `POST /api/notify/run` с заголовком `x-noyume-cron: NOTIFY_CRON_SECRET`. Секрет добавлен в Sites (prod + preview) и в GitHub Actions (`NOYUME_CRON_SECRET`). Production задеплоен, main запушен, workflow проверен вручную (run success, 2026-12-16).
 - [ ] Лидерборды (башня, искры за неделю, испытания) — по когортам.
 - [ ] Недельный ивент + архив историй.
 - [ ] Рефералы/Affiliate Telegram.
