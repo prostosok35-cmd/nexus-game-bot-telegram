@@ -120,12 +120,13 @@ export async function claimQuest(store: D1Store, playerId: string, questId: stri
   if (state.progress < def.goal) throw new ApiError(400, "Задание ещё не выполнено");
   if (state.claimed) throw new ApiError(409, "Награда уже забрана");
 
-  await store.run(
-    "INSERT INTO quest_claims (player_id, day, quest_id) VALUES (?1, ?2, ?3)",
+  const changed = await store.runChanges(
+    "INSERT OR IGNORE INTO quest_claims (player_id, day, quest_id) VALUES (?1, ?2, ?3)",
     playerId,
     day,
     questId,
   );
+  if (!changed) throw new ApiError(409, "Награда уже забрана");
   await creditSparks(store, playerId, def.sparks, "quest", questId);
   await addAccountXp(store, playerId, def.xp);
 

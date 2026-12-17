@@ -151,9 +151,11 @@ export async function handleUpdate(botToken: string, update: TgUpdate, webAppUrl
   if (chatId && cmd === "/notify") {
     let enabled = false;
     if (store) {
-      const current = await notifyEnabled(store, String(chatId));
+      // В игре id игрока с префиксом `tg:`; в личном чате chat id равен id пользователя.
+      const playerId = `tg:${from?.id ?? chatId}`;
+      const current = await notifyEnabled(store, playerId);
       enabled = !current;
-      await setNotify(store, String(chatId), enabled);
+      await setNotify(store, playerId, enabled);
     }
     await callApi(botToken, "sendMessage", {
       chat_id: chatId,
@@ -167,7 +169,7 @@ export async function handleUpdate(botToken: string, update: TgUpdate, webAppUrl
     if (store) {
       await store.run(
         "INSERT INTO support_messages (player_id, text, at) VALUES (?1, ?2, ?3)",
-        String(from.id),
+        `tg:${from.id}`,
         text.slice(0, 2000),
         Date.now(),
       );
@@ -219,7 +221,8 @@ export async function setupBot(botToken: string, webAppUrl: string, webhookUrl: 
     url: webhookUrl,
     secret_token: webhookSecret(botToken),
     allowed_updates: ["message", "callback_query", "pre_checkout_query"],
-    drop_pending_updates: true,
+    // Не сбрасываем очередь: при повторной настройке не теряем платежи и возвраты.
+    drop_pending_updates: false,
   });
   out.webhook = hook.ok ? { url: webhookUrl } : hook.description;
 

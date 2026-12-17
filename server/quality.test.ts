@@ -269,6 +269,26 @@ describe("напоминания бота (5.4)", () => {
     }
   });
 
+  test("напоминание игроку tg:<id> уходит с числовым chat_id", async () => {
+    const store = makeStore();
+    await ensurePlayer(store, "tg:555", { name: "Гость" });
+    await setNotify(store, "tg:555", true);
+    await store.run("UPDATE players SET created_at = created_at - 172800000 WHERE id = 'tg:555'");
+    const chats: unknown[] = [];
+    const real = globalThis.fetch;
+    globalThis.fetch = (async (_input: any, init?: any) => {
+      chats.push(JSON.parse(init.body).chat_id);
+      return new Response(JSON.stringify({ ok: true, result: {} }), { status: 200 });
+    }) as typeof fetch;
+    try {
+      const res = await runEveningNotify(store, "123:tok", "https://game.test", "2026-12-19");
+      expect(res).toEqual({ sent: 1, skipped: 0, failed: 0 });
+      expect(chats).toEqual([555]);
+    } finally {
+      globalThis.fetch = real;
+    }
+  });
+
   test("секрет таймера: принимает отдельный ключ и webhook-секрет, отклоняет чужой и пустой", () => {
     const token = "123:tok";
     expect(checkCronSecret(webhookSecret(token), token, "dedicated-secret")).toBe(true);
@@ -301,7 +321,7 @@ describe("бот: команды и возвраты (5.5)", () => {
       expect(texts[1]).toContain("Поддержка Telegram звёзды за покупки в боте не возвращает");
       expect(texts[2]).toContain("Поддержка NoYume");
       expect(texts[3]).toContain("Сообщение передано");
-      const saved = await store.get<{ text: string }>("SELECT text FROM support_messages WHERE player_id = '77'");
+      const saved = await store.get<{ text: string }>("SELECT text FROM support_messages WHERE player_id = 'tg:77'");
       expect(saved?.text).toBe("У меня не пришёл пропуск");
     } finally {
       globalThis.fetch = real;
@@ -319,10 +339,10 @@ describe("бот: команды и возвраты (5.5)", () => {
     }) as typeof fetch;
     try {
       await handleUpdate("123:tok", { update_id: 1, message: { chat: { id: 77 }, from: { id: 77 }, text: "/notify" } }, "https://g.test", store);
-      expect(await notifyEnabled(store, "77")).toBe(true);
+      expect(await notifyEnabled(store, "tg:77")).toBe(true);
       expect(texts[0]).toContain("Напоминания включены");
       await handleUpdate("123:tok", { update_id: 2, message: { chat: { id: 77 }, from: { id: 77 }, text: "/notify" } }, "https://g.test", store);
-      expect(await notifyEnabled(store, "77")).toBe(false);
+      expect(await notifyEnabled(store, "tg:77")).toBe(false);
       expect(texts[1]).toContain("Напоминания выключены");
     } finally {
       globalThis.fetch = real;

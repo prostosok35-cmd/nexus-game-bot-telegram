@@ -90,8 +90,10 @@ export async function runEveningNotify(
         continue;
       }
       const streak = p.current && p.current > 0 ? `Серия — ${p.current} ${pluralDays(p.current)}. ` : "";
+      // Игрок хранится как `tg:<id>`, а Telegram ждёт числовой chat_id.
+      const chatId = p.id.startsWith("tg:") ? Number(p.id.slice(3)) : p.id;
       const ok = await sendMessage(botToken, {
-        chat_id: p.id,
+        chat_id: chatId,
         text:
           `🌙 <b>Печать ещё не стоит</b>\n\n` +
           `${streak}Загляни в «Ночной альбом» — дневная печать даст +40 искр и +1 эхо.`,

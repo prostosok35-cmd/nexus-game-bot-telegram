@@ -294,6 +294,15 @@ export async function battleAction(
     if (err instanceof BattleRuleError) throw new ApiError(400, err.message);
     throw err;
   }
+  // One action per step: a parallel request with the same seq must not earn rewards twice.
+  const stepSaved = await store.runChanges(
+    "UPDATE battle_states SET state = ?1, seq = seq + 1, status = ?2 WHERE battle_id = ?3 AND seq = ?4 AND status = 'active'",
+    JSON.stringify(state),
+    state.status,
+    battleId,
+    row.seq,
+  );
+  if (!stepSaved) throw new ApiError(409, "Бой уже завершён");
 
   const parsed = parseStageKey(row.stage_id);
   const stage = getStage(parsed.stageId)!;
@@ -406,12 +415,6 @@ export async function battleAction(
         Date.now(),
       );
     }
-    await store.run(
-      "UPDATE battle_states SET state = ?1, seq = seq + 1, status = ?2 WHERE battle_id = ?3",
-      JSON.stringify(state),
-      state.status,
-      battleId,
-    );
     // Строка героини на исход боя (итерация 5): говорит первая карточка отряда.
     let voice = null;
     const firstInstId = battleInstanceIds[0];
@@ -423,11 +426,6 @@ export async function battleAction(
     return { battleId, stageId: parsed.stageId, status: state.status, state, events, rewards, voice };
   }
 
-  await store.run(
-    "UPDATE battle_states SET state = ?1, seq = seq + 1 WHERE battle_id = ?2",
-    JSON.stringify(state),
-    battleId,
-  );
   return { battleId, stageId: parsed.stageId, status: state.status, state, events };
 }
 

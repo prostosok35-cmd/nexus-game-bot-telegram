@@ -100,7 +100,13 @@ export default {
 
       // Публичная ночь — по ссылке из пересылки, без входа.
       if (path.startsWith("/api/night/") && method === "GET") {
-        const night = await G.nightById(store, path.slice("/api/night/".length));
+        let nightId = path.slice("/api/night/".length);
+        try {
+          nightId = decodeURIComponent(nightId);
+        } catch {
+          return json({ error: "Плохой id" }, 400);
+        }
+        const night = await G.nightById(store, nightId);
         if (!night) return json({ error: "Ночь не найдена" }, 404);
         return json(night);
       }
@@ -137,7 +143,8 @@ export default {
       if (path === "/api/profile" && method === "GET") return json(await PR.profileView(store, player.id));
       if (path === "/api/profile" && method === "POST") {
         const body = await readJson<{ mainCardId?: string | null; showcase?: string[] }>(req);
-        return json(await PR.saveProfile(store, player.id, { mainCardId: body.mainCardId ?? null, showcase: body.showcase ?? [] }));
+        // Передаём тело как есть: если поле не пришло, saveProfile сохраняет прежнее значение.
+        return json(await PR.saveProfile(store, player.id, body));
       }
       if (path === "/api/bonds" && method === "GET") return json(await BD.bondsView(store, player.id));
       if (path === "/api/bonds/open" && method === "POST") {

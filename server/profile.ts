@@ -107,7 +107,15 @@ export async function profileView(store: D1Store, playerId: string): Promise<Pro
     playerId,
   );
   const owned = await ownedSet(store, playerId);
-  const showcaseIdsRaw = row ? (JSON.parse(row.showcase) as string[]) : [];
+  let showcaseIdsRaw: string[] = [];
+  if (row) {
+    try {
+      const parsed = JSON.parse(row.showcase);
+      if (Array.isArray(parsed)) showcaseIdsRaw = parsed.filter((x): x is string => typeof x === "string");
+    } catch {
+      showcaseIdsRaw = [];
+    }
+  }
   const showcase: Array<ProfileCard | null> = [0, 1, 2].map((i) => {
     const id = showcaseIdsRaw[i];
     if (!id || !owned.has(id)) return null;

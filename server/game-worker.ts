@@ -424,7 +424,6 @@ function sampleUnique(pool: Card[], count: number, weightOf: (c: Card) => number
 }
 
 export async function openChest(store: D1Store, player: Player, kind: "spark" | "stars", authMode: string) {
-  await questEvent(store, player.id, "chest");
   if (kind === "stars") {
     throw new ApiError(400, "Оплата Stars ещё не подключена к боту");
   }
@@ -454,6 +453,7 @@ export async function openChest(store: D1Store, player: Player, kind: "spark" | 
   await addSparks(store, player.id, -cost, "chest", rarity);
   await store.run("UPDATE players SET chests = chests + 1 WHERE id = ?1", player.id);
   await log(store, player.id, "chest", -cost, rarity);
+  await questEvent(store, player.id, "chest");
 
   const fresh = (await getPlayer(store, player.id))!;
   return {
@@ -483,7 +483,9 @@ export async function pickFromOffer(store: D1Store, player: Player, offerId: str
   );
   const isNew = !albumRow?.n;
 
-  await store.run("UPDATE offers SET used = 1 WHERE id = ?1", offerId);
+  // Claim once: two parallel pick requests must not give two cards from one chest.
+  const claimed = await store.runChanges("UPDATE offers SET used = 1 WHERE id = ?1 AND used = 0", offerId);
+  if (!claimed) throw new ApiError(409, "Эта шкатулка уже открыта");
 
   let converted = false;
   let pigment = 0;

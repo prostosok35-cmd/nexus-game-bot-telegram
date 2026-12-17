@@ -204,4 +204,35 @@ describe("Stars-платежи (4.3)", () => {
     expect(epic.cards.every((c: any) => c.rarity === "epic")).toBe(true);
     expect(view.payments.length).toBe(3);
   });
+
+  test("возврат реального платежа: refundStarPayment получает числовой user_id из tg:<id>", async () => {
+    const store = makeStore();
+    await ensurePlayer(store, "tg:555");
+    const calls: Array<{ url: string; body: any }> = [];
+    const real = globalThis.fetch;
+    globalThis.fetch = (async (input: any, init?: any) => {
+      const url = String(input);
+      const body = init?.body ? JSON.parse(init.body) : null;
+      calls.push({ url, body });
+      if (url.includes("createInvoiceLink")) {
+        return new Response(JSON.stringify({ ok: true, result: "https://t.me/$invoice" }), { status: 200 });
+      }
+      return new Response(JSON.stringify({ ok: true, result: true }), { status: 200 });
+    }) as typeof fetch;
+    try {
+      const inv = await createStarsInvoice(store, "tg:555", "pass", "", "123:tok");
+      await handleSuccessfulPayment(store, {
+        currency: "XTR",
+        total_amount: inv.stars,
+        invoice_payload: `noyume-pay:${inv.invoiceId}`,
+        telegram_payment_charge_id: "real-charge-1",
+      });
+      const res = await refundPayment(store, "real-charge-1", "123:tok");
+      expect(res).toEqual({ ok: true, already: false });
+      const refundCall = calls.find((c) => c.url.includes("refundStarPayment"));
+      expect(refundCall?.body).toEqual({ user_id: 555, telegram_payment_charge_id: "real-charge-1" });
+    } finally {
+      globalThis.fetch = real;
+    }
+  });
 });

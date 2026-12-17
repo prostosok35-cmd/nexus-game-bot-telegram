@@ -240,7 +240,9 @@ export async function refundPayment(store: D1Store, chargeId: string, botToken: 
   const pay = await store.get<PaymentRow>("SELECT * FROM stars_payments WHERE charge_id = ?1", chargeId);
   if (!pay) throw new ApiError(404, "Платёж не найден");
   if (pay.status === "refunded") return { ok: true, already: true };
-  const userId = Number(pay.player_id);
+  // Игрок хранится как `tg:<id>`; Telegram refundStarPayment ждёт числовой id.
+  const rawId = pay.player_id.startsWith("tg:") ? pay.player_id.slice(3) : pay.player_id;
+  const userId = Number(rawId);
   if (botToken && Number.isFinite(userId) && !chargeId.startsWith("dev-")) {
     const resp = await tgApi(botToken, "refundStarPayment", {
       user_id: userId,

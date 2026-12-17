@@ -506,7 +506,9 @@ async function claimQuest(store, playerId, questId) {
     throw new ApiError(400, "\u0417\u0430\u0434\u0430\u043D\u0438\u0435 \u0435\u0449\u0451 \u043D\u0435 \u0432\u044B\u043F\u043E\u043B\u043D\u0435\u043D\u043E");
   if (state.claimed)
     throw new ApiError(409, "\u041D\u0430\u0433\u0440\u0430\u0434\u0430 \u0443\u0436\u0435 \u0437\u0430\u0431\u0440\u0430\u043D\u0430");
-  await store.run("INSERT INTO quest_claims (player_id, day, quest_id) VALUES (?1, ?2, ?3)", playerId, day, questId);
+  const changed = await store.runChanges("INSERT OR IGNORE INTO quest_claims (player_id, day, quest_id) VALUES (?1, ?2, ?3)", playerId, day, questId);
+  if (!changed)
+    throw new ApiError(409, "\u041D\u0430\u0433\u0440\u0430\u0434\u0430 \u0443\u0436\u0435 \u0437\u0430\u0431\u0440\u0430\u043D\u0430");
   await creditSparks(store, playerId, def.sparks, "quest", questId);
   await addAccountXp(store, playerId, def.xp);
   const fresh = await store.get("SELECT sparks FROM players WHERE id = ?1", playerId);
@@ -1043,8 +1045,9 @@ async function runEveningNotify(store, botToken, webAppUrl, day = dayKey(), limi
         continue;
       }
       const streak = p.current && p.current > 0 ? `\u0421\u0435\u0440\u0438\u044F \u2014 ${p.current} ${pluralDays(p.current)}. ` : "";
+      const chatId = p.id.startsWith("tg:") ? Number(p.id.slice(3)) : p.id;
       const ok = await sendMessage(botToken, {
-        chat_id: p.id,
+        chat_id: chatId,
         text: `\uD83C\uDF19 <b>\u041F\u0435\u0447\u0430\u0442\u044C \u0435\u0449\u0451 \u043D\u0435 \u0441\u0442\u043E\u0438\u0442</b>
 
 ` + `${streak}\u0417\u0430\u0433\u043B\u044F\u043D\u0438 \u0432 \xAB\u041D\u043E\u0447\u043D\u043E\u0439 \u0430\u043B\u044C\u0431\u043E\u043C\xBB \u2014 \u0434\u043D\u0435\u0432\u043D\u0430\u044F \u043F\u0435\u0447\u0430\u0442\u044C \u0434\u0430\u0441\u0442 +40 \u0438\u0441\u043A\u0440 \u0438 +1 \u044D\u0445\u043E.`,
@@ -1459,7 +1462,6 @@ function sampleUnique(pool, count, weightOf) {
   return out;
 }
 async function openChest(store, player, kind, authMode) {
-  await questEvent(store, player.id, "chest");
   if (kind === "stars") {
     throw new ApiError(400, "\u041E\u043F\u043B\u0430\u0442\u0430 Stars \u0435\u0449\u0451 \u043D\u0435 \u043F\u043E\u0434\u043A\u043B\u044E\u0447\u0435\u043D\u0430 \u043A \u0431\u043E\u0442\u0443");
   }
@@ -1479,6 +1481,7 @@ async function openChest(store, player, kind, authMode) {
   await addSparks(store, player.id, -cost, "chest", rarity);
   await store.run("UPDATE players SET chests = chests + 1 WHERE id = ?1", player.id);
   await log(store, player.id, "chest", -cost, rarity);
+  await questEvent(store, player.id, "chest");
   const fresh = await getPlayer(store, player.id);
   return {
     offer: offerView({ id, kind, cards: idsJson }),
@@ -1502,7 +1505,9 @@ async function pickFromOffer(store, player, offerId, cardId) {
   const copies = await copiesOf(store, player.id, cardId);
   const albumRow = await store.get("SELECT COUNT(*) AS n FROM album WHERE player_id = ?1 AND card_id = ?2", player.id, cardId);
   const isNew = !albumRow?.n;
-  await store.run("UPDATE offers SET used = 1 WHERE id = ?1", offerId);
+  const claimed = await store.runChanges("UPDATE offers SET used = 1 WHERE id = ?1 AND used = 0", offerId);
+  if (!claimed)
+    throw new ApiError(409, "\u042D\u0442\u0430 \u0448\u043A\u0430\u0442\u0443\u043B\u043A\u0430 \u0443\u0436\u0435 \u043E\u0442\u043A\u0440\u044B\u0442\u0430");
   let converted = false;
   let pigment = 0;
   let instanceId = null;
@@ -3636,6 +3641,9 @@ async function battleAction(store, playerId, battleId, action) {
       throw new ApiError(400, err.message);
     throw err;
   }
+  const stepSaved = await store.runChanges("UPDATE battle_states SET state = ?1, seq = seq + 1, status = ?2 WHERE battle_id = ?3 AND seq = ?4 AND status = 'active'", JSON.stringify(state), state.status, battleId, row.seq);
+  if (!stepSaved)
+    throw new ApiError(409, "\u0411\u043E\u0439 \u0443\u0436\u0435 \u0437\u0430\u0432\u0435\u0440\u0448\u0451\u043D");
   const parsed = parseStageKey(row.stage_id);
   const stage = getStage(parsed.stageId);
   const diff = difficultyDef(parsed.difficulty) ?? DIFFICULTIES[0];
@@ -3704,7 +3712,6 @@ async function battleAction(store, playerId, battleId, action) {
          VALUES (?1, ?2, ?3, 1, ?4, ?5)
          ON CONFLICT(battle_id) DO NOTHING`, battleId, playerId, stage.id, JSON.stringify(rewards ?? { sparks: 0 }), Date.now());
     }
-    await store.run("UPDATE battle_states SET state = ?1, seq = seq + 1, status = ?2 WHERE battle_id = ?3", JSON.stringify(state), state.status, battleId);
     let voice = null;
     const firstInstId = battleInstanceIds[0];
     if (firstInstId) {
@@ -3714,7 +3721,6 @@ async function battleAction(store, playerId, battleId, action) {
     }
     return { battleId, stageId: parsed.stageId, status: state.status, state, events, rewards, voice };
   }
-  await store.run("UPDATE battle_states SET state = ?1, seq = seq + 1 WHERE battle_id = ?2", JSON.stringify(state), battleId);
   return { battleId, stageId: parsed.stageId, status: state.status, state, events };
 }
 async function chaptersView(store, playerId) {
@@ -4457,9 +4463,10 @@ async function handleUpdate(botToken, update, webAppUrl, store) {
   if (chatId && cmd === "/notify") {
     let enabled = false;
     if (store) {
-      const current = await notifyEnabled(store, String(chatId));
+      const playerId = `tg:${from?.id ?? chatId}`;
+      const current = await notifyEnabled(store, playerId);
       enabled = !current;
-      await setNotify(store, String(chatId), enabled);
+      await setNotify(store, playerId, enabled);
     }
     await callApi(botToken, "sendMessage", {
       chat_id: chatId,
@@ -4470,7 +4477,7 @@ async function handleUpdate(botToken, update, webAppUrl, store) {
   }
   if (chatId && from && text) {
     if (store) {
-      await store.run("INSERT INTO support_messages (player_id, text, at) VALUES (?1, ?2, ?3)", String(from.id), text.slice(0, 2000), Date.now());
+      await store.run("INSERT INTO support_messages (player_id, text, at) VALUES (?1, ?2, ?3)", `tg:${from.id}`, text.slice(0, 2000), Date.now());
     }
     await callApi(botToken, "sendMessage", { chat_id: chatId, text: SUPPORT_ACK });
   }
@@ -4511,7 +4518,7 @@ async function setupBot(botToken, webAppUrl, webhookUrl) {
     url: webhookUrl,
     secret_token: webhookSecret(botToken),
     allowed_updates: ["message", "callback_query", "pre_checkout_query"],
-    drop_pending_updates: true
+    drop_pending_updates: false
   });
   out.webhook = hook.ok ? { url: webhookUrl } : hook.description;
   const info = await callApi(botToken, "getWebhookInfo", {});
@@ -4568,7 +4575,16 @@ async function profileView(store, playerId) {
     throw new ApiError(404, "\u0418\u0433\u0440\u043E\u043A \u043D\u0435 \u043D\u0430\u0439\u0434\u0435\u043D");
   const row = await store.get("SELECT main_card_id, showcase, updated_at FROM player_profile WHERE player_id = ?1", playerId);
   const owned = await ownedSet(store, playerId);
-  const showcaseIdsRaw = row ? JSON.parse(row.showcase) : [];
+  let showcaseIdsRaw = [];
+  if (row) {
+    try {
+      const parsed = JSON.parse(row.showcase);
+      if (Array.isArray(parsed))
+        showcaseIdsRaw = parsed.filter((x) => typeof x === "string");
+    } catch {
+      showcaseIdsRaw = [];
+    }
+  }
   const showcase = [0, 1, 2].map((i) => {
     const id = showcaseIdsRaw[i];
     if (!id || !owned.has(id))
@@ -5121,7 +5137,13 @@ var worker_default = {
         return json(metaView(authMode));
       }
       if (path.startsWith("/api/night/") && method === "GET") {
-        const night = await nightById(store, path.slice("/api/night/".length));
+        let nightId = path.slice("/api/night/".length);
+        try {
+          nightId = decodeURIComponent(nightId);
+        } catch {
+          return json({ error: "\u041F\u043B\u043E\u0445\u043E\u0439 id" }, 400);
+        }
+        const night = await nightById(store, nightId);
         if (!night)
           return json({ error: "\u041D\u043E\u0447\u044C \u043D\u0435 \u043D\u0430\u0439\u0434\u0435\u043D\u0430" }, 404);
         return json(night);
@@ -5158,7 +5180,7 @@ var worker_default = {
         return json(await profileView(store, player.id));
       if (path === "/api/profile" && method === "POST") {
         const body = await readJson(req);
-        return json(await saveProfile(store, player.id, { mainCardId: body.mainCardId ?? null, showcase: body.showcase ?? [] }));
+        return json(await saveProfile(store, player.id, body));
       }
       if (path === "/api/bonds" && method === "GET")
         return json(await bondsView(store, player.id));
