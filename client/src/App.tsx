@@ -1,4 +1,4 @@
-import { lazy, Suspense, useEffect, useState } from "react";
+import { lazy, Suspense, useEffect, useRef, useState } from "react";
 import { api } from "./api";
 import { initTelegram } from "./tg";
 import { music, sfx, isMuted, setMuted } from "./sound";
@@ -71,6 +71,11 @@ export interface CardInfo {
 
 type Tab = "home" | "shop" | "album" | "team" | "adventure" | "memory" | "profile";
 
+interface AdventureGuard {
+  active: boolean;
+  leave: () => void;
+}
+
 const TABS: Array<{ id: Tab; label: string; icon: string }> = [
   { id: "home", label: "Шкатулка", icon: "chest" },
   { id: "shop", label: "Магазин", icon: "bag" },
@@ -99,6 +104,8 @@ export function App() {
   const [about, setAbout] = useState(false);
   const [muted, setMutedState] = useState(isMuted());
   const [soundReady, setSoundReady] = useState(false);
+  const [leaveTo, setLeaveTo] = useState<Tab | null>(null);
+  const adventureGuard = useRef<AdventureGuard | null>(null);
 
   useEffect(() => {
     initTelegram();
@@ -143,8 +150,12 @@ export function App() {
     return <div className="boot">Ночь открывается…</div>;
   }
 
-  const openTab = (next: Tab) => {
+  const openTab = (next: Tab, force = false) => {
     sfx("tap");
+    if (!force && next !== tab && adventureGuard.current?.active) {
+      setLeaveTo(next);
+      return;
+    }
     setTab(next);
     setVisited((prev) => (prev.includes(next) ? prev : [...prev, next]));
   };
@@ -154,7 +165,7 @@ export function App() {
     if (id === "shop") return <ShopScreen reload={reload} />;
     if (id === "album") return <AlbumScreen />;
     if (id === "team") return <TeamScreen />;
-    if (id === "adventure") return <AdventureScreen />;
+    if (id === "adventure") return <AdventureScreen guardRef={adventureGuard} />;
     if (id === "memory") return <MemoryScreen />;
     return <ProfileScreen reload={reload} />;
   };
@@ -211,6 +222,55 @@ export function App() {
         </nav>
       </div>
       {about && <AboutSheet onClose={() => setAbout(false)} />}
+      {leaveTo && (
+        <div
+          className="confirm-overlay"
+          onClick={() => {
+            sfx("tap");
+            setLeaveTo(null);
+          }}
+        >
+          <div
+            className="confirm-card"
+            role="dialog"
+            aria-modal="true"
+            aria-label="Выйти из боя?"
+            onClick={(e) => e.stopPropagation()}
+          >
+            <span className="confirm-mark" aria-hidden="true">
+              ⚔
+            </span>
+            <h3>Бой ещё идёт</h3>
+            <p>
+              Если перейти на вкладку «{TABS.find((t) => t.id === leaveTo)?.label}», бой прервётся. Его прогресс и
+              награды не сохранятся.
+            </p>
+            <div className="confirm-actions">
+              <button
+                className="btn btn-primary"
+                onClick={() => {
+                  sfx("tap");
+                  setLeaveTo(null);
+                }}
+              >
+                Остаться в бою
+              </button>
+              <button
+                className="btn btn-ghost confirm-leave"
+                onClick={() => {
+                  sfx("tap");
+                  const next = leaveTo;
+                  setLeaveTo(null);
+                  adventureGuard.current?.leave();
+                  openTab(next, true);
+                }}
+              >
+                Выйти из боя
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
       <div id="toasts" className="toasts" aria-live="polite" />
     </>
   );

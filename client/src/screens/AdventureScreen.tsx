@@ -1,6 +1,7 @@
 // Приключения (итерация 3): главы 1–4 со сложностями, башня 50 этажей,
 // испытания 12 героинь и бой. Клиент только показывает; вся логика — на сервере.
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState, type MutableRefObject } from "react";
+import { createPortal } from "react-dom";
 import { api } from "../api";
 import { addToHomeScreenOnce, shareText } from "../tg";
 import { sfx } from "../sound";
@@ -265,16 +266,17 @@ function actorOf(state: EngineState): UnitState | undefined {
   return state.units.find((u) => u.uid === state.order[state.cursor]);
 }
 
-function rewardText(r: BattleRewards): string {
-  if (r.farmLimit) return "Лимит наград за сегодня исчерпан — бой без искр.";
-  const parts: string[] = [`+${r.sparks} ✦`];
-  if (r.firstClear) parts.push("первое прохождение");
-  if (r.repeat) parts.push("повтор");
-  if (r.checkpointBonus) parts.push(`чекпоинт +${r.checkpointBonus} ✦`);
-  return `Награда: ${parts.join(" · ")}`;
+interface BattleResult {
+  win: boolean;
+  rewards: BattleRewards | null;
+  voice: VoiceLine | null;
 }
 
-export function AdventureScreen() {
+export function AdventureScreen({
+  guardRef,
+}: {
+  guardRef?: MutableRefObject<{ active: boolean; leave: () => void } | null>;
+} = {}) {
   const [subTab, setSubTab] = useState<SubTab>("chapters");
   const [chapters, setChapters] = useState<ChaptersView | null>(null);
   const [tower, setTower] = useState<TowerView | null>(null);
@@ -284,9 +286,11 @@ export function AdventureScreen() {
   const [log, setLog] = useState<string[]>([]);
   const [pending, setPending] = useState<{ type: "basic" | "ability"; targetSide: "team" | "enemy" } | null>(null);
   const [busy, setBusy] = useState(false);
+  const [starting, setStarting] = useState(false);
   const [msg, setMsg] = useState<string | null>(null);
-  const [rewards, setRewards] = useState<BattleRewards | null>(null);
-  const [voice, setVoice] = useState<VoiceLine | null>(null);
+  const [result, setResult] = useState<BattleResult | null>(null);
+  const startCfgRef = useRef<{ stageId: string; difficulty: DifficultyId } | null>(null);
+  const startSeqRef = useRef(0);
   const [floats, setFloats] = useState<Array<{ id: number; uid: string; text: string; kind: string }>>([]);
   const [fx, setFx] = useState<Record<string, UnitFx>>({});
   const [shake, setShake] = useState(false);
@@ -380,6 +384,7 @@ export function AdventureScreen() {
       const steps = res.steps ?? [];
       let prevState = view.state;
       let last: BattleStepResult = { ...view, events: [] };
+      let lastRewards: BattleRewards | null = null;
       for (let i = 0; i < steps.length; i++) {
         const r = steps[i];
         last = r;
@@ -388,7 +393,7 @@ export function AdventureScreen() {
         fxIdRef.current += 1;
         setFx(buildFx(r.events, actorUid, fxIdRef.current));
         applyEvents(r.events);
-        if (r.rewards) setRewards(r.rewards);
+        if (r.rewards) lastRewards = r.rewards;
         soundsForStep(r.events);
         prevState = r.state;
         if (i < steps.length - 1) {
@@ -399,11 +404,13 @@ export function AdventureScreen() {
         }
       }
       if (last.status !== "active") {
-        if (last.voice) setVoice(last.voice);
+        const win = last.status === "win";
         await sleep(420);
         setFx({});
-        sfx(last.status === "win" ? "win" : "lose");
-        haptic(last.status === "win" ? "success" : "error");
+        sfx(win ? "win" : "lose");
+        haptic(win ? "success" : "error");
+        await sleep(180);
+        setResult({ win, rewards: win ? lastRewards : null, voice: last.voice ?? null });
       }
       setPending(null);
     } catch (e) {
@@ -417,9 +424,10 @@ export function AdventureScreen() {
   }, []);
 
   const startStage = async (stageId: string, difficulty: DifficultyId = "normal") => {
+    const seq = ++startSeqRef.current;
+    setStarting(true);
     setMsg(null);
-    setRewards(null);
-    setVoice(null);
+    setResult(null);
     setLog([]);
     setPending(null);
     setFloats([]);
@@ -430,26 +438,54 @@ export function AdventureScreen() {
         stageId,
         difficulty,
       });
+      // Пока шёл запрос, игрок мог подтвердить выход — тогда бой не начинаем.
+      if (seq !== startSeqRef.current) return;
       const view: BattleView = { battleId: r.battleId, stageId: r.stageId, status: "active", state: r.state };
+      startCfgRef.current = { stageId, difficulty };
       setBattle(view);
+      setStarting(false);
       // Если самый быстрый — враг, первый ход происходит сам.
       if (actorOf(r.state)?.side === "enemy") void step(view, { type: "basic", unitIdx: r.state.cursor, targetIdx: r.state.cursor });
     } catch (e) {
+      if (seq !== startSeqRef.current) return;
+      setStarting(false);
       setMsg(String((e as Error).message ?? e));
     }
   };
 
   const backToStages = () => {
+    startSeqRef.current += 1;
+    setStarting(false);
     setBattle(null);
+    setResult(null);
     setPending(null);
-    setRewards(null);
-    setVoice(null);
     setFx({});
     setMsg(null);
     loadChapters();
     loadTower();
     loadTrials();
   };
+
+  const inBattle = starting || (!!battle && battle.status === "active");
+  const leaveRef = useRef<() => void>(() => {});
+  leaveRef.current = backToStages;
+  useEffect(() => {
+    if (guardRef) guardRef.current = { active: inBattle, leave: () => leaveRef.current() };
+    return () => {
+      if (guardRef) guardRef.current = null;
+    };
+  }, [guardRef, inBattle]);
+
+  // Закрытие или перезагрузка страницы посреди боя тоже требует подтверждения.
+  useEffect(() => {
+    if (!inBattle) return;
+    const warn = (e: BeforeUnloadEvent) => {
+      e.preventDefault();
+      e.returnValue = "";
+    };
+    window.addEventListener("beforeunload", warn);
+    return () => window.removeEventListener("beforeunload", warn);
+  }, [inBattle]);
 
   const onUnitClick = (u: UnitState) => {
     if (!battle || !pending || busy || !u.alive || u.side !== pending.targetSide) return;
@@ -561,6 +597,7 @@ export function AdventureScreen() {
         : "enemy";
 
     return (
+      <>
       <section className="screen battle-screen">
         <div
           className={`arena weather-${scene.weather} ${
@@ -669,53 +706,122 @@ export function AdventureScreen() {
         )}
         {msg && <div className="note error">{msg}</div>}
 
-        {ended && (
-          <div className={`battle-end arena-result ${state.status === "win" ? "is-win" : "is-lose"}`}>
-            <div className="result-title">{state.status === "win" ? "Победа!" : "Поражение…"}</div>
-            {voice && (
-              <blockquote className="voice-line">
-                «{voice.line}»<cite>— {voice.name}</cite>
-              </blockquote>
-            )}
-            {state.status === "win" && rewards !== null && <div className="note">{rewardText(rewards)}</div>}
-            {state.status === "win" && rewards === null && <div className="note">Этап уже пройден — без награды.</div>}
-            {state.status === "win" && (
-              <div className="battle-share">
+      </section>
+      {result &&
+        createPortal(
+          <div className={`reward-overlay ${result.win ? "is-win" : "is-lose"}`}>
+            <div
+              className="reward-card"
+              role="dialog"
+              aria-modal="true"
+              aria-label={result.win ? "Награды за победу" : "Итоги боя"}
+            >
+              <div className="reward-crest" aria-hidden="true">
+                {result.win ? "✦" : "☾"}
+              </div>
+              <span className="reward-eyebrow">Бой завершён · {stageLabel(battle.stageId)}</span>
+              <h2 className="reward-title">{result.win ? "Победа!" : "Поражение…"}</h2>
+              {result.voice && (
+                <blockquote className="voice-line">
+                  «{result.voice.line}»<cite>— {result.voice.name}</cite>
+                </blockquote>
+              )}
+              <div className="reward-box">
+                <span className="reward-box-title">Награда</span>
+                {result.win ? (
+                  result.rewards ? (
+                    <>
+                      <div className="reward-main">
+                        <b>+{result.rewards.sparks}</b>
+                        <span>искр</span>
+                      </div>
+                      <div className="reward-tags">
+                        {result.rewards.firstClear && <span className="reward-tag is-good">Первое прохождение</span>}
+                        {result.rewards.repeat && <span className="reward-tag">Повторный бой</span>}
+                        {!!result.rewards.checkpointBonus && (
+                          <span className="reward-tag is-good">
+                            Чекпоинт башни +{result.rewards.checkpointBonus} ✦
+                          </span>
+                        )}
+                        {result.rewards.farmLimit && (
+                          <span className="reward-tag is-warn">Лимит наград на сегодня исчерпан</span>
+                        )}
+                      </div>
+                    </>
+                  ) : (
+                    <p className="reward-note">Этап уже пройден — без награды.</p>
+                  )
+                ) : (
+                  <>
+                    <div className="reward-main is-empty">
+                      <b>+0</b>
+                      <span>искр</span>
+                    </div>
+                    <p className="reward-note">
+                      В этот раз без награды. Улучши карточки в «Команде» или выбери сложность полегче.
+                    </p>
+                  </>
+                )}
+              </div>
+              <div className="reward-actions">
                 <button
-                  className="card-btn"
-                  onClick={async () => {
-                    const res = await shareText(
-                      voice
-                        ? `Отряд победил в NoYume. ${voice.name}: «${voice.line}»`
-                        : "Отряд победил в NoYume. Собери свой ночной альбом!",
-                      window.location.origin,
-                    );
+                  className="reward-btn is-primary"
+                  onClick={() => {
                     sfx("tap");
-                    if (res === "copied") toast("Ссылка скопирована", "good");
+                    const cfg = startCfgRef.current;
+                    if (cfg) void startStage(cfg.stageId, cfg.difficulty);
                   }}
                 >
-                  Поделиться победой
+                  <b>Ещё бой</b>
+                  <i>тот же этап</i>
                 </button>
                 <button
-                  className="card-btn"
+                  className="reward-btn"
                   onClick={() => {
-                    const r = addToHomeScreenOnce();
                     sfx("tap");
-                    if (r === "done") toast("NoYume теперь на главном экране", "good");
-                    else if (r === "already") toast("Иконка уже добавлена", "good");
-                    else toast("Кнопка «Добавить на главный экран» есть в меню Telegram", "good");
+                    backToStages();
                   }}
                 >
-                  Добавить на главный экран
+                  <b>К этапам</b>
+                  <i>выбрать другой бой</i>
                 </button>
               </div>
-            )}
-            <button className="card-btn" onClick={backToStages}>
-              Назад
-            </button>
-          </div>
+              {result.win && (
+                <div className="battle-share reward-share">
+                  <button
+                    className="card-btn"
+                    onClick={async () => {
+                      const res = await shareText(
+                        result.voice
+                          ? `Отряд победил в NoYume. ${result.voice.name}: «${result.voice.line}»`
+                          : "Отряд победил в NoYume. Собери свой ночной альбом!",
+                        window.location.origin,
+                      );
+                      sfx("tap");
+                      if (res === "copied") toast("Ссылка скопирована", "good");
+                    }}
+                  >
+                    Поделиться победой
+                  </button>
+                  <button
+                    className="card-btn"
+                    onClick={() => {
+                      const r = addToHomeScreenOnce();
+                      sfx("tap");
+                      if (r === "done") toast("NoYume теперь на главном экране", "good");
+                      else if (r === "already") toast("Иконка уже добавлена", "good");
+                      else toast("Кнопка «Добавить на главный экран» есть в меню Telegram", "good");
+                    }}
+                  >
+                    Добавить на главный экран
+                  </button>
+                </div>
+              )}
+            </div>
+          </div>,
+          document.body,
         )}
-      </section>
+      </>
     );
   }
 
