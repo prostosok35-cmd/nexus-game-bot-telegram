@@ -49,24 +49,24 @@ describe("Stars-платежи (4.3)", () => {
     try {
       const inv = await createStarsInvoice(store, "p1", "pass", "", "123:tok");
       expect(inv.url).toBe("https://t.me/invoice/abc");
-      expect(inv.stars).toBe(250);
+      expect(inv.stars).toBe(79);
       expect(inv.title).toBe("Лунный пропуск");
       const call = calls.find((c) => c.method === "createInvoiceLink")!;
       expect(call.body.currency).toBe("XTR");
-      expect(call.body.prices[0].amount).toBe(250);
+      expect(call.body.prices[0].amount).toBe(79);
       expect(call.body.payload).toBe(`noyume-pay:${inv.invoiceId}`);
       const row = await store.get<{ status: string; stars: number }>(
         "SELECT status, stars FROM stars_invoices WHERE id = ?1",
         inv.invoiceId,
       );
-      expect(row).toMatchObject({ status: "pending", stars: 250 });
+      expect(row).toMatchObject({ status: "pending", stars: 79 });
 
       expect((await fail(createStarsInvoice(store, "p1", "pass", "", ""))).status).toBe(400);
       expect((await fail(createStarsInvoice(store, "p1", "portrait-mythic", "raiden-1", "123:tok"))).status).toBe(400);
       expect((await fail(createStarsInvoice(store, "p1", "portrait-epic", "", "123:tok"))).status).toBe(400);
       const epic = await createStarsInvoice(store, "p1", "portrait-epic", "raiden-1", "123:tok");
       expect(epic.title).toBe("Портрет: Райдэн");
-      expect(epic.stars).toBe(150);
+      expect(epic.stars).toBe(29);
       expect((await fail(createStarsInvoice(store, "p1", "nope", "", "123:tok"))).status).toBe(404);
     } finally {
       globalThis.fetch = real;
@@ -80,7 +80,7 @@ describe("Stars-платежи (4.3)", () => {
     const inv = await createDevInvoice(store, "p1", "pass", "");
     const pay = {
       currency: "XTR",
-      total_amount: 250,
+      total_amount: 79,
       invoice_payload: `noyume-pay:${inv.invoiceId}`,
       telegram_payment_charge_id: "ch-1",
     };
@@ -118,7 +118,7 @@ describe("Stars-платежи (4.3)", () => {
 
     const good = await handleSuccessfulPayment(store, {
       currency: "XTR",
-      total_amount: 50,
+      total_amount: 15,
       invoice_payload: `noyume-pay:${inv2.invoiceId}`,
       telegram_payment_charge_id: "ch-4",
     });
@@ -262,7 +262,7 @@ describe("Stars-платежи (4.3)", () => {
 
     // Стартовый набор: три карточки, второй раз — 409.
     const invStarter = await createDevInvoice(store, "p1", "offer:starter", "");
-    expect(invStarter.stars).toBe(199);
+    expect(invStarter.stars).toBe(29);
     await devPay(store, "p1", invStarter.invoiceId);
     for (const cid of STARTER_PACK.cards) {
       expect(

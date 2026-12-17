@@ -493,7 +493,7 @@ await step("bot webhook: Stars payment credited once", async () => {
         from: { id: 42, first_name: "Tester" },
         successful_payment: {
           currency: "XTR",
-          total_amount: 50,
+          total_amount: 15,
           invoice_payload: `noyume-pay:${inv.data.invoiceId}`,
           telegram_payment_charge_id: "smoke-ch-1",
         },
@@ -550,7 +550,7 @@ await step("bot refunded_payment revokes product", async () => {
           chat: { id: 42 },
           refunded_payment: {
             currency: "XTR",
-            total_amount: 50,
+            total_amount: 15,
             invoice_payload: "noyume-pay:smoke",
             telegram_payment_charge_id: "smoke-ch-1",
           },

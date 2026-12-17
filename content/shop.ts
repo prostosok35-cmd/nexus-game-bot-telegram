@@ -221,7 +221,7 @@ export const STARTER_PACK: StarsPackOffer = makeStarsPack(
   "Один раз на аккаунт",
   "Три эпические героини сразу: Райдэн, Гань Юй и Клоринда. Выгода больше половины.",
   ["raiden-1", "ganyu-1", "clorinde-1"],
-  199,
+  29,
 );
 
 // Тематические наборы Stars: известный состав, цена ниже суммы портретов.
@@ -232,7 +232,7 @@ export const STARS_PACK_OFFERS: StarsPackOffer[] = [
     "Инадзума",
     "Три взгляда одной ночи: гроза, лиса и снег.",
     ["raiden-1", "yae-1", "ganyu-1"],
-    299,
+    39,
   ),
   makeStarsPack(
     "offer:wastes",
@@ -240,7 +240,7 @@ export const STARS_PACK_OFFERS: StarsPackOffer[] = [
     "Пустоши",
     "Пыль, скорость и акула на полной скорости.",
     ["dehya-1", "caesar-1", "ellen-1"],
-    149,
+    19,
   ),
   makeStarsPack(
     "offer:moonlight",
@@ -248,7 +248,7 @@ export const STARS_PACK_OFFERS: StarsPackOffer[] = [
     "Луна",
     "Свет, который видно даже в воде.",
     ["furina-1", "iris-1", "mona-1"],
-    249,
+    29,
   ),
 ];
 
@@ -271,7 +271,7 @@ export function dailyStarsOffer(dayNum: number): DailyStarsOffer {
   const rng = dayRng(dayNum * 6091 + 733);
   const card = pool[Math.floor(rng() * pool.length)];
   const base = STARS_CARD_PRICES[card.rarity] ?? 90;
-  const price = Math.max(49, Math.round((base * (1 - DAILY_STARS_DISCOUNT)) / 5) * 5);
+  const price = Math.max(5, Math.round((base * (1 - DAILY_STARS_DISCOUNT)) / 5) * 5);
   return {
     dayNum,
     cardId: card.id,

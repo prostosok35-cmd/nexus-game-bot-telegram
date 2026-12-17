@@ -80,7 +80,15 @@ interface StarsOfferView {
 }
 
 interface StarsView {
-  pass: { active: boolean; until: number; daysLeft: number; claimedToday: boolean; dailySparks: number; dailyEcho: number };
+  pass: {
+    active: boolean;
+    until: number;
+    daysLeft: number;
+    claimedToday: boolean;
+    dailySparks: number;
+    dailyEcho: number;
+    price?: number;
+  };
   products: StarsProduct[];
   offers?: StarsOfferView;
   payments: StarsPayment[];
@@ -501,7 +509,7 @@ export function ShopScreen({ reload }: { reload: () => void }) {
                   Активен · ещё {stars.pass.daysLeft} дн. · ежедневно +{stars.pass.dailySparks} искр и +{stars.pass.dailyEcho} эхо
                 </span>
               ) : (
-                <span className="pass-status">250⭐ · 28 дней: каждый день +40 искр и +1 эхо</span>
+                <span className="pass-status">{stars.pass.price ?? 79}⭐ · 28 дней: каждый день +{stars.pass.dailySparks} искр и +{stars.pass.dailyEcho} эхо</span>
               )}
             </div>
             {stars.pass.active && !stars.pass.claimedToday ? (
@@ -512,7 +520,7 @@ export function ShopScreen({ reload }: { reload: () => void }) {
               <span className="shop-bought">Сегодня получено</span>
             ) : (
               <button className="shop-buy is-stars" disabled={busy} onClick={() => buyStars("pass")}>
-                <StarsBadge price={250} />
+                <StarsBadge price={stars.pass.price ?? 79} />
               </button>
             )}
           </div>

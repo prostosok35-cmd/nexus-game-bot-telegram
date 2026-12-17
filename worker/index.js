@@ -364,18 +364,18 @@ var STREAK_GRACE_DAYS = 7;
 var STREAK_BEST_REWARD = 200;
 var BIRTHDAY_SPARKS = 50;
 var STARS_PRICES = {
-  pass: 250,
-  "portrait-epic": 150,
-  "portrait-legendary": 250,
-  "portrait-mythic": 400,
-  "hall-light": 50,
-  "hall-frame": 100
+  pass: 79,
+  "portrait-epic": 29,
+  "portrait-legendary": 49,
+  "portrait-mythic": 79,
+  "hall-light": 15,
+  "hall-frame": 25
 };
 var STARS_CARD_PRICES = {
-  rare: 90,
-  epic: 150,
-  legendary: 250,
-  mythic: 400
+  rare: 15,
+  epic: 25,
+  legendary: 40,
+  mythic: 60
 };
 var DAILY_STARS_DISCOUNT = 0.4;
 function statsWithProgress(stats, level, rank) {
@@ -642,11 +642,11 @@ function makeStarsPack(id, title, subtitle, line, cards, price) {
   const off = Math.max(1, Math.round((1 - price / comparePrice) * 100));
   return { id, title, subtitle, line, badge: `\u2212${off}%`, price, comparePrice, cards };
 }
-var STARTER_PACK = makeStarsPack("offer:starter", "\u0421\u0442\u0430\u0440\u0442\u043E\u0432\u044B\u0439 \u043D\u0430\u0431\u043E\u0440", "\u041E\u0434\u0438\u043D \u0440\u0430\u0437 \u043D\u0430 \u0430\u043A\u043A\u0430\u0443\u043D\u0442", "\u0422\u0440\u0438 \u044D\u043F\u0438\u0447\u0435\u0441\u043A\u0438\u0435 \u0433\u0435\u0440\u043E\u0438\u043D\u0438 \u0441\u0440\u0430\u0437\u0443: \u0420\u0430\u0439\u0434\u044D\u043D, \u0413\u0430\u043D\u044C \u042E\u0439 \u0438 \u041A\u043B\u043E\u0440\u0438\u043D\u0434\u0430. \u0412\u044B\u0433\u043E\u0434\u0430 \u0431\u043E\u043B\u044C\u0448\u0435 \u043F\u043E\u043B\u043E\u0432\u0438\u043D\u044B.", ["raiden-1", "ganyu-1", "clorinde-1"], 199);
+var STARTER_PACK = makeStarsPack("offer:starter", "\u0421\u0442\u0430\u0440\u0442\u043E\u0432\u044B\u0439 \u043D\u0430\u0431\u043E\u0440", "\u041E\u0434\u0438\u043D \u0440\u0430\u0437 \u043D\u0430 \u0430\u043A\u043A\u0430\u0443\u043D\u0442", "\u0422\u0440\u0438 \u044D\u043F\u0438\u0447\u0435\u0441\u043A\u0438\u0435 \u0433\u0435\u0440\u043E\u0438\u043D\u0438 \u0441\u0440\u0430\u0437\u0443: \u0420\u0430\u0439\u0434\u044D\u043D, \u0413\u0430\u043D\u044C \u042E\u0439 \u0438 \u041A\u043B\u043E\u0440\u0438\u043D\u0434\u0430. \u0412\u044B\u0433\u043E\u0434\u0430 \u0431\u043E\u043B\u044C\u0448\u0435 \u043F\u043E\u043B\u043E\u0432\u0438\u043D\u044B.", ["raiden-1", "ganyu-1", "clorinde-1"], 29);
 var STARS_PACK_OFFERS = [
-  makeStarsPack("offer:storm", "\u041D\u0430\u0431\u043E\u0440 \xAB\u0413\u0440\u043E\u0437\u0430 \u0438 \u043B\u0443\u043D\u0430\xBB", "\u0418\u043D\u0430\u0434\u0437\u0443\u043C\u0430", "\u0422\u0440\u0438 \u0432\u0437\u0433\u043B\u044F\u0434\u0430 \u043E\u0434\u043D\u043E\u0439 \u043D\u043E\u0447\u0438: \u0433\u0440\u043E\u0437\u0430, \u043B\u0438\u0441\u0430 \u0438 \u0441\u043D\u0435\u0433.", ["raiden-1", "yae-1", "ganyu-1"], 299),
-  makeStarsPack("offer:wastes", "\u041D\u0430\u0431\u043E\u0440 \xAB\u041F\u0443\u0441\u0442\u043E\u0448\u0438 \u0417\u0435\u0442\xBB", "\u041F\u0443\u0441\u0442\u043E\u0448\u0438", "\u041F\u044B\u043B\u044C, \u0441\u043A\u043E\u0440\u043E\u0441\u0442\u044C \u0438 \u0430\u043A\u0443\u043B\u0430 \u043D\u0430 \u043F\u043E\u043B\u043D\u043E\u0439 \u0441\u043A\u043E\u0440\u043E\u0441\u0442\u0438.", ["dehya-1", "caesar-1", "ellen-1"], 149),
-  makeStarsPack("offer:moonlight", "\u041D\u0430\u0431\u043E\u0440 \xAB\u041B\u0443\u043D\u043D\u044B\u0439 \u0441\u0432\u0435\u0442\xBB", "\u041B\u0443\u043D\u0430", "\u0421\u0432\u0435\u0442, \u043A\u043E\u0442\u043E\u0440\u044B\u0439 \u0432\u0438\u0434\u043D\u043E \u0434\u0430\u0436\u0435 \u0432 \u0432\u043E\u0434\u0435.", ["furina-1", "iris-1", "mona-1"], 249)
+  makeStarsPack("offer:storm", "\u041D\u0430\u0431\u043E\u0440 \xAB\u0413\u0440\u043E\u0437\u0430 \u0438 \u043B\u0443\u043D\u0430\xBB", "\u0418\u043D\u0430\u0434\u0437\u0443\u043C\u0430", "\u0422\u0440\u0438 \u0432\u0437\u0433\u043B\u044F\u0434\u0430 \u043E\u0434\u043D\u043E\u0439 \u043D\u043E\u0447\u0438: \u0433\u0440\u043E\u0437\u0430, \u043B\u0438\u0441\u0430 \u0438 \u0441\u043D\u0435\u0433.", ["raiden-1", "yae-1", "ganyu-1"], 39),
+  makeStarsPack("offer:wastes", "\u041D\u0430\u0431\u043E\u0440 \xAB\u041F\u0443\u0441\u0442\u043E\u0448\u0438 \u0417\u0435\u0442\xBB", "\u041F\u0443\u0441\u0442\u043E\u0448\u0438", "\u041F\u044B\u043B\u044C, \u0441\u043A\u043E\u0440\u043E\u0441\u0442\u044C \u0438 \u0430\u043A\u0443\u043B\u0430 \u043D\u0430 \u043F\u043E\u043B\u043D\u043E\u0439 \u0441\u043A\u043E\u0440\u043E\u0441\u0442\u0438.", ["dehya-1", "caesar-1", "ellen-1"], 19),
+  makeStarsPack("offer:moonlight", "\u041D\u0430\u0431\u043E\u0440 \xAB\u041B\u0443\u043D\u043D\u044B\u0439 \u0441\u0432\u0435\u0442\xBB", "\u041B\u0443\u043D\u0430", "\u0421\u0432\u0435\u0442, \u043A\u043E\u0442\u043E\u0440\u044B\u0439 \u0432\u0438\u0434\u043D\u043E \u0434\u0430\u0436\u0435 \u0432 \u0432\u043E\u0434\u0435.", ["furina-1", "iris-1", "mona-1"], 29)
 ];
 function findStarsPack(id) {
   if (STARTER_PACK.id === id)
@@ -658,7 +658,7 @@ function dailyStarsOffer(dayNum) {
   const rng = dayRng(dayNum * 6091 + 733);
   const card = pool[Math.floor(rng() * pool.length)];
   const base = STARS_CARD_PRICES[card.rarity] ?? 90;
-  const price = Math.max(49, Math.round(base * (1 - DAILY_STARS_DISCOUNT) / 5) * 5);
+  const price = Math.max(5, Math.round(base * (1 - DAILY_STARS_DISCOUNT) / 5) * 5);
   return {
     dayNum,
     cardId: card.id,
@@ -4401,7 +4401,7 @@ async function starsView(store, playerId) {
     }))
   };
   return {
-    pass: { active, until: active ? pass.until : 0, daysLeft, claimedToday: !!claimedToday, dailySparks: PASS_DAILY_SPARKS, dailyEcho: PASS_DAILY_ECHO },
+    pass: { active, until: active ? pass.until : 0, daysLeft, claimedToday: !!claimedToday, dailySparks: PASS_DAILY_SPARKS, dailyEcho: PASS_DAILY_ECHO, price: STARS_PRICES.pass },
     products,
     offers,
     payments: await starsPaymentsView(store, playerId)

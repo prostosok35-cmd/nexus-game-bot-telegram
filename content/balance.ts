@@ -173,20 +173,20 @@ export const BIRTHDAY_SPARKS = 50;
 
 // Товары за Stars (GDD: только известное содержимое, без случайности).
 export const STARS_PRICES: Record<string, number> = {
-  pass: 250,
-  "portrait-epic": 150,
-  "portrait-legendary": 250,
-  "portrait-mythic": 400,
-  "hall-light": 50,
-  "hall-frame": 100,
+  pass: 79,
+  "portrait-epic": 29,
+  "portrait-legendary": 49,
+  "portrait-mythic": 79,
+  "hall-light": 15,
+  "hall-frame": 25,
 };
 
 // Базовая цена Stars за одну конкретную карточку (для скидки дня) и размер скидки дня.
 export const STARS_CARD_PRICES: Record<string, number> = {
-  rare: 90,
-  epic: 150,
-  legendary: 250,
-  mythic: 400,
+  rare: 15,
+  epic: 25,
+  legendary: 40,
+  mythic: 60,
 };
 export const DAILY_STARS_DISCOUNT = 0.4;
 

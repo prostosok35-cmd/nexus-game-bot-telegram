@@ -356,7 +356,7 @@ describe("бот: команды и возвраты (5.5)", () => {
     await devPay(store, "77", inv.invoiceId);
     expect((await starsView(store, "77")).pass.active).toBe(true);
     const charge = `dev-${inv.invoiceId}`;
-    const rp = { currency: "XTR", total_amount: 250, invoice_payload: `noyume-pay:${inv.invoiceId}`, telegram_payment_charge_id: charge };
+    const rp = { currency: "XTR", total_amount: 79, invoice_payload: `noyume-pay:${inv.invoiceId}`, telegram_payment_charge_id: charge };
     await handleUpdate("123:tok", { update_id: 1, message: { chat: { id: 77 }, refunded_payment: rp } }, "https://g.test", store);
     const hist = await starsPaymentsView(store, "77");
     expect(hist[0].status).toBe("refunded");

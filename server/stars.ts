@@ -15,7 +15,7 @@ import {
   starsDescriptionFor,
   type StarsProduct,
 } from "../content/shop";
-import { PASS_DURATION_DAYS, PASS_DAILY_SPARKS, PASS_DAILY_ECHO } from "../content/balance";
+import { PASS_DURATION_DAYS, PASS_DAILY_SPARKS, PASS_DAILY_ECHO, STARS_PRICES } from "../content/balance";
 import { dayKey, dayNumber } from "./content";
 import type { D1Store } from "./d1-store";
 
@@ -488,7 +488,7 @@ export async function starsView(store: D1Store, playerId: string) {
   };
 
   return {
-    pass: { active, until: active ? pass!.until : 0, daysLeft, claimedToday: !!claimedToday, dailySparks: PASS_DAILY_SPARKS, dailyEcho: PASS_DAILY_ECHO },
+    pass: { active, until: active ? pass!.until : 0, daysLeft, claimedToday: !!claimedToday, dailySparks: PASS_DAILY_SPARKS, dailyEcho: PASS_DAILY_ECHO, price: STARS_PRICES.pass },
     products,
     offers,
     payments: await starsPaymentsView(store, playerId),
