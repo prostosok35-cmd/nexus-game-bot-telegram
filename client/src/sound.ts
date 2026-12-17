@@ -22,6 +22,9 @@ export type SfxName =
   | "heal"
   | "ability"
   | "debuff"
+  | "slash"
+  | "cast"
+  | "down"
   | "birthday";
 
 type Ctx = AudioContext;
@@ -489,6 +492,27 @@ function play(name: SfxName) {
       taiko(e, { t: 0.03, gain: 0.06, f0: 60, dur: 0.32 });
       break;
     }
+    case "slash": {
+      // Замах/росчерк атаки: шумовой свист сверху вниз и короткий звонкий щипок.
+      paper(e, { dur: 0.17, gain: 0.075, from: rand(2600, 3800), to: rand(450, 800), q: 1.9, wet: 0.12 });
+      pluck(e, { midi: rand(0, 1) > 0.5 ? D5 : A5, dur: 0.2, gain: 0.035, bright: 1.7, wet: 0.15 });
+      break;
+    }
+    case "cast": {
+      // Приём/чары: восходящее стекло и шорох бумаги.
+      paper(e, { dur: 0.34, gain: 0.04, from: 500, to: 2800, q: 1.0, wet: 0.25 });
+      glass(e, { midi: D5, dur: 0.55, gain: 0.032 });
+      glass(e, { midi: A5, t: 0.07, dur: 0.65, gain: 0.028 });
+      pluck(e, { midi: A4, dur: 0.6, gain: 0.045, bright: 1.1 });
+      break;
+    }
+    case "down": {
+      // Юнит уходит в темноту: глухой низкий тайко и опадающая нота.
+      taiko(e, { gain: 0.1, f0: 58, dur: 0.4 });
+      pluck(e, { midi: F4, dur: 0.7, gain: 0.05, bright: 0.5, bend: 0.97, wet: 0.35 });
+      pluck(e, { midi: D4, t: 0.12, dur: 0.8, gain: 0.045, bright: 0.4, bend: 0.97, wet: 0.35 });
+      break;
+    }
     case "birthday": {
       // День рождения: музыкальная шкатулка в соль мажорной пентатонике.
       const tune = [B4, E5, G5, E5, G5, B5, E6];
@@ -510,7 +534,7 @@ const lastAt: Partial<Record<SfxName, number>> = {};
 export function sfx(name: SfxName) {
   if (muted) return;
   const now = performance.now();
-  const minGap: Partial<Record<SfxName, number>> = { hit: 45, tap: 28, coin: 40, crit: 60, error: 80 };
+  const minGap: Partial<Record<SfxName, number>> = { hit: 45, tap: 28, coin: 40, crit: 60, error: 80, slash: 90, cast: 120, down: 120 };
   if (lastAt[name] && now - (lastAt[name] as number) < (minGap[name] ?? 20)) return;
   lastAt[name] = now;
   try {

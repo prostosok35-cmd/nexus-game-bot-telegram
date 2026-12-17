@@ -5126,3 +5126,269 @@ h3 {
   grid-template-columns: 1fr 1fr;
   gap: 8px;
 }
+
+/* ── Итерация 8: бой — простор для анимаций, отдача, вспышки, удары ── */
+.tab-pane[hidden] { display: none; }
+.skeleton-title { height: 28px; width: 55%; }
+.skeleton-short { height: 70px; }
+
+.arena {
+  height: clamp(440px, 58dvh, 560px);
+}
+.arena:has(.au.boss) {
+  height: clamp(460px, 62dvh, 600px);
+}
+.arena-side { gap: 8px; left: 10px; right: 10px; }
+.arena-enemies { top: 82px; }
+.arena-team { bottom: 12px; }
+.au { max-width: 88px; }
+.au.elite { flex: 0 0 96px; max-width: 96px; }
+.au.boss { flex: 0 0 102px; max-width: 102px; }
+.arena-intro { animation: intro-fade 1.6s ease both; }
+
+/* Живое «дыхание» карточек, пока они ждут хода. */
+.au:not(.is-dead) .au-art { animation: au-idle 3.6s ease-in-out infinite; }
+.au:nth-child(2) .au-art { animation-delay: -1.2s; }
+.au:nth-child(3) .au-art { animation-delay: -2.4s; }
+@keyframes au-idle {
+  0%, 100% { transform: translateY(0); }
+  50% { transform: translateY(-3px); }
+}
+
+/* Выпад атакующего: отряд — вверх-вправо, враг — вниз-влево. */
+.au.fx-attack .au-art { animation: au-lunge-team 0.42s cubic-bezier(0.2, 0.9, 0.3, 1); }
+.au.enemy.fx-attack .au-art { animation-name: au-lunge-enemy; }
+@keyframes au-lunge-team {
+  0% { transform: translate(0, 0) scale(1); }
+  32% { transform: translate(24px, -16px) scale(1.07) rotate(2deg); }
+  58% { transform: translate(15px, -10px) scale(1.04); }
+  100% { transform: translate(0, 0) scale(1); }
+}
+@keyframes au-lunge-enemy {
+  0% { transform: translate(0, 0) scale(1); }
+  32% { transform: translate(-22px, 16px) scale(1.07) rotate(-2deg); }
+  58% { transform: translate(-14px, 10px) scale(1.04); }
+  100% { transform: translate(0, 0) scale(1); }
+}
+
+/* Попадание: отдача, белая вспышка и росчерк удара. */
+.au.fx-hit .au-art { animation: au-hit 0.34s ease; }
+.au.enemy.fx-hit .au-art { animation-name: au-hit-up; }
+.au.fx-crit .au-art { animation: au-hit 0.44s ease; }
+.au.enemy.fx-crit .au-art { animation-name: au-hit-up; }
+@keyframes au-hit {
+  0% { transform: translate(0, 0); }
+  20% { transform: translate(8px, -4px) rotate(2.5deg) scale(0.97); }
+  50% { transform: translate(-6px, 3px); }
+  100% { transform: translate(0, 0); }
+}
+@keyframes au-hit-up {
+  0% { transform: translate(0, 0); }
+  20% { transform: translate(-8px, -4px) rotate(-2.5deg) scale(0.97); }
+  50% { transform: translate(6px, 3px); }
+  100% { transform: translate(0, 0); }
+}
+.au.fx-hit .au-art::after,
+.au.fx-crit .au-art::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: 3;
+  pointer-events: none;
+  background: radial-gradient(circle at 58% 38%, rgba(255, 255, 255, 0.95), rgba(255, 110, 130, 0.85) 32%, transparent 68%);
+  mix-blend-mode: screen;
+  animation: au-flash 0.32s ease-out both;
+}
+.au.fx-crit .au-art::after {
+  background: radial-gradient(circle at 58% 38%, #fff, rgba(255, 220, 120, 0.95) 35%, transparent 72%);
+  animation-duration: 0.46s;
+}
+@keyframes au-flash {
+  0% { opacity: 0; }
+  15% { opacity: 1; }
+  100% { opacity: 0; }
+}
+.au.fx-hit .au-art::before,
+.au.fx-crit .au-art::before {
+  content: "";
+  position: absolute;
+  inset: -25%;
+  z-index: 4;
+  pointer-events: none;
+  background: linear-gradient(115deg, transparent 44%, rgba(255, 255, 255, 0.95) 50%, transparent 56%);
+  mix-blend-mode: screen;
+  animation: au-slash-mark 0.3s ease-out both;
+}
+@keyframes au-slash-mark {
+  0% { transform: translate(-55%, -25%) scaleX(0.3); opacity: 0; }
+  25% { opacity: 1; }
+  100% { transform: translate(55%, 25%) scaleX(1.5); opacity: 0; }
+}
+
+/* Приёмы: чары, лечение, щит, бафф, контроль и уход. */
+.au.fx-cast .au-art { animation: au-cast 0.44s var(--ease-pop); }
+@keyframes au-cast {
+  0% { transform: scale(1); }
+  35% { transform: scale(1.07) translateY(-4px); }
+  100% { transform: scale(1); }
+}
+.au.fx-heal .au-art { animation: au-heal 0.46s ease; box-shadow: 0 0 22px rgba(105, 240, 165, 0.75); }
+.au.fx-shield .au-art { animation: au-heal 0.46s ease; box-shadow: 0 0 22px rgba(130, 200, 255, 0.8); }
+.au.fx-buff .au-art { animation: au-heal 0.46s ease; box-shadow: 0 0 22px rgba(246, 223, 178, 0.85); }
+.au.fx-debuff .au-art { animation: au-debuff 0.44s ease; box-shadow: 0 0 20px rgba(190, 120, 255, 0.8); }
+@keyframes au-heal {
+  0% { transform: translateY(0) scale(1); }
+  35% { transform: translateY(-6px) scale(1.04); }
+  100% { transform: translateY(0) scale(1); }
+}
+@keyframes au-debuff {
+  0% { filter: brightness(1); }
+  30% { filter: brightness(1.5) hue-rotate(-30deg); }
+  100% { filter: brightness(1); }
+}
+.au.fx-down .au-art { animation: au-down 0.5s ease-in both; }
+@keyframes au-down {
+  0% { transform: translateY(0) rotate(0); filter: brightness(1); }
+  100% { transform: translateY(14px) rotate(-8deg) scale(0.9); filter: grayscale(1) brightness(0.55); }
+}
+
+@media (max-width: 360px) {
+  .au { max-width: 78px; }
+  .au.elite { flex-basis: 86px; max-width: 86px; }
+  .au.boss { flex-basis: 92px; max-width: 92px; }
+}
+
+/* ── Итерация 8: акции Stars в магазине ─────────────────────────── */
+.stars-offers {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+.offer-day {
+  position: relative;
+  border-radius: var(--radius-m);
+  border: 1px solid rgba(231, 192, 124, 0.45);
+  background:
+    radial-gradient(120% 120% at 100% 0%, rgba(231, 192, 124, 0.22), transparent 60%),
+    linear-gradient(160deg, #1d1730, #100e1e);
+  padding: 12px;
+  overflow: hidden;
+  box-shadow: 0 10px 30px rgba(0, 0, 0, 0.35);
+  animation: offer-glow 3.2s ease-in-out infinite;
+}
+@keyframes offer-glow {
+  50% { box-shadow: 0 10px 34px rgba(231, 192, 124, 0.24); }
+}
+.offer-day-head {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 8px;
+  margin-bottom: 10px;
+}
+.offer-badge {
+  display: inline-flex;
+  align-items: center;
+  align-self: flex-start;
+  padding: 3px 8px;
+  border-radius: 999px;
+  background: linear-gradient(180deg, #ff7a8a, #e0475e);
+  color: #fff;
+  font-size: 11px;
+  font-weight: 800;
+  letter-spacing: 0.02em;
+  box-shadow: 0 0 14px rgba(224, 71, 94, 0.5);
+}
+.offer-timer {
+  font-size: 11px;
+  font-weight: 700;
+  color: var(--gold-2);
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+.offer-day-body {
+  display: flex;
+  gap: 12px;
+  align-items: center;
+}
+.offer-day-body .shop-card {
+  flex: 0 0 96px;
+  max-width: 96px;
+}
+.offer-day-info {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  min-width: 0;
+  flex: 1;
+}
+.offer-day-info > b {
+  font-family: var(--font-display);
+  font-size: 22px;
+  line-height: 1.05;
+  color: #fff;
+}
+.offer-old {
+  font-size: 11px;
+  color: var(--muted-2);
+  text-decoration: line-through;
+}
+.offer-cta {
+  margin-top: 4px;
+  display: inline-flex;
+  gap: 6px;
+  align-items: center;
+  justify-content: center;
+  min-height: 44px;
+  font-size: 14px;
+}
+.offer-pack {
+  border-radius: var(--radius-m);
+  border: 1px solid var(--line);
+  background: linear-gradient(160deg, rgba(40, 32, 70, 0.75), rgba(14, 12, 26, 0.9));
+  padding: 12px;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+.offer-pack-head {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-start;
+  gap: 10px;
+}
+.offer-pack-head > div {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  min-width: 0;
+}
+.offer-pack-head b {
+  font-size: 14px;
+}
+.offer-pack-sub {
+  font-size: 10px;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--muted-2);
+}
+.offer-pack-buy {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 2px;
+  flex: none;
+}
+.offer-was {
+  font-size: 9px;
+  opacity: 0.75;
+  text-decoration: line-through;
+}
+.offer-pack-cards {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 8px;
+}
+.offer-pack-cards .shop-card {
+  width: 100%;
+}

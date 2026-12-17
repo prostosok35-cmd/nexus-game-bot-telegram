@@ -4,8 +4,10 @@ import { CARDS, CARD_BY_ID, RARITIES, type Card, type Rarity } from "../server/c
 import {
   ARCHIVE_CARD_PRICE,
   BUNDLE_DISCOUNT,
+  DAILY_STARS_DISCOUNT,
   SHOP_CARD_PRICES,
   SHOP_DAILY_CARDS,
+  STARS_CARD_PRICES,
   STARS_PRICES,
 } from "./balance";
 
@@ -179,4 +181,102 @@ export function starsDescriptionFor(product: StarsProduct, card?: Card | null): 
     return `Карточка «${card.name}» (${rarity}). Гарантированно, без случайности.`;
   }
   return product.description;
+}
+
+/* ── акции Stars (итерация 8): скидка дня, стартовый набор, тематические наборы ── */
+// Только известное содержимое: никакой случайности за Stars.
+
+export interface StarsPackOffer {
+  id: string;
+  title: string;
+  subtitle: string;
+  line: string;
+  badge: string;
+  price: number;
+  comparePrice: number;
+  cards: string[];
+}
+
+function starsComparePrice(cards: string[]): number {
+  return cards.reduce((sum, cid) => sum + (STARS_CARD_PRICES[CARD_BY_ID.get(cid)?.rarity ?? "rare"] ?? 90), 0);
+}
+
+function makeStarsPack(
+  id: string,
+  title: string,
+  subtitle: string,
+  line: string,
+  cards: string[],
+  price: number,
+): StarsPackOffer {
+  const comparePrice = starsComparePrice(cards);
+  const off = Math.max(1, Math.round((1 - price / comparePrice) * 100));
+  return { id, title, subtitle, line, badge: `−${off}%`, price, comparePrice, cards };
+}
+
+// Стартовый набор: один раз на аккаунт, самая выгодная цена за вход в игру.
+export const STARTER_PACK: StarsPackOffer = makeStarsPack(
+  "offer:starter",
+  "Стартовый набор",
+  "Один раз на аккаунт",
+  "Три эпические героини сразу: Райдэн, Гань Юй и Клоринда. Выгода больше половины.",
+  ["raiden-1", "ganyu-1", "clorinde-1"],
+  199,
+);
+
+// Тематические наборы Stars: известный состав, цена ниже суммы портретов.
+export const STARS_PACK_OFFERS: StarsPackOffer[] = [
+  makeStarsPack(
+    "offer:storm",
+    "Набор «Гроза и луна»",
+    "Инадзума",
+    "Три взгляда одной ночи: гроза, лиса и снег.",
+    ["raiden-1", "yae-1", "ganyu-1"],
+    299,
+  ),
+  makeStarsPack(
+    "offer:wastes",
+    "Набор «Пустоши Зет»",
+    "Пустоши",
+    "Пыль, скорость и акула на полной скорости.",
+    ["dehya-1", "caesar-1", "ellen-1"],
+    149,
+  ),
+  makeStarsPack(
+    "offer:moonlight",
+    "Набор «Лунный свет»",
+    "Луна",
+    "Свет, который видно даже в воде.",
+    ["furina-1", "iris-1", "mona-1"],
+    249,
+  ),
+];
+
+export function findStarsPack(id: string): StarsPackOffer | undefined {
+  if (STARTER_PACK.id === id) return STARTER_PACK;
+  return STARS_PACK_OFFERS.find((p) => p.id === id);
+}
+
+export interface DailyStarsOffer {
+  dayNum: number;
+  cardId: string;
+  basePrice: number;
+  price: number;
+  discount: number;
+}
+
+// Скидка дня: одна конкретная карточка (не обычная) со скидкой 40%, меняется каждый день (UTC).
+export function dailyStarsOffer(dayNum: number): DailyStarsOffer {
+  const pool = CARDS.filter((c) => c.rarity !== "common" && STARS_CARD_PRICES[c.rarity] != null);
+  const rng = dayRng(dayNum * 6091 + 733);
+  const card = pool[Math.floor(rng() * pool.length)];
+  const base = STARS_CARD_PRICES[card.rarity] ?? 90;
+  const price = Math.max(49, Math.round((base * (1 - DAILY_STARS_DISCOUNT)) / 5) * 5);
+  return {
+    dayNum,
+    cardId: card.id,
+    basePrice: base,
+    price,
+    discount: Math.max(1, Math.round((1 - price / base) * 100)),
+  };
 }

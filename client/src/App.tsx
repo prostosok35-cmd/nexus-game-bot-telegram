@@ -1,15 +1,29 @@
-import { useEffect, useState } from "react";
+import { lazy, Suspense, useEffect, useState } from "react";
 import { api } from "./api";
 import { initTelegram } from "./tg";
 import { music, sfx, isMuted, setMuted } from "./sound";
 import { AboutSheet } from "./AboutSheet";
-import { HomeScreen, Icon } from "./screens/HomeScreen";
-import { AlbumScreen } from "./screens/AlbumScreen";
-import { TeamScreen } from "./screens/TeamScreen";
-import { AdventureScreen } from "./screens/AdventureScreen";
-import { MemoryScreen } from "./screens/MemoryScreen";
-import { ShopScreen } from "./screens/ShopScreen";
-import { ProfileScreen } from "./screens/ProfileScreen";
+import { Icon } from "./ui";
+
+// Каждый экран — отдельный кусок кода: первый экран открывается сразу,
+// остальные подгружаются в фоне и потом остаются в памяти (мгновенный переход).
+const HomeScreen = lazy(() => import("./screens/HomeScreen").then((m) => ({ default: m.HomeScreen })));
+const ShopScreen = lazy(() => import("./screens/ShopScreen").then((m) => ({ default: m.ShopScreen })));
+const AlbumScreen = lazy(() => import("./screens/AlbumScreen").then((m) => ({ default: m.AlbumScreen })));
+const TeamScreen = lazy(() => import("./screens/TeamScreen").then((m) => ({ default: m.TeamScreen })));
+const AdventureScreen = lazy(() => import("./screens/AdventureScreen").then((m) => ({ default: m.AdventureScreen })));
+const MemoryScreen = lazy(() => import("./screens/MemoryScreen").then((m) => ({ default: m.MemoryScreen })));
+const ProfileScreen = lazy(() => import("./screens/ProfileScreen").then((m) => ({ default: m.ProfileScreen })));
+
+const PRELOAD = [
+  () => import("./screens/HomeScreen"),
+  () => import("./screens/ShopScreen"),
+  () => import("./screens/AlbumScreen"),
+  () => import("./screens/TeamScreen"),
+  () => import("./screens/AdventureScreen"),
+  () => import("./screens/MemoryScreen"),
+  () => import("./screens/ProfileScreen"),
+];
 
 export interface StateView {
   day: string;
@@ -67,8 +81,19 @@ const TABS: Array<{ id: Tab; label: string; icon: string }> = [
   { id: "profile", label: "Профиль", icon: "heart" },
 ];
 
+function ScreenSkeleton() {
+  return (
+    <section className="screen" aria-busy="true">
+      <div className="skeleton skeleton-title" />
+      <div className="skeleton" />
+      <div className="skeleton skeleton-short" />
+    </section>
+  );
+}
+
 export function App() {
   const [tab, setTab] = useState<Tab>("home");
+  const [visited, setVisited] = useState<Tab[]>(["home"]);
   const [state, setState] = useState<StateView | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [about, setAbout] = useState(false);
@@ -87,6 +112,15 @@ export function App() {
       window.removeEventListener("pointerdown", onFirst);
     };
   }, []);
+
+  // Фоновая подгрузка остальных экранов после первой отрисовки.
+  useEffect(() => {
+    if (!state) return;
+    const t = window.setTimeout(() => {
+      for (const load of PRELOAD) void load().catch(() => {});
+    }, 350);
+    return () => window.clearTimeout(t);
+  }, [state]);
 
   // Меню — спокойная тема, «Приключения» (битвы и походы) — боевая.
   useEffect(() => {
@@ -108,6 +142,22 @@ export function App() {
   if (!state) {
     return <div className="boot">Ночь открывается…</div>;
   }
+
+  const openTab = (next: Tab) => {
+    sfx("tap");
+    setTab(next);
+    setVisited((prev) => (prev.includes(next) ? prev : [...prev, next]));
+  };
+
+  const renderScreen = (id: Tab) => {
+    if (id === "home") return <HomeScreen state={state} reload={reload} onOpenShop={() => openTab("shop")} />;
+    if (id === "shop") return <ShopScreen reload={reload} />;
+    if (id === "album") return <AlbumScreen />;
+    if (id === "team") return <TeamScreen />;
+    if (id === "adventure") return <AdventureScreen />;
+    if (id === "memory") return <MemoryScreen />;
+    return <ProfileScreen reload={reload} />;
+  };
 
   return (
     <>
@@ -140,23 +190,18 @@ export function App() {
           </div>
         </header>
         <main className="view" tabIndex={-1}>
-          {tab === "home" && <HomeScreen state={state} reload={reload} onOpenShop={() => setTab("shop")} />}
-          {tab === "shop" && <ShopScreen reload={reload} />}
-          {tab === "album" && <AlbumScreen />}
-          {tab === "team" && <TeamScreen />}
-          {tab === "adventure" && <AdventureScreen />}
-          {tab === "memory" && <MemoryScreen />}
-          {tab === "profile" && <ProfileScreen reload={reload} />}
+          {visited.map((id) => (
+            <div key={id} className="tab-pane" hidden={tab !== id}>
+              <Suspense fallback={<ScreenSkeleton />}>{renderScreen(id)}</Suspense>
+            </div>
+          ))}
         </main>
         <nav className="tabs" aria-label="Разделы">
           {TABS.map((t) => (
             <button
               key={t.id}
               className={`tab ${tab === t.id ? "is-active" : ""}`}
-              onClick={() => {
-                sfx("tap");
-                setTab(t.id);
-              }}
+              onClick={() => openTab(t.id)}
               aria-current={tab === t.id ? "page" : "false"}
             >
               <Icon name={t.icon} />

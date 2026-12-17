@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useState } from "react";
 import { api } from "../api";
 import { tg } from "../tg";
-import { Icon, haptic, toast } from "./HomeScreen";
+import { Icon, haptic, toast } from "../ui";
 import { sfx } from "../sound";
 
 interface ShopCard {
@@ -56,9 +56,33 @@ interface StarsPayment {
   refundedAt: number | null;
 }
 
+interface StarsOfferView {
+  daily: {
+    cardId: string;
+    card: ShopCard;
+    price: number;
+    basePrice: number;
+    discount: number;
+    endsAt: number;
+    bought: boolean;
+  };
+  packs: Array<{
+    id: string;
+    title: string;
+    subtitle: string;
+    line: string;
+    badge: string;
+    price: number;
+    comparePrice: number;
+    cards: ShopCard[];
+    bought: boolean;
+  }>;
+}
+
 interface StarsView {
   pass: { active: boolean; until: number; daysLeft: number; claimedToday: boolean; dailySparks: number; dailyEcho: number };
   products: StarsProduct[];
+  offers?: StarsOfferView;
   payments: StarsPayment[];
 }
 
@@ -85,7 +109,15 @@ const RARITY_TITLES: Record<string, string> = {
   mythic: "Мифическая",
 };
 
-type SubTab = "sparks" | "archive" | "stars" | "history";
+type SubTab = "stars" | "sparks" | "archive" | "history";
+
+function countdown(ms: number): string {
+  const s = Math.max(0, Math.floor(ms / 1000));
+  const h = Math.floor(s / 3600);
+  const m = Math.floor((s % 3600) / 60);
+  const sec = s % 60;
+  return `${String(h).padStart(2, "0")}:${String(m).padStart(2, "0")}:${String(sec).padStart(2, "0")}`;
+}
 
 function lookClass(cardId: string) {
   const n = Number(String(cardId).split("-").pop());
@@ -121,7 +153,7 @@ function ShopCardFace({ card, cls = "" }: { card: ShopCard; cls?: string }) {
 }
 
 export function ShopScreen({ reload }: { reload: () => void }) {
-  const [subTab, setSubTab] = useState<SubTab>("sparks");
+  const [subTab, setSubTab] = useState<SubTab>("stars");
   const [shop, setShop] = useState<ShopView | null>(null);
   const [stars, setStars] = useState<StarsView | null>(null);
   const [history, setHistory] = useState<HistoryView | null>(null);
@@ -130,29 +162,56 @@ export function ShopScreen({ reload }: { reload: () => void }) {
   const [reveal, setReveal] = useState<{ title: string; cards: ShopCard[] } | null>(null);
   const [openBundle, setOpenBundle] = useState<string | null>(null);
   const [openRarity, setOpenRarity] = useState<string | null>(null);
+  const [now, setNow] = useState(() => Date.now());
 
-  const load = useCallback(() => {
-    Promise.all([
-      api.get<ShopView>("/api/shop"),
-      api.get<StarsView>("/api/shop/stars"),
-      api.get<HistoryView>("/api/shop/history"),
-    ])
-      .then(([s, st, h]) => {
-        setShop(s);
-        setStars(st);
-        setHistory(h);
-      })
+  const loadShop = useCallback(() => {
+    api
+      .get<ShopView>("/api/shop")
+      .then(setShop)
       .catch((e) => setMsg(String((e as Error).message ?? e)));
   }, []);
+  const loadStars = useCallback(() => {
+    api
+      .get<StarsView>("/api/shop/stars")
+      .then(setStars)
+      .catch((e) => setMsg(String((e as Error).message ?? e)));
+  }, []);
+  const loadHistory = useCallback(() => {
+    api
+      .get<HistoryView>("/api/shop/history")
+      .then(setHistory)
+      .catch((e) => setMsg(String((e as Error).message ?? e)));
+  }, []);
+  const loadAll = useCallback(() => {
+    loadShop();
+    loadStars();
+    loadHistory();
+  }, [loadShop, loadStars, loadHistory]);
 
-  useEffect(load, [load]);
+  // Витрина — сразу; акции и история — следом и только когда нужны.
+  useEffect(() => {
+    loadShop();
+    const t = window.setTimeout(loadStars, 250);
+    return () => window.clearTimeout(t);
+  }, [loadShop, loadStars]);
+
+  useEffect(() => {
+    if (subTab === "stars" && !stars) loadStars();
+    if (subTab === "history" && !history) loadHistory();
+  }, [subTab, stars, history, loadStars, loadHistory]);
+
+  useEffect(() => {
+    if (subTab !== "stars") return;
+    const t = window.setInterval(() => setNow(Date.now()), 1000);
+    return () => window.clearInterval(t);
+  }, [subTab]);
 
   const afterPurchase = (title: string, cards: ShopCard[]) => {
     haptic("success");
     sfx("buy");
     if (cards.length > 0) setReveal({ title, cards });
     else toast(title, "good");
-    load();
+    loadAll();
     reload();
   };
 
@@ -205,7 +264,10 @@ export function ShopScreen({ reload }: { reload: () => void }) {
         sfx("buy");
         toast(`Оплата (тест): ${inv.title}`, "good");
         setOpenRarity(null);
-        setTimeout(load, 100);
+        setTimeout(() => {
+          loadAll();
+          reload();
+        }, 100);
         reload();
         return;
       }
@@ -217,9 +279,9 @@ export function ShopScreen({ reload }: { reload: () => void }) {
             sfx("buy");
             toast("Оплачено — спасибо! Товар уже твой", "good");
             // Вебхук Telegram может прийти на пару секунд позже — обновляем ещё раз.
-            setTimeout(load, 1200);
+            setTimeout(loadAll, 1200);
             setTimeout(() => {
-              load();
+              loadAll();
               reload();
             }, 3500);
             setOpenRarity(null);
@@ -235,12 +297,17 @@ export function ShopScreen({ reload }: { reload: () => void }) {
       }
     });
 
-  if (!shop || !stars || !history) {
+  if (!shop) {
     return (
       <section className="screen">
         <h2 className="screen-title">Магазин</h2>
         {msg && <div className="note error">{msg}</div>}
-        {!msg && <div className="note">Открывается…</div>}
+        {!msg && (
+          <>
+            <div className="skeleton" />
+            <div className="skeleton skeleton-short" />
+          </>
+        )}
       </section>
     );
   }
@@ -249,14 +316,14 @@ export function ShopScreen({ reload }: { reload: () => void }) {
     <section className="screen shop-screen">
       <h2 className="screen-title">Магазин</h2>
       <div className="sub-tabs">
+        <button className={"sub-tab" + (subTab === "stars" ? " active" : "")} onClick={() => setSubTab("stars")}>
+          Stars и акции
+        </button>
         <button className={"sub-tab" + (subTab === "sparks" ? " active" : "")} onClick={() => setSubTab("sparks")}>
           Витрина
         </button>
         <button className={"sub-tab" + (subTab === "archive" ? " active" : "")} onClick={() => setSubTab("archive")}>
           Архив
-        </button>
-        <button className={"sub-tab" + (subTab === "stars" ? " active" : "")} onClick={() => setSubTab("stars")}>
-          Stars
         </button>
         <button className={"sub-tab" + (subTab === "history" ? " active" : "")} onClick={() => setSubTab("history")}>
           История
@@ -365,8 +432,66 @@ export function ShopScreen({ reload }: { reload: () => void }) {
         </>
       )}
 
-      {subTab === "stars" && (
+      {subTab === "stars" && !stars && <div className="note">Акции открываются…</div>}
+      {subTab === "stars" && stars && (
         <>
+          {stars.offers && (
+            <div className="stars-offers">
+              <div className="offer-day">
+                <div className="offer-day-head">
+                  <span className="offer-badge">−{stars.offers.daily.discount}%</span>
+                  <span className="offer-timer">только сегодня · {countdown(stars.offers.daily.endsAt - now)}</span>
+                </div>
+                <div className="offer-day-body">
+                  <ShopCardFace card={stars.offers.daily.card} />
+                  <div className="offer-day-info">
+                    <span className="eyebrow">Предложение дня</span>
+                    <b>{stars.offers.daily.card.name}</b>
+                    <span className="offer-old">обычно {stars.offers.daily.basePrice}⭐</span>
+                    {stars.offers.daily.bought ? (
+                      <span className="shop-bought">Куплено сегодня</span>
+                    ) : (
+                      <button
+                        className="shop-buy is-stars offer-cta"
+                        disabled={busy}
+                        onClick={() => buyStars("offer-daily", stars.offers!.daily.cardId)}
+                      >
+                        <StarsBadge price={stars.offers.daily.price} />
+                        <span>забрать</span>
+                      </button>
+                    )}
+                  </div>
+                </div>
+              </div>
+
+              {stars.offers.packs.map((p) => (
+                <div className="offer-pack" key={p.id}>
+                  <div className="offer-pack-head">
+                    <div>
+                      <span className="offer-badge">{p.badge}</span>
+                      <b>{p.title}</b>
+                      <span className="offer-pack-sub">{p.subtitle}</span>
+                    </div>
+                    {p.bought ? (
+                      <span className="shop-bought">Куплено</span>
+                    ) : (
+                      <button className="shop-buy is-stars offer-pack-buy" disabled={busy} onClick={() => buyStars(p.id)}>
+                        <StarsBadge price={p.price} />
+                        <span className="offer-was">было {p.comparePrice}⭐</span>
+                      </button>
+                    )}
+                  </div>
+                  <p className="shop-line">{p.line}</p>
+                  <div className="offer-pack-cards">
+                    {p.cards.map((c) => (
+                      <ShopCardFace card={c} key={c.id} />
+                    ))}
+                  </div>
+                </div>
+              ))}
+            </div>
+          )}
+
           <div className="pass-card">
             <div className="pass-orb" />
             <div className="pass-info">
@@ -442,7 +567,8 @@ export function ShopScreen({ reload }: { reload: () => void }) {
         </>
       )}
 
-      {subTab === "history" && (
+      {subTab === "history" && !history && <div className="note">История открывается…</div>}
+      {subTab === "history" && history && (
         <>
           <h3 className="chapter-title">Операции с искрами</h3>
           <div className="history-list">

@@ -1,7 +1,7 @@
 // Страница «Как сделана игра» + правила покупок (итерация 5).
 // Честно говорим, что сделал человек, а что — ИИ, и куда писать о странностях.
 import { createPortal } from "react-dom";
-import { Icon } from "./screens/HomeScreen";
+import { Icon } from "./ui";
 
 export function AboutSheet({ onClose }: { onClose: () => void }) {
   return createPortal(

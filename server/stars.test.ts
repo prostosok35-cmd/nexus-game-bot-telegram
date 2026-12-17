@@ -235,4 +235,48 @@ describe("Stars-платежи (4.3)", () => {
       globalThis.fetch = real;
     }
   });
+
+  test("акции Stars: скидка дня и наборы выдают известные карточки и не покупаются дважды", async () => {
+    const { STARTER_PACK } = await import("../content/shop");
+    const store = makeStore();
+    await ensurePlayer(store, "p1");
+    const view = await starsView(store, "p1");
+    expect(view.products.length).toBe(6);
+    const daily = view.offers.daily;
+    expect(daily.price).toBeLessThan(daily.basePrice);
+    expect(daily.bought).toBe(false);
+    expect(view.offers.packs.length).toBe(4);
+    expect(view.offers.packs.some((p) => p.id === "offer:starter")).toBe(true);
+    for (const p of view.offers.packs) expect(p.price).toBeLessThan(p.comparePrice);
+
+    // Скидка дня: чужую карточку не принять, повторно не купить.
+    expect((await fail(createDevInvoice(store, "p1", "offer-daily", "nope-1"))).status).toBe(400);
+    const invDaily = await createDevInvoice(store, "p1", "offer-daily", daily.cardId);
+    expect(invDaily.stars).toBe(daily.price);
+    await devPay(store, "p1", invDaily.invoiceId);
+    expect(
+      await store.get("SELECT 1 AS x FROM instances WHERE player_id = 'p1' AND card_id = ?1 AND source = 'stars'", daily.cardId),
+    ).toBeTruthy();
+    expect((await fail(createDevInvoice(store, "p1", "offer-daily", daily.cardId))).status).toBe(409);
+    expect((await starsView(store, "p1")).offers.daily.bought).toBe(true);
+
+    // Стартовый набор: три карточки, второй раз — 409.
+    const invStarter = await createDevInvoice(store, "p1", "offer:starter", "");
+    expect(invStarter.stars).toBe(199);
+    await devPay(store, "p1", invStarter.invoiceId);
+    for (const cid of STARTER_PACK.cards) {
+      expect(
+        await store.get("SELECT 1 AS x FROM instances WHERE player_id = 'p1' AND card_id = ?1 AND source = 'stars'", cid),
+      ).toBeTruthy();
+    }
+    expect((await fail(createDevInvoice(store, "p1", "offer:starter", ""))).status).toBe(409);
+
+    // Возврат набора отзывает по одной копии каждой карточки.
+    await refundPayment(store, `dev-${invStarter.invoiceId}`, "");
+    for (const cid of STARTER_PACK.cards) {
+      expect(
+        await store.get("SELECT 1 AS x FROM instances WHERE player_id = 'p1' AND card_id = ?1 AND source = 'stars'", cid),
+      ).toBeNull();
+    }
+  });
 });

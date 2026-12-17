@@ -4,7 +4,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { api } from "../api";
 import { addToHomeScreenOnce, shareText } from "../tg";
 import { sfx } from "../sound";
-import { haptic, toast } from "./HomeScreen";
+import { haptic, toast } from "../ui";
 import { enemyArt, enemyFilter, sceneForBattle, stageLabel } from "../battle-scenes";
 
 type DifficultyId = "normal" | "hard" | "expert" | "master";
@@ -169,15 +169,58 @@ interface BattleStepResult extends BattleView {
   voice?: VoiceLine | null;
 }
 
-// Звук по событиям хода: один акцент на шаг, чтобы бой не превращался в кашу.
-function battleSound(events: BattleEvent[]) {
+interface UnitFx {
+  id: number;
+  kind: "attack" | "cast" | "hit" | "crit" | "heal" | "shield" | "buff" | "debuff" | "down";
+}
+
+const sleep = (ms: number) => new Promise<void>((resolve) => window.setTimeout(resolve, ms));
+
+// Процедурные звуки боя по событиям шага: замах, удар/крит, лечение, чары, уход.
+function soundsForStep(events: BattleEvent[]) {
   if (events.length === 0) return;
   const kinds = new Set(events.map((e) => e.t));
+  if (kinds.has("damage")) sfx("slash");
   if (events.some((e) => e.t === "damage" && e.crit)) sfx("crit");
   else if (kinds.has("damage")) sfx("hit");
-  else if (kinds.has("heal")) sfx("heal");
-  else if (kinds.has("stun") || kinds.has("charm") || kinds.has("phase") || kinds.has("death")) sfx("debuff");
-  else if (kinds.has("shield") || kinds.has("buff") || kinds.has("taunt")) sfx("ability");
+  if (kinds.has("heal")) sfx("heal");
+  if (kinds.has("shield") || kinds.has("buff") || kinds.has("taunt")) sfx("ability");
+  if (kinds.has("stun") || kinds.has("charm") || kinds.has("phase")) sfx("debuff");
+  if (kinds.has("death")) sfx("down");
+}
+
+// Какие карточки и как дёргаются на этом шаге: атакующий делает выпад,
+// цель получает отдачу/вспышку, лечение и щиты светятся.
+function buildFx(events: BattleEvent[], actorUid: string | undefined, fxId: number): Record<string, UnitFx> {
+  const out: Record<string, UnitFx> = {};
+  let actorKind: UnitFx["kind"] | null = null;
+  let hadDamage = false;
+  for (const e of events) {
+    const targetUid = e.target ?? e.uid;
+    if (e.t === "damage") {
+      hadDamage = true;
+      if (targetUid) out[targetUid] = { id: fxId, kind: e.crit ? "crit" : "hit" };
+    } else if (e.t === "heal") {
+      if (targetUid) out[targetUid] = { id: fxId, kind: "heal" };
+      actorKind ??= "cast";
+    } else if (e.t === "shield") {
+      if (targetUid) out[targetUid] = { id: fxId, kind: "shield" };
+      actorKind ??= "cast";
+    } else if (e.t === "buff" || e.t === "taunt") {
+      if (targetUid) out[targetUid] = { id: fxId, kind: "buff" };
+      actorKind ??= "cast";
+    } else if (e.t === "stun" || e.t === "charm" || e.t === "phase") {
+      if (targetUid) out[targetUid] = { id: fxId, kind: "debuff" };
+      actorKind ??= "cast";
+    } else if (e.t === "death") {
+      if (e.target) out[e.target] = { id: fxId, kind: "down" };
+    }
+  }
+  if (actorUid && !out[actorUid]) {
+    if (hadDamage) actorKind = "attack";
+    if (actorKind) out[actorUid] = { id: fxId, kind: actorKind };
+  }
+  return out;
 }
 
 const SKILL_KIND_RU: Record<string, string> = {
@@ -245,8 +288,10 @@ export function AdventureScreen() {
   const [rewards, setRewards] = useState<BattleRewards | null>(null);
   const [voice, setVoice] = useState<VoiceLine | null>(null);
   const [floats, setFloats] = useState<Array<{ id: number; uid: string; text: string; kind: string }>>([]);
+  const [fx, setFx] = useState<Record<string, UnitFx>>({});
   const [shake, setShake] = useState(false);
   const floatIdRef = useRef(0);
+  const fxIdRef = useRef(0);
   const shakeTimerRef = useRef<number | null>(null);
   const busyRef = useRef(false);
 
@@ -271,11 +316,12 @@ export function AdventureScreen() {
       .catch((e) => setMsg(String((e as Error).message ?? e)));
   }, []);
 
+  // Каждая подвкладка грузится при первом открытии, а не все сразу.
   useEffect(() => {
-    loadChapters();
-    loadTower();
-    loadTrials();
-  }, [loadChapters, loadTower, loadTrials]);
+    if (subTab === "chapters" && !chapters) loadChapters();
+    if (subTab === "tower" && !tower) loadTower();
+    if (subTab === "trials" && !trials) loadTrials();
+  }, [subTab, chapters, tower, trials, loadChapters, loadTower, loadTrials]);
 
   const pushLog = (events: BattleEvent[]) => {
     if (events.length === 0) return;
@@ -325,29 +371,39 @@ export function AdventureScreen() {
     setBusy(true);
     setMsg(null);
     try {
-      // Ход героини, затем — автоматически все ходы врагов, пока не вернётся ход героини.
-      let r: BattleStepResult = await api.post<BattleStepResult>("/api/battle/action", {
+      // Один запрос на весь ход: действие героини + автоходы врагов на сервере.
+      // Шаги проигрываются по очереди с короткими анимациями.
+      const res = await api.post<{ steps: BattleStepResult[] }>("/api/battle/turn", {
         battleId: view.battleId,
         action,
       });
-      setBattle({ battleId: r.battleId, stageId: r.stageId, status: r.status, state: r.state });
-      applyEvents(r.events);
-      if (r.rewards) setRewards(r.rewards);
-      if (r.status === "active") battleSound(r.events);
-      while (r.status === "active" && actorOf(r.state)?.side === "enemy") {
-        r = await api.post<BattleStepResult>("/api/battle/action", {
-          battleId: r.battleId,
-          action: { type: "basic", unitIdx: r.state.cursor, targetIdx: r.state.cursor },
-        });
+      const steps = res.steps ?? [];
+      let prevState = view.state;
+      let last: BattleStepResult = { ...view, events: [] };
+      for (let i = 0; i < steps.length; i++) {
+        const r = steps[i];
+        last = r;
         setBattle({ battleId: r.battleId, stageId: r.stageId, status: r.status, state: r.state });
+        const actorUid = prevState.order[prevState.cursor];
+        fxIdRef.current += 1;
+        setFx(buildFx(r.events, actorUid, fxIdRef.current));
         applyEvents(r.events);
         if (r.rewards) setRewards(r.rewards);
-        if (r.status === "active") battleSound(r.events);
+        soundsForStep(r.events);
+        prevState = r.state;
+        if (i < steps.length - 1) {
+          const crit = r.events.some((e) => e.t === "damage" && e.crit);
+          await sleep(crit ? 430 : 315);
+          setFx({});
+          await sleep(30);
+        }
       }
-      if (r.status !== "active") {
-        if (r.voice) setVoice(r.voice);
-        sfx(r.status === "win" ? "win" : "lose");
-        haptic(r.status === "win" ? "success" : "error");
+      if (last.status !== "active") {
+        if (last.voice) setVoice(last.voice);
+        await sleep(420);
+        setFx({});
+        sfx(last.status === "win" ? "win" : "lose");
+        haptic(last.status === "win" ? "success" : "error");
       }
       setPending(null);
     } catch (e) {
@@ -367,6 +423,7 @@ export function AdventureScreen() {
     setLog([]);
     setPending(null);
     setFloats([]);
+    setFx({});
     setShake(false);
     try {
       const r = await api.post<{ battleId: string; stageId: string; state: EngineState }>("/api/battle/start", {
@@ -387,6 +444,7 @@ export function AdventureScreen() {
     setPending(null);
     setRewards(null);
     setVoice(null);
+    setFx({});
     setMsg(null);
     loadChapters();
     loadTower();
@@ -438,6 +496,7 @@ export function AdventureScreen() {
       const hpPct = Math.max(0, Math.round((u.hp / u.maxHp) * 100));
       const acting = actor?.uid === u.uid;
       const myFloats = floats.filter((f) => f.uid === u.uid);
+      const myFx = fx[u.uid];
       return (
         <button
           key={u.uid}
@@ -445,7 +504,8 @@ export function AdventureScreen() {
             `au ${u.side} ${u.kind}` +
             (u.alive ? "" : " is-dead") +
             (isTarget ? " is-target" : "") +
-            (acting ? " is-acting" : "")
+            (acting ? " is-acting" : "") +
+            (myFx ? ` fx-${myFx.kind}` : "")
           }
           onClick={() => onUnitClick(u)}
           disabled={!isTarget}

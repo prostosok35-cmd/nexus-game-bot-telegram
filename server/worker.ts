@@ -234,6 +234,18 @@ export default {
           }),
         );
       }
+      if (path === "/api/battle/turn" && method === "POST") {
+        const body = await readJson<{ battleId?: string; action?: { type?: string; unitIdx?: number; targetIdx?: number } }>(req);
+        if (!body.battleId || !body.action) return json({ error: "Нужны battleId и action" }, 400);
+        const type = body.action.type === "ability" ? "ability" as const : "basic" as const;
+        return json(
+          await B.battleTurn(store, player.id, body.battleId, {
+            type,
+            unitIdx: Number(body.action.unitIdx ?? 0),
+            targetIdx: Number(body.action.targetIdx ?? 0),
+          }),
+        );
+      }
       if (path === "/api/battle/view" && method === "GET") {
         const battleId = url.searchParams.get("battleId") ?? "";
         if (!battleId) return json({ error: "Нужен battleId" }, 400);

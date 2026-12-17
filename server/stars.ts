@@ -4,9 +4,19 @@ import { CARD_BY_ID } from "./content";
 import { cardData, ApiError } from "./game-worker";
 import { creditSparks, addEcho } from "./economy";
 import { grantCard } from "./shop";
-import { STARS_PRODUCTS, getStarsProduct, starsTitleFor, starsDescriptionFor, type StarsProduct } from "../content/shop";
+import {
+  STARS_PRODUCTS,
+  STARS_PACK_OFFERS,
+  STARTER_PACK,
+  getStarsProduct,
+  findStarsPack,
+  dailyStarsOffer,
+  starsTitleFor,
+  starsDescriptionFor,
+  type StarsProduct,
+} from "../content/shop";
 import { PASS_DURATION_DAYS, PASS_DAILY_SPARKS, PASS_DAILY_ECHO } from "../content/balance";
-import { dayKey } from "./content";
+import { dayKey, dayNumber } from "./content";
 import type { D1Store } from "./d1-store";
 
 const DAY_MS = 86_400_000;
@@ -54,13 +64,69 @@ interface PaymentRow {
   refunded_at: number | null;
 }
 
-// Проверяет товар, карточку (для портрета) и что товар ещё не куплен навсегда.
+type PurchaseKind = StarsProduct["kind"] | "pack" | "daily-card";
+
+interface PurchasePlan {
+  productId: string;
+  kind: PurchaseKind;
+  title: string;
+  description: string;
+  price: number;
+  cardId: string | null;
+  card?: ReturnType<typeof CARD_BY_ID.get>;
+  packCards?: string[];
+}
+
+async function offerAlreadyBought(store: D1Store, playerId: string, productId: string): Promise<boolean> {
+  const row = await store.get(
+    "SELECT 1 AS x FROM stars_payments WHERE player_id = ?1 AND product_id = ?2 AND status != 'refunded'",
+    playerId,
+    productId,
+  );
+  return !!row;
+}
+
+// Проверяет товар/акцию, карточку (для портрета и скидки дня) и лимиты покупок.
 async function preparePurchase(
   store: D1Store,
   playerId: string,
   productId: string,
   cardId: string,
-): Promise<{ product: StarsProduct; card: ReturnType<typeof CARD_BY_ID.get>; title: string; description: string }> {
+): Promise<PurchasePlan> {
+  const now = Date.now();
+  if (productId === "offer-daily") {
+    const dayNum = dayNumber(new Date(now));
+    const offer = dailyStarsOffer(dayNum);
+    if (!cardId || cardId !== offer.cardId) throw new ApiError(400, "Предложение дня уже сменилось — обнови магазин");
+    if (await offerAlreadyBought(store, playerId, `daily:${dayNum}`)) {
+      throw new ApiError(409, "Предложение дня уже куплено");
+    }
+    const card = CARD_BY_ID.get(offer.cardId);
+    if (!card) throw new ApiError(404, "Карточка не найдена");
+    return {
+      productId: `daily:${dayNum}`,
+      kind: "daily-card",
+      title: `Скидка дня: ${card.name}`.slice(0, 32),
+      description: `Карточка «${card.name}» со скидкой ${offer.discount}% только сегодня. Без случайности.`.slice(0, 255),
+      price: offer.price,
+      cardId: card.id,
+      card,
+    };
+  }
+  const pack = findStarsPack(productId);
+  if (pack) {
+    if (await offerAlreadyBought(store, playerId, pack.id)) throw new ApiError(409, "Этот набор уже куплен");
+    const names = pack.cards.map((cid) => CARD_BY_ID.get(cid)?.name ?? cid).join(", ");
+    return {
+      productId: pack.id,
+      kind: "pack",
+      title: pack.title.slice(0, 32),
+      description: `${pack.cards.length} карточки: ${names}. Известный состав, без случайности.`.slice(0, 255),
+      price: pack.price,
+      cardId: null,
+      packCards: [...pack.cards],
+    };
+  }
   const product = getStarsProduct(productId);
   if (!product) throw new ApiError(404, "Товар не найден");
   let card: ReturnType<typeof CARD_BY_ID.get> = undefined;
@@ -75,9 +141,33 @@ async function preparePurchase(
     const owned = await store.get("SELECT 1 AS x FROM player_cosmetics WHERE player_id = ?1 AND item_id = ?2", playerId, product.id);
     if (owned) throw new ApiError(409, "Этот предмет уже куплен");
   }
-  const title = starsTitleFor(product, card).slice(0, 32);
-  const description = starsDescriptionFor(product, card).slice(0, 255);
-  return { product, card, title, description };
+  return {
+    productId: product.id,
+    kind: product.kind,
+    title: starsTitleFor(product, card).slice(0, 32),
+    description: starsDescriptionFor(product, card).slice(0, 255),
+    price: product.price,
+    cardId: card?.id ?? null,
+    card,
+  };
+}
+
+// Разбор уже записанного счёта/платежа (для зачисления и возврата).
+function resolveInvoiceProduct(
+  productId: string,
+  cardId: string | null,
+): { kind: PurchaseKind; title: string; packCards?: string[] } | null {
+  if (productId.startsWith("daily:")) {
+    const card = cardId ? CARD_BY_ID.get(cardId) : null;
+    if (!card) return null;
+    return { kind: "daily-card", title: `Скидка дня: ${card.name}`.slice(0, 64) };
+  }
+  const pack = findStarsPack(productId);
+  if (pack) return { kind: "pack", title: pack.title.slice(0, 64), packCards: pack.cards };
+  const product = getStarsProduct(productId);
+  if (!product) return null;
+  const card = cardId ? CARD_BY_ID.get(cardId) : null;
+  return { kind: product.kind, title: starsTitleFor(product, card).slice(0, 64) };
 }
 
 // Счёт Stars для Telegram Mini App: createInvoiceLink → ссылка для openInvoice.
@@ -88,16 +178,16 @@ export async function createStarsInvoice(
   cardId: string,
   botToken: string,
 ) {
-  const { product, card, title, description } = await preparePurchase(store, playerId, productId, cardId);
+  const plan = await preparePurchase(store, playerId, productId, cardId);
   if (!botToken) throw new ApiError(400, "Оплата Stars доступна только в Telegram");
   const id = crypto.randomUUID();
   const payload = `${STARS_PAYLOAD_PREFIX}${id}`;
   const resp = await tgApi(botToken, "createInvoiceLink", {
-    title,
-    description,
+    title: plan.title,
+    description: plan.description,
     payload,
     currency: "XTR",
-    prices: [{ label: title, amount: product.price }],
+    prices: [{ label: plan.title, amount: plan.price }],
   });
   if (!resp.ok || typeof resp.result !== "string") {
     throw new ApiError(502, `Telegram не выдал счёт: ${resp.description ?? "ошибка"}`);
@@ -106,36 +196,36 @@ export async function createStarsInvoice(
     "INSERT INTO stars_invoices (id, player_id, product_id, card_id, stars, status, created_at) VALUES (?1, ?2, ?3, ?4, ?5, 'pending', ?6)",
     id,
     playerId,
-    product.id,
-    card?.id ?? null,
-    product.price,
+    plan.productId,
+    plan.cardId,
+    plan.price,
     Date.now(),
   );
   return {
     dev: false,
     invoiceId: id,
     url: resp.result,
-    productId: product.id,
-    title,
-    stars: product.price,
-    cardId: card?.id ?? null,
+    productId: plan.productId,
+    title: plan.title,
+    stars: plan.price,
+    cardId: plan.cardId,
   };
 }
 
 // Локальный режим (без токена бота): счёт создаётся в базе, оплата — dev-pay.
 export async function createDevInvoice(store: D1Store, playerId: string, productId: string, cardId: string) {
-  const { product, card, title } = await preparePurchase(store, playerId, productId, cardId);
+  const plan = await preparePurchase(store, playerId, productId, cardId);
   const id = crypto.randomUUID();
   await store.run(
     "INSERT INTO stars_invoices (id, player_id, product_id, card_id, stars, status, created_at) VALUES (?1, ?2, ?3, ?4, ?5, 'pending', ?6)",
     id,
     playerId,
-    product.id,
-    card?.id ?? null,
-    product.price,
+    plan.productId,
+    plan.cardId,
+    plan.price,
     Date.now(),
   );
-  return { dev: true, invoiceId: id, productId: product.id, title, stars: product.price, cardId: card?.id ?? null };
+  return { dev: true, invoiceId: id, productId: plan.productId, title: plan.title, stars: plan.price, cardId: plan.cardId };
 }
 
 interface PayInput {
@@ -154,10 +244,9 @@ export async function applyPayment(store: D1Store, pay: PayInput): Promise<{ ok:
   if (invoice.status === "paid") return { ok: true, duplicate: true };
   if (pay.currency !== "XTR" || pay.stars !== invoice.stars) return { ok: false, reason: "amount_mismatch" };
 
-  const product = getStarsProduct(invoice.product_id);
-  if (!product) return { ok: false, reason: "unknown_product" };
-  const card = invoice.card_id ? CARD_BY_ID.get(invoice.card_id) : null;
-  const title = starsTitleFor(product, card).slice(0, 64);
+  const resolved = resolveInvoiceProduct(invoice.product_id, invoice.card_id);
+  if (!resolved) return { ok: false, reason: "unknown_product" };
+  const title = resolved.title.slice(0, 64);
 
   const changed = await store.runChanges(
     `INSERT OR IGNORE INTO stars_payments (charge_id, invoice_id, player_id, product_id, card_id, title, stars, status, at)
@@ -165,7 +254,7 @@ export async function applyPayment(store: D1Store, pay: PayInput): Promise<{ ok:
     pay.chargeId,
     invoice.id,
     invoice.player_id,
-    product.id,
+    invoice.product_id,
     invoice.card_id,
     title,
     invoice.stars,
@@ -174,13 +263,20 @@ export async function applyPayment(store: D1Store, pay: PayInput): Promise<{ ok:
   if (!changed) return { ok: true, duplicate: true };
 
   await store.run("UPDATE stars_invoices SET status = 'paid' WHERE id = ?1", invoice.id);
-  await deliverProduct(store, invoice.player_id, product, invoice.card_id);
+  await deliverProduct(store, invoice.player_id, resolved.kind, invoice.product_id, invoice.card_id, resolved.packCards);
   return { ok: true, duplicate: false };
 }
 
-async function deliverProduct(store: D1Store, playerId: string, product: StarsProduct, cardId: string | null): Promise<void> {
+async function deliverProduct(
+  store: D1Store,
+  playerId: string,
+  kind: PurchaseKind,
+  productId: string,
+  cardId: string | null,
+  packCards?: string[],
+): Promise<void> {
   const now = Date.now();
-  if (product.kind === "pass") {
+  if (kind === "pass") {
     const row = await store.get<{ until: number }>("SELECT until FROM player_passes WHERE player_id = ?1", playerId);
     const base = row && row.until > now ? row.until : now;
     const until = base + PASS_DURATION_DAYS * DAY_MS;
@@ -191,20 +287,24 @@ async function deliverProduct(store: D1Store, playerId: string, product: StarsPr
       until,
       now,
     );
-  } else if (product.kind === "cosmetic") {
+  } else if (kind === "cosmetic") {
     await store.run(
       "INSERT OR IGNORE INTO player_cosmetics (player_id, item_id, at) VALUES (?1, ?2, ?3)",
       playerId,
-      product.id,
+      productId,
       now,
     );
-  } else if (product.kind === "portrait" && cardId) {
+  } else if (kind === "portrait" && cardId) {
     await store.run(
       "INSERT OR IGNORE INTO player_portraits (player_id, card_id, at) VALUES (?1, ?2, ?3)",
       playerId,
       cardId,
       now,
     );
+    await grantCard(store, playerId, cardId, "stars");
+  } else if (kind === "pack" && packCards) {
+    for (const cid of packCards) await grantCard(store, playerId, cid, "stars");
+  } else if (kind === "daily-card" && cardId) {
     await grantCard(store, playerId, cardId, "stars");
   }
 }
@@ -258,19 +358,26 @@ export async function refundPayment(store: D1Store, chargeId: string, botToken: 
 async function markRefunded(store: D1Store, pay: PaymentRow): Promise<void> {
   const now = Date.now();
   await store.run("UPDATE stars_payments SET status = 'refunded', refunded_at = ?1 WHERE charge_id = ?2", now, pay.charge_id);
-  const product = getStarsProduct(pay.product_id);
-  if (product?.kind === "pass") {
-    await store.run("UPDATE player_passes SET until = MIN(until, ?1) WHERE player_id = ?2", now, pay.player_id);
-  } else if (product?.kind === "cosmetic") {
-    await store.run("DELETE FROM player_cosmetics WHERE player_id = ?1 AND item_id = ?2", pay.player_id, product.id);
-  } else if (product?.kind === "portrait" && pay.card_id) {
-    await store.run("DELETE FROM player_portraits WHERE player_id = ?1 AND card_id = ?2", pay.player_id, pay.card_id);
+  const resolved = resolveInvoiceProduct(pay.product_id, pay.card_id);
+  const removeOneCard = async (cardId: string) => {
     const inst = await store.get<{ id: string }>(
       "SELECT id FROM instances WHERE player_id = ?1 AND card_id = ?2 AND source = 'stars' ORDER BY acquired_at DESC LIMIT 1",
       pay.player_id,
-      pay.card_id,
+      cardId,
     );
     if (inst) await store.run("DELETE FROM instances WHERE id = ?1", inst.id);
+  };
+  if (resolved?.kind === "pass") {
+    await store.run("UPDATE player_passes SET until = MIN(until, ?1) WHERE player_id = ?2", now, pay.player_id);
+  } else if (resolved?.kind === "cosmetic") {
+    await store.run("DELETE FROM player_cosmetics WHERE player_id = ?1 AND item_id = ?2", pay.player_id, pay.product_id);
+  } else if (resolved?.kind === "portrait" && pay.card_id) {
+    await store.run("DELETE FROM player_portraits WHERE player_id = ?1 AND card_id = ?2", pay.player_id, pay.card_id);
+    await removeOneCard(pay.card_id);
+  } else if (resolved?.kind === "pack" && resolved.packCards) {
+    for (const cid of resolved.packCards) await removeOneCard(cid);
+  } else if (resolved?.kind === "daily-card" && pay.card_id) {
+    await removeOneCard(pay.card_id);
   }
 }
 
@@ -345,9 +452,45 @@ export async function starsView(store: D1Store, playerId: string) {
     return { ...p, owned: false };
   });
 
+  // Акции Stars: скидка дня (до полуночи UTC), стартовый набор и тематические наборы.
+  const dayNum = dayNumber(new Date(now));
+  const daily = dailyStarsOffer(dayNum);
+  const dailyCard = CARD_BY_ID.get(daily.cardId)!;
+  const dailyBought = await offerAlreadyBought(store, playerId, `daily:${dayNum}`);
+  const packRows = await store.all<{ product_id: string }>(
+    "SELECT DISTINCT product_id FROM stars_payments WHERE player_id = ?1 AND status != 'refunded' AND product_id LIKE 'offer:%'",
+    playerId,
+  );
+  const boughtPacks = new Set(packRows.map((r) => r.product_id));
+  const midnight = new Date(now);
+  midnight.setUTCHours(24, 0, 0, 0);
+  const offers = {
+    daily: {
+      cardId: dailyCard.id,
+      card: cardData(dailyCard, true),
+      price: daily.price,
+      basePrice: daily.basePrice,
+      discount: daily.discount,
+      endsAt: midnight.getTime(),
+      bought: dailyBought,
+    },
+    packs: [STARTER_PACK, ...STARS_PACK_OFFERS].map((p) => ({
+      id: p.id,
+      title: p.title,
+      subtitle: p.subtitle,
+      line: p.line,
+      badge: p.badge,
+      price: p.price,
+      comparePrice: p.comparePrice,
+      cards: p.cards.map((cid) => cardData(CARD_BY_ID.get(cid)!, true)),
+      bought: boughtPacks.has(p.id),
+    })),
+  };
+
   return {
     pass: { active, until: active ? pass!.until : 0, daysLeft, claimedToday: !!claimedToday, dailySparks: PASS_DAILY_SPARKS, dailyEcho: PASS_DAILY_ECHO },
     products,
+    offers,
     payments: await starsPaymentsView(store, playerId),
   };
 }

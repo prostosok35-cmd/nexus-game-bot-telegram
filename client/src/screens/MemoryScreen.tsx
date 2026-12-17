@@ -2,7 +2,7 @@
 // последовательность вспышками, игрок повторяет. Вся логика и награда — на сервере.
 import { useCallback, useEffect, useRef, useState } from "react";
 import { api } from "../api";
-import { Icon, haptic, toast } from "./HomeScreen";
+import { Icon, haptic, toast } from "../ui";
 import { sfx } from "../sound";
 
 interface MemoryStart {

@@ -181,6 +181,15 @@ export const STARS_PRICES: Record<string, number> = {
   "hall-frame": 100,
 };
 
+// Базовая цена Stars за одну конкретную карточку (для скидки дня) и размер скидки дня.
+export const STARS_CARD_PRICES: Record<string, number> = {
+  rare: 90,
+  epic: 150,
+  legendary: 250,
+  mythic: 400,
+};
+export const DAILY_STARS_DISCOUNT = 0.4;
+
 import type { Stats } from "../server/battle-engine";
 
 export function statsWithProgress(stats: Stats, level: number, rank: number): Stats {

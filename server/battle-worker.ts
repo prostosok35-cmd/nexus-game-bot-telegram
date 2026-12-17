@@ -429,6 +429,34 @@ export async function battleAction(
   return { battleId, stageId: parsed.stageId, status: state.status, state, events };
 }
 
+export interface BattleTurnResult {
+  steps: BattleStepResult[];
+}
+
+// Один запрос на ход игрока: действие героини и все следующие ходы врагов
+// (пока снова не наступит ход героини). Меньше круговых запросов — бой идёт быстрее.
+export async function battleTurn(
+  store: D1Store,
+  playerId: string,
+  battleId: string,
+  action: BattleAction,
+): Promise<BattleTurnResult> {
+  const steps: BattleStepResult[] = [];
+  let r = await battleAction(store, playerId, battleId, action);
+  steps.push(r);
+  for (let i = 0; i < 24 && r.status === "active"; i++) {
+    const actor = r.state.units.find((u) => u.uid === r.state.order[r.state.cursor]);
+    if (!actor || actor.side !== "enemy") break;
+    r = await battleAction(store, playerId, battleId, {
+      type: "basic",
+      unitIdx: r.state.cursor,
+      targetIdx: r.state.cursor,
+    });
+    steps.push(r);
+  }
+  return { steps };
+}
+
 export interface StageDifficultyView {
   id: DifficultyId;
   title: string;

@@ -5,6 +5,7 @@ import { SqliteD1 } from "./sqlite-d1";
 import { D1Store } from "./d1-store";
 import {
   battleAction,
+  battleTurn,
   battleView,
   chaptersView,
   getTeam,
@@ -118,5 +119,31 @@ describe("боевой API", () => {
     expect(res.status).toBe("win");
     v1 = await chaptersView(store, "p1");
     expect(v1.chapters[0].stages[0].cleared).toBe(true);
+  });
+
+  test("ход одним запросом: battleTurn сам проигрывает ответы врагов до нового хода героини", async () => {
+    const store = makeStore();
+    await seedPlayer(store);
+    await setTeam(store, "p1", ["inst-p1-0", "inst-p1-1", "inst-p1-2"]);
+    const started = await startBattleApi(store, "p1", "ch1-1");
+    const s0 = started.state;
+    const foeIdx = s0.order.findIndex((uid) => {
+      const u = s0.units.find((x) => x.uid === uid)!;
+      return u.side === "enemy" && u.alive;
+    });
+    const turn = await battleTurn(store, "p1", started.battleId, {
+      type: "basic",
+      unitIdx: s0.cursor,
+      targetIdx: foeIdx >= 0 ? foeIdx : s0.cursor,
+    });
+    expect(turn.steps.length).toBeGreaterThan(0);
+    const last = turn.steps[turn.steps.length - 1];
+    expect(["active", "win", "lose"]).toContain(last.status);
+    if (last.status === "active") {
+      const actor = last.state.units.find((u) => u.uid === last.state.order[last.state.cursor])!;
+      expect(actor.side).toBe("team");
+    }
+    const view = await battleView(store, "p1", started.battleId);
+    expect(view.state.turn).toBe(last.state.turn);
   });
 });

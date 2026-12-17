@@ -4,7 +4,7 @@ import { createPortal } from "react-dom";
 import { api } from "../api";
 import { shareText } from "../tg";
 import { sfx } from "../sound";
-import { Icon, haptic, toast } from "./HomeScreen";
+import { Icon, haptic, toast } from "../ui";
 
 /* ── типы ответов сервера ─────────────────────────────────── */
 

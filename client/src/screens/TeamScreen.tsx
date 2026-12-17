@@ -2,7 +2,7 @@
 // карточки и синергии (задача 2.8). Логика — на сервере: /api/cards/*.
 import { useEffect, useState } from "react";
 import { api } from "../api";
-import { haptic, toast } from "./HomeScreen";
+import { haptic, toast } from "../ui";
 
 interface AlbumCard {
   id: string;
